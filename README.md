@@ -53,7 +53,7 @@ Flags:
   -r, --root string      Root sequence, in fasta format, which is treated as the ancestor in the imaginary tree (required)
   -o, --outfile string   Where to write the list, in CSV format (default "stdout")
       --strict           Stop with an error at the first record that can't be processed, instead of warning and skipping it
-  -t, --threads int      Number of threads (and CPUs) to use (with no flag, all CPUs are used)
+  -T, --threads int      Number of threads (and CPUs) to use (with no flag, all CPUs are used)
   -h, --help             help for list
 ```
 </details>
@@ -140,15 +140,15 @@ Use `gofasta closest` to find the closest neighbours by traditional genetic dist
 ```
 ❯ gofasta closest --help | sed -n '/Flags/,$p'
 Flags:
-      --query string      Alignment of sequences to find neighbours for, in fasta format (required)
-      --target string     Alignment of sequences to search for neighbours in, in fasta format (required)
+  -q, --query string      Alignment of sequences to find neighbours for, in fasta format (required)
+  -t, --target string     Alignment of sequences to search for neighbours in, in fasta format (required)
   -o, --outfile string    Where to write the closest targets to each query (default "stdout")
   -m, --measure string    Which distance measure to use (raw, snp or tn93) (default "raw")
   -n, --number int        Return the closest n --target sequences to each query (without --number or --max-dist, the single closest)
   -d, --max-dist string   Return all the --target sequences this distance or less from each query (inf for no limit)
       --table             Write a long-form table of the output (with --number or --max-dist)
       --strict            Stop with an error at the first record that can't be processed, instead of warning and skipping it
-  -t, --threads int       Number of threads (and CPUs) to use (with no flag, all CPUs are used)
+  -T, --threads int       Number of threads (and CPUs) to use (with no flag, all CPUs are used)
   -h, --help              help for closest
 ```
  The available distance measures are `raw` (the default) which is the number of nucleotide differences <i>per site</i> ; `snp`, which is the total number of nucleotide differences, and `tn93`, which is [Tamura and Nei's (1993) evolutionary distance](https://academic.oup.com/mbe/article/10/3/512/1016366).
@@ -159,7 +159,7 @@ snp distance = `l_d`. For both the raw and snp distances, ambiguous IUPAC codes 
 
 tn93 distance is calculated according to equation (7) in [the paper](https://academic.oup.com/mbe/article/10/3/512/1016366). Only `ATGC` bases are considered when calculating this measure.
 
-The routine is parallelised across queries, so there is no point setting `-t` greater than the number of sequences in `--query`.
+The routine is parallelised across queries, so there is no point setting `-T` greater than the number of sequences in `--query`.
 
 </details>
 
@@ -171,8 +171,8 @@ Use `gofasta updown topranking` to find the closest neighbours by (directional) 
 ```
 ❯ gofasta updown topranking -h | sed -n '/Flags/,$p'
 Flags:
-      --query string             File with sequences to find neighbours for. Either the CSV output of gofasta updown list, or an alignment in fasta format (required)
-      --target string            File of sequences to look for neighbours in. Either the CSV output of gofasta updown list, or an alignment in fasta format (required)
+  -q, --query string             File with sequences to find neighbours for. Either the CSV output of gofasta updown list, or an alignment in fasta format (required)
+  -t, --target string            File of sequences to look for neighbours in. Either the CSV output of gofasta updown list, or an alignment in fasta format (required)
       --ignore string            Plain text file of IDs of --target sequences to ignore when searching for neighbours
   -r, --root string              Root sequence, in fasta format (required if --query or --target is a fasta file)
   -o, --outfile string           Where to write the closest neighbours, in CSV format (default "stdout")
@@ -191,7 +191,7 @@ Flags:
       --threshold-pair float32   Up to this proportion of consequential sites is allowed to be ambiguous in either sequence for each pairwise comparison (default 0.1)
       --threshold-target int     A --target sequence can have at most this number of ambiguities to be considered (default 10000)
       --strict                   Stop with an error at the first record that can't be processed, instead of warning and skipping it
-  -t, --threads int              Number of threads (and CPUs) to use (with no flag, all CPUs are used)
+  -T, --threads int              Number of threads (and CPUs) to use (with no flag, all CPUs are used)
   -h, --help                     help for topranking
 ```
 

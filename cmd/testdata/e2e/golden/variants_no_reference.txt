@@ -20,6 +20,6 @@ Flags:
       --append-snps           Report the codon's SNPs in parenthesis after each amino acid change
       --group-aa              Report the amino acid changes from one indel as one entry (aa:S:HV69-- instead of aa:S:H69-|aa:S:V70-)
       --strict                Stop with an error at the first record that can't be processed, instead of warning and skipping it
-  -t, --threads int           Number of threads (and CPUs) to use (with no flag, all CPUs are used)
+  -T, --threads int           Number of threads (and CPUs) to use (with no flag, all CPUs are used)
   -h, --help                  help for variants
 

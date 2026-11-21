@@ -34,17 +34,17 @@ need to be found amongst a large number of target sequences. The --query alignme
 
 You can find the single closest neighbour like:
 
-	gofasta closest -t 2 --query query.fasta --target target.fasta -o closest.csv
+	gofasta closest -T 2 --query query.fasta --target target.fasta -o closest.csv
 
 and the output will be a CSV format file with the headers query, closest, distance, SNPs.
 
 Or you can find the nearest n neighbours:
 
-	gofasta closest -t 2 -n 1000 --query query.fasta --target target.fasta -o closest.n1000.csv
+	gofasta closest -T 2 -n 1000 --query query.fasta --target target.fasta -o closest.n1000.csv
 
 or you can find all the neighbours a -d distance or less away:
 
-	gofasta closest -t 2 --measure snp -d 5 --query query.fasta --target target.fasta -o closest.d5snps.csv
+	gofasta closest -T 2 --measure snp -d 5 --query query.fasta --target target.fasta -o closest.d5snps.csv
 
 and the default output will be a CSV format file with the headers query, closest.  The 'closest' column is a
 ";"-delimited list of neighbours, closest first. Ties for distance are broken by genome completeness.
@@ -107,8 +107,8 @@ between every pair.
 		},
 	}
 
-	c.Flags().String("query", "", "Alignment of sequences to find neighbours for, in fasta format")
-	c.Flags().String("target", "", "Alignment of sequences to search for neighbours in, in fasta format")
+	c.Flags().StringP("query", "q", "", "Alignment of sequences to find neighbours for, in fasta format")
+	c.Flags().StringP("target", "t", "", "Alignment of sequences to search for neighbours in, in fasta format")
 	addOutfileFlag(c, "the closest targets to each query")
 	c.Flags().StringVarP(&o.measure, "measure", "m", "raw", "Which distance measure to use (raw, snp or tn93)")
 	c.Flags().IntVarP(&o.n, "number", "n", 0, "Return the closest n --target sequences to each query (without --number or --max-dist, the single closest)")

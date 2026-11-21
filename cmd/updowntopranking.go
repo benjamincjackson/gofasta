@@ -156,8 +156,8 @@ set distance. --dist-push can't be combined with the --size-* flags.`,
 		},
 	}
 
-	c.Flags().String("query", "", "File with sequences to find neighbours for. Either the CSV output of gofasta updown list, or an alignment in fasta format")
-	c.Flags().String("target", "", "File of sequences to look for neighbours in. Either the CSV output of gofasta updown list, or an alignment in fasta format")
+	c.Flags().StringP("query", "q", "", "File with sequences to find neighbours for. Either the CSV output of gofasta updown list, or an alignment in fasta format")
+	c.Flags().StringP("target", "t", "", "File of sequences to look for neighbours in. Either the CSV output of gofasta updown list, or an alignment in fasta format")
 	c.Flags().StringVar(&o.ignore, "ignore", "", "Plain text file of IDs of --target sequences to ignore when searching for neighbours")
 	c.Flags().StringVarP(&o.root, "root", "r", "", "Root sequence, in fasta format (required if --query or --target is a fasta file)")
 	addOutfileFlag(c, "the closest neighbours, in CSV format")
