@@ -218,6 +218,24 @@ func TestSplicedCDSMinusStrand(t *testing.T) {
 	}
 }
 
+// The same minus-strand CDS in a GFF3 annotation gives the same calls whichever order its rows are in: 5'
+// first (descending coordinates, as NCBI writes them) or ascending
+func TestSplicedCDSMinusStrandGFF(t *testing.T) {
+	ref := revComp(splicedRef)
+	fivePrime := "ref\tt\tCDS\t33\t40\t.\t-\t0\tID=cds-g;Name=g\n"
+	threePrime := "ref\tt\tCDS\t12\t21\t.\t-\t1\tID=cds-g;Name=g\n"
+	for name, rows := range map[string]string{"5' row first": fivePrime + threePrime, "3' row first": threePrime + fivePrime} {
+		cds, intergenic := gffRegions(t, rows, ref)
+		for _, c := range splicedCases() {
+			c = mirror(c)
+			got := callRegions(t, cds, intergenic, c.ref, c.que, true)
+			if !sameEntries(got, c.want) {
+				t.Errorf("%s, %s (minus strand):\n got  %s\n want %s", name, c.name, got, c.want)
+			}
+		}
+	}
+}
+
 // sameEntries reports whether two |-separated lists hold the same entries, in any order
 func sameEntries(a, b string) bool {
 	x, y := strings.Split(a, "|"), strings.Split(b, "|")

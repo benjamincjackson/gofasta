@@ -7,6 +7,7 @@ package variants
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -354,8 +355,11 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string) (Region, error) {
 			return r, errors.New("Error parsing gff: CDS feature " + strconv.Itoa(f.Start) + ".." + strconv.Itoa(f.End) + " is not within the reference sequence (length " + strconv.Itoa(len(refSeqDegapped)) + ")")
 		}
 	}
-	// the positions in 5' to 3' order, and the phase of the 5' segment (the first on the plus strand, the
-	// last on the minus strand); the phases of the other segments are not used
+	// the segments in coordinate order, whatever their order in the file (NCBI writes a minus-strand CDS's
+	// 5' segment first); then the positions in 5' to 3' order, and the phase of the 5' segment (the first
+	// on the plus strand, the last on the minus strand); the phases of the other segments are not used
+	fs = slices.Clone(fs)
+	slices.SortStableFunc(fs, func(a, b gff.Feature) int { return cmp.Compare(a.Start, b.Start) })
 	pos := make([]int, 0)
 	var phase int
 	switch fs[0].Strand {
