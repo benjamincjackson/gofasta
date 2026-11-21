@@ -125,8 +125,24 @@ func agreedNuc(block [][]byte, j int) (byte, bool) {
 }
 
 // getSeqFromBlock gets the aligned sequence of one query from its SAM records, flattening them into one
-// sequence if there is more than one
+// sequence if there is more than one: in one row (paintRecords) where they do not overlap, as after
+// resolveOverlaps, and otherwise one row per record, flattened column by column
 func getSeqFromBlock(records []samfile.Record, refLen int, includeInsertions bool) ([]byte, error) {
+	if !includeInsertions {
+		row, _, ok, err := paintRecords(records, refLen)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			return row, nil
+		}
+	}
+	return seqFromRows(records, refLen, includeInsertions)
+}
+
+// seqFromRows is getSeqFromBlock with one row per record (alignRecord), flattened column by column, which
+// is right for any block of records, overlapping or not
+func seqFromRows(records []samfile.Record, refLen int, includeInsertions bool) ([]byte, error) {
 	block := make([][]byte, len(records))
 	for i, line := range records {
 		row, _, err := alignRecord(line, nil, refLen, includeInsertions)

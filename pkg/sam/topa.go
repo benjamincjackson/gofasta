@@ -180,6 +180,26 @@ func blockToPairwiseAlignment(group samRecords, ref []byte, omitIns bool) (align
 	qname := group.records[0].Name
 	refname := group.refName
 
+	// in one row where the records do not overlap (as after resolveOverlaps), so that a query split over many
+	// records of a long genome needs the memory of one row, not one per record; otherwise one row per record,
+	// merged column by column
+	row, insertions, ok, err := paintRecords(group.records, len(ref))
+	if err != nil {
+		return alignPair{}, err
+	}
+	if ok {
+		pair := pairFromPainted(ref, row, insertions, omitIns)
+		pair.refname, pair.queryname, pair.idx = refname, qname, group.idx
+		return pair, nil
+	}
+	return pairFromRows(group, ref, omitIns)
+}
+
+// pairFromRows is blockToPairwiseAlignment with one row per record (alignRecord), merged column by column,
+// which is right for any block of records, overlapping or not
+func pairFromRows(group samRecords, ref []byte, omitIns bool) (alignPair, error) {
+	qname := group.records[0].Name
+	refname := group.refName
 	if omitIns {
 		Q := make([][]byte, 0, len(group.records))
 		for _, line := range group.records {
@@ -207,6 +227,34 @@ func blockToPairwiseAlignment(group samRecords, ref []byte, omitIns bool) (align
 	pair.queryname = qname
 	pair.idx = group.idx
 	return pair, nil
+}
+
+// pairFromPainted is the pairwise alignment of ref with a query row built by paintRecords and its
+// insertions: without insertions (omitIns), the row as it is; with them, each insertion's columns before the
+// reference base at its start ('-' in the reference), in order, as blockToSeqPair lays them out. Positions
+// no record covers are N. With insertions kept, the reference row is always a new slice, as callers may
+// change it (sam variants encodes it in place); without, it is ref itself.
+func pairFromPainted(ref, row []byte, insertions []insertedBases, omitIns bool) alignPair {
+	if omitIns {
+		return alignPair{ref: ref, query: swapInNs(row)}
+	}
+	total := 0
+	for _, ins := range insertions {
+		total += len(ins.bases)
+	}
+	R := make([]byte, 0, len(ref)+total)
+	Q := make([]byte, 0, len(ref)+total)
+	p := 0
+	for _, ins := range insertions {
+		R = append(R, ref[p:ins.start]...)
+		Q = append(Q, row[p:ins.start]...)
+		p = ins.start
+		R = appendGaps(R, len(ins.bases))
+		Q = append(Q, ins.bases...)
+	}
+	R = append(R, ref[p:]...)
+	Q = append(Q, row[p:]...)
+	return alignPair{ref: R, query: swapInNs(Q)}
 }
 
 // blockToSeqPair merges the aligned rows of one query's sam records (refRows[i] and queRows[i] from
