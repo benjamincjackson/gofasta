@@ -322,9 +322,10 @@ func RegionsFromGFF(anno gff.GFF, refSeqDegapped string) ([]Region, []int, error
 		groups = append(groups, []gff.Feature{f})
 	}
 
+	circular := gffIsCircular(anno)
 	tempcds := make([]Region, 0)
 	for _, fs := range groups {
-		r, err := CDSRegionfromGFF(fs, refSeqDegapped)
+		r, err := CDSRegionfromGFF(fs, refSeqDegapped, circular)
 		if errors.Is(err, errNotWholeCodons) {
 			skipCDS(err)
 			continue
@@ -355,16 +356,25 @@ func RegionsFromGFF(anno gff.GFF, refSeqDegapped string) ([]Region, []int, error
 	return cds, inter, nil
 }
 
-func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string) (Region, error) {
+// CDSRegionfromGFF makes the Region of the CDS whose rows are fs. On a circular sequence (circular), a row
+// that crosses the origin ends past the sequence's end (GFF3: its end plus the sequence's length), and its
+// positions after the last base continue from the first.
+func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string, circular bool) (Region, error) {
 	r := Region{}
 	r.Name = gffFeatureName(fs[0])
 	label := gffCDSLabel(fs)
-	// every feature must lie within the reference
+	n := len(refSeqDegapped)
+	maxEnd := n
+	if circular {
+		maxEnd = 2 * n
+	}
+	// every feature must lie within the reference (start on it, end at most once round a circular one)
 	for _, f := range fs {
-		if f.Start < 1 || f.End < f.Start || f.End > len(refSeqDegapped) {
-			return r, errors.New(label + ": not within the reference sequence (length " + strconv.Itoa(len(refSeqDegapped)) + ")")
+		if f.Start < 1 || f.End < f.Start || f.Start > n || f.End > maxEnd {
+			return r, errors.New(label + ": not within the reference sequence (length " + strconv.Itoa(n) + ")")
 		}
 	}
+	wrap := func(i int) int { return (i-1)%n + 1 }
 	// the segments in coordinate order, whatever their order in the file (NCBI writes a minus-strand CDS's
 	// 5' segment first); then the positions in 5' to 3' order, and the phase of the 5' segment (the first
 	// on the plus strand, the last on the minus strand); the phases of the other segments are not used
@@ -379,7 +389,7 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string) (Region, error) {
 				return r, errors.New(label + ": its rows are on different strands")
 			}
 			for i := f.Start; i <= f.End; i++ {
-				pos = append(pos, i)
+				pos = append(pos, wrap(i))
 			}
 		}
 		r.Strand = 1
@@ -391,7 +401,7 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string) (Region, error) {
 				return r, errors.New(label + ": its rows are on different strands")
 			}
 			for i := f.End; i >= f.Start; i-- {
-				pos = append(pos, i)
+				pos = append(pos, wrap(i))
 			}
 		}
 		r.Strand = -1
@@ -425,6 +435,17 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string) (Region, error) {
 	return r, nil
 }
 
+// gffIsCircular reports whether the annotation's sequence is circular: a feature (NCBI: its region) has
+// Is_circular=true
+func gffIsCircular(anno gff.GFF) bool {
+	for _, f := range anno.Features {
+		if v := f.Attributes["Is_circular"]; len(v) > 0 && strings.EqualFold(v[0], "true") {
+			return true
+		}
+	}
+	return false
+}
+
 // gffCDSLabel names a CDS (its rows) in messages: gff CDS, its Name (or else its ID), and the coordinates
 // of its rows in file order, e.g. gff CDS "g1" at 12..21,33..40
 func gffCDSLabel(fs []gff.Feature) string {
@@ -448,7 +469,7 @@ var errNotWholeCodons = errors.New("not a whole number of codons")
 
 // skipCDS writes the note for a CDS that is skipped (err names it) to stderr
 func skipCDS(err error) {
-	os.Stderr.WriteString("skipping " + err.Error() + "\n")
+	os.Stderr.WriteString("warning: skipping " + err.Error() + "\n")
 }
 
 // codingPositions returns the positions of a CDS's complete codons, given all its positions in 5' to 3'

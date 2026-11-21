@@ -3,6 +3,7 @@ package variants
 import (
 	"bytes"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -363,6 +364,39 @@ func TestAlternativeStartCodons(t *testing.T) {
 	} {
 		if got := callRegions(t, cds, intergenic, ref, tc.que, true); got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// On a circular sequence (Is_circular=true) a GFF CDS row that crosses the origin ends past the sequence's
+// end; it gives the same CDS as the GenBank join across the origin, on either strand. Past the end of a
+// sequence that is not circular, or more than once round a circular one, is an error.
+func TestGFFCDSAcrossTheOrigin(t *testing.T) {
+	const seq = "ATGAAACCCGGGTTTAAATAGCCATG" // 26 bases
+	circular := "ref\tt\tregion\t1\t26\t.\t+\t.\tID=ref:1..26;Is_circular=true\n"
+	for _, tc := range []struct{ row, location string }{
+		{"ref\tt\tCDS\t24\t32\t.\t+\t0\tID=c;Name=g\n", "join(24..26,1..6)"},
+		{"ref\tt\tCDS\t22\t30\t.\t-\t0\tID=c;Name=g\n", "complement(join(22..26,1..4))"},
+	} {
+		got, _ := gffRegions(t, circular+tc.row, seq)
+		want, _ := genbankRegions(t, genbankText(seq, cdsSpec{tc.location, "g", "XXX"}), len(seq))
+		if len(got) != 1 || !reflect.DeepEqual(got[0].Positions, want[0].Positions) || got[0].Strand != want[0].Strand ||
+			got[0].Start != want[0].Start || got[0].Stop != want[0].Stop {
+			t.Errorf("%s: got %+v, want the positions of %s, %+v", tc.row, got, tc.location, want)
+		}
+	}
+	for name, rows := range map[string]string{
+		"not circular":        "ref\tt\tCDS\t24\t32\t.\t+\t0\tID=c;Name=g\n",
+		"twice round":         circular + "ref\tt\tCDS\t24\t53\t.\t+\t0\tID=c;Name=g\n",
+		"starts past the end": circular + "ref\tt\tCDS\t27\t32\t.\t+\t0\tID=c;Name=g\n",
+	} {
+		text := "##gff-version 3\n##sequence-region ref 1 26\n" + rows
+		g, err := gff.ReadGFF(strings.NewReader(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := RegionsFromGFF(g, seq); err == nil {
+			t.Errorf("%s: want an error, got none", name)
 		}
 	}
 }

@@ -70,7 +70,7 @@ write("ref.fasta", fasta([("ref", ref)]))
 write("ref_short.fasta", fasta([("ref_short", ref[:100])]))  # every alignment record is longer than this
 
 # annotation
-def genbank(extra=()):
+def genbank(extra=(), seq=None):
     lines = ["LOCUS       ref                      120 bp    RNA     linear   VRL 12-NOV-2026",
              "FEATURES             Location/Qualifiers",
              "     CDS             11..61",
@@ -81,7 +81,7 @@ def genbank(extra=()):
              '                     /gene="geneB"',
              "                     /codon_start=1",
              '                     /translation="%s"' % protB[:-1]] + list(extra) + ["ORIGIN"]
-    low = ref.lower()
+    low = (seq or ref).lower()
     for i in range(0, len(low), 60):
         chunk = low[i:i + 60]
         lines.append("%9d %s" % (i + 1, " ".join(chunk[j:j + 10] for j in range(0, len(chunk), 10))))
@@ -138,6 +138,22 @@ ins_ref = ref[:44] + "---" + ref[44:]
 ins_q1 = ref[:44] + "AAA" + ref[44:]
 ins_q2 = sub(ref, 90, other(ref[89]))[:44] + "---" + sub(ref, 90, other(ref[89]))[44:]
 write("msa_ins.fasta", fasta([("ref", ins_ref), ("i1", ins_q1), ("i2", ins_q2)]))
+
+# the genome rotated by 30 bases, as a circular one whose geneA crosses the origin: geneA is 101..151 in the
+# gff (its end past the sequence's, as GFF3 writes it) and join(101..120,1..31) in the genbank file, geneB
+# complement(40..78); the two give the same output
+rot = 30
+circ = genbank(seq=ref[rot:] + ref[:rot]).replace("11..61", "join(101..120,1..31)").replace(
+    "complement(70..108)", "complement(40..78)").replace("linear  ", "circular")
+write("ref_circular.gb", circ)
+write("ref_circular.gff", "\n".join([
+    "##gff-version 3",
+    "##sequence-region ref 1 120",
+    "ref\tsynthetic\tregion\t1\t120\t.\t+\t.\tID=ref:1..120;Is_circular=true",
+    "ref\tsynthetic\tCDS\t101\t151\t.\t+\t0\tID=cds-A;Name=geneA",
+    "ref\tsynthetic\tCDS\t40\t78\t.\t-\t0\tID=cds-B;Name=geneB",
+]) + "\n")
+write("msa_circular.fasta", fasta([(k, v[rot:] + v[:rot]) for k, v in msa]))
 
 # malformed inputs
 write("msa_badrow.fasta", fasta(msa[:3] + [("short", ref[:100])] + msa[3:]))

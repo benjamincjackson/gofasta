@@ -11,4 +11,4 @@ q6,nuc:G5A|aa:geneA:I2V
 q7,aa:geneA:I2V|nuc:T40C|nuc:C115T
 q8,
 --- stderr
-skipping genbank CDS "geneC" at 11..60: its 50 bases are not a whole number of codons
+warning: skipping genbank CDS "geneC" at 11..60: its 50 bases are not a whole number of codons
