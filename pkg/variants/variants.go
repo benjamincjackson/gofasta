@@ -37,6 +37,9 @@ type Region struct {
 	// not ATG (a GenBank CDS that starts with a complete codon whose /translation starts with M: the start
 	// codons of its /transl_table)
 	StartCodons [][3]byte
+	// Code is the genetic code the query's codons are translated with: a GenBank CDS's /transl_table (the
+	// zero Code, the standard one, for GFF and by default)
+	Code alphabet.Code
 }
 
 // A Variant is a struct that contains information about one mutation (nuc, amino acid, indel) between
@@ -567,11 +570,16 @@ func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 	// the start codons of the CDS's genetic code (getAAsPair reads them as M where the reference's own
 	// first codon is not ATG, as in its /translation, so a kept GTG start in a bacterial CDS is no change);
 	// a genetic code that is not known gets none
-	if codon_start == 1 && r.Translation[0] == 'M' {
-		table := 1
-		if f.HasAttribute("transl_table") {
-			table, _ = strconv.Atoi(f.Value("transl_table"))
+	table := 1
+	if f.HasAttribute("transl_table") {
+		var ok bool
+		table, err = strconv.Atoi(f.Value("transl_table"))
+		if r.Code, ok = alphabet.GeneticCode(table); err != nil || !ok {
+			os.Stderr.WriteString("warning: " + label + ": unknown /transl_table " + strconv.Quote(f.Value("transl_table")) + ", translated with the standard code\n")
+			table = 0
 		}
+	}
+	if codon_start == 1 && r.Translation[0] == 'M' {
 		r.StartCodons = startCodons[table]
 	}
 

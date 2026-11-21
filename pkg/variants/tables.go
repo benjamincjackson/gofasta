@@ -10,7 +10,6 @@ var (
 	decodingArray = encoding.MakeDecodingArray() // encoded base -> IUPAC character, as a string
 	decodingByte  = makeDecodingBytes()          // encoded base -> IUPAC character
 	compArray     = alphabet.MakeCompArray()     // IUPAC character -> its complement
-	codonDict     = alphabet.MakeCodonDict()     // codon (IUPAC characters) -> amino acid
 )
 
 func makeDecodingBytes() [256]byte {

@@ -400,3 +400,25 @@ func TestGFFCDSAcrossTheOrigin(t *testing.T) {
 		}
 	}
 }
+
+// A GenBank CDS is translated with its /transl_table: in table 4 (Mycoplasma) TGA is W, so the reference's
+// own TGA (W in /translation) is no change and TAA is W2*; an unknown table falls back to the standard code.
+func TestTranslationTable(t *testing.T) {
+	const ref = "CCATGTGAAAATAACC" // CDS 3..14: ATG TGA AAA TAA, /translation MWK
+	for _, tc := range []struct {
+		table, que, want string
+	}{
+		{"4", ref, ""},
+		{"4", "CCATGTGGAAATAACC", "nuc:A8G"},
+		{"4", "CCATGTAAAAATAACC", "aa:a:W2*(nuc:G7A)"},
+		{"1", ref, "aa:a:W2*()"},
+		{"99", ref, "aa:a:W2*()"},
+	} {
+		text := strings.Replace(genbankText(ref, cdsSpec{"3..14", "a", "MWK"}),
+			"/codon_start=1\n", "/codon_start=1\n                     /transl_table="+tc.table+"\n", 1)
+		cds, intergenic := genbankRegions(t, text, len(ref))
+		if got := callRegions(t, cds, intergenic, ref, tc.que, true); got != tc.want {
+			t.Errorf("table %s, %s: got %q, want %q", tc.table, tc.que, got, tc.want)
+		}
+	}
+}

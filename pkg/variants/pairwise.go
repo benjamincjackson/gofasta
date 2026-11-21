@@ -5,8 +5,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/virus-evolution/gofasta/pkg/alphabet"
 )
 
 // getIndelsPair finds the insertions and deletions in query relative to ref (an aligned pair, encoded). An
@@ -118,7 +116,7 @@ func getAAsPair(ref, query []byte, region Region, offsetRefCoord []int, skip map
 					}
 				}
 			}
-			aa := alphabet.TranslateCodon(codon[0], codon[1], codon[2]) // (0 if it has none)
+			aa := region.Code.TranslateCodon(codon[0], codon[1], codon[2]) // (0 if it has none)
 			// where the reference's CDS starts with an alternative start codon (GTG, TTG, ... read as M), a
 			// start codon of its genetic code is M in the query too; a CDS that starts with ATG is translated
 			// as usual, so a lost ATG start is reported

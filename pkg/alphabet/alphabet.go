@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/virus-evolution/gofasta/pkg/encoding"
@@ -132,13 +133,91 @@ var iupacBases = map[byte]string{
 	'B': "CGT", 'D': "AGT", 'H': "ACT", 'V': "ACG", 'N': "ACGT",
 }
 
+// geneticCodes gives the amino acids of each NCBI genetic code (GenBank /transl_table), codon by codon in
+// the order of standardCode, from NCBI's genetic code tables
+var geneticCodes = map[int]string{
+	1:  "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Standard
+	2:  "FFLLSSSSYY**CCWWLLLLPPPPHHQQRRRRIIMMTTTTNNKKSS**VVVVAAAADDEEGGGG", // Vertebrate Mitochondrial
+	3:  "FFLLSSSSYY**CCWWTTTTPPPPHHQQRRRRIIMMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Yeast Mitochondrial
+	4:  "FFLLSSSSYY**CCWWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Mold Mitochondrial
+	5:  "FFLLSSSSYY**CCWWLLLLPPPPHHQQRRRRIIMMTTTTNNKKSSSSVVVVAAAADDEEGGGG", // Invertebrate Mitochondrial
+	6:  "FFLLSSSSYYQQCC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Ciliate Nuclear
+	9:  "FFLLSSSSYY**CCWWLLLLPPPPHHQQRRRRIIIMTTTTNNNKSSSSVVVVAAAADDEEGGGG", // Echinoderm Mitochondrial
+	10: "FFLLSSSSYY**CCCWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Euplotid Nuclear
+	11: "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Bacterial
+	12: "FFLLSSSSYY**CC*WLLLSPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Alternative Yeast Nuclear
+	13: "FFLLSSSSYY**CCWWLLLLPPPPHHQQRRRRIIMMTTTTNNKKSSGGVVVVAAAADDEEGGGG", // Ascidian Mitochondrial
+	14: "FFLLSSSSYYY*CCWWLLLLPPPPHHQQRRRRIIIMTTTTNNNKSSSSVVVVAAAADDEEGGGG", // Alternative Flatworm Mitochondrial
+	15: "FFLLSSSSYY*QCC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Blepharisma Macronuclear
+	16: "FFLLSSSSYY*LCC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Chlorophycean Mitochondrial
+	21: "FFLLSSSSYY**CCWWLLLLPPPPHHQQRRRRIIMMTTTTNNNKSSSSVVVVAAAADDEEGGGG", // Trematode Mitochondrial
+	22: "FFLLSS*SYY*LCC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Scenedesmus obliquus Mitochondrial
+	23: "FF*LSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Thraustochytrium Mitochondrial
+	24: "FFLLSSSSYY**CCWWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSSKVVVVAAAADDEEGGGG", // Pterobranchia Mitochondrial
+	25: "FFLLSSSSYY**CCGWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Candidate Division SR1
+	26: "FFLLSSSSYY**CC*WLLLAPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Pachysolen tannophilus Nuclear
+	27: "FFLLSSSSYYQQCCWWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Karyorelict Nuclear
+	28: "FFLLSSSSYYQQCCWWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Condylostoma Nuclear
+	29: "FFLLSSSSYYYYCC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Mesodinium Nuclear
+	30: "FFLLSSSSYYEECC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Peritrich Nuclear
+	31: "FFLLSSSSYYEECCWWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Blastocrithidia Nuclear
+	32: "FFLLSSSSYY*WCC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG", // Balanophoraceae Plastid
+	33: "FFLLSSSSYYY*CCWWLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSSKVVVVAAAADDEEGGGG", // Cephalodiscidae Mitochondrial
+}
+
+// A Code translates codons by one genetic code. The zero Code is the standard code.
+type Code struct {
+	table *[4096]byte // indexed by codonKey; nil for the standard code
+}
+
+// codeTables builds each genetic code's table the first time it is asked for
+var codeTables = func() map[int]func() *[4096]byte {
+	m := make(map[int]func() *[4096]byte, len(geneticCodes))
+	for id, code := range geneticCodes {
+		m[id] = sync.OnceValue(func() *[4096]byte {
+			var t [4096]byte
+			for codon, aa := range makeCodonDict(code) {
+				t[codonKey(codon[0], codon[1], codon[2])] = aa[0]
+			}
+			return &t
+		})
+	}
+	return m
+}()
+
+// GeneticCode returns NCBI genetic code id (a GenBank /transl_table), and false if there is no such code
+func GeneticCode(id int) (Code, bool) {
+	if id == 1 {
+		return Code{}, true
+	}
+	f, ok := codeTables[id]
+	if !ok {
+		return Code{}, false
+	}
+	return Code{f()}, true
+}
+
+// TranslateCodon returns the amino acid of a codon of upper-case IUPAC nucleotide codes in this genetic
+// code, or 0 if it has none, as TranslateCodon does for the standard code
+func (c Code) TranslateCodon(a, b, x byte) byte {
+	if c.table == nil {
+		return TranslateCodon(a, b, x)
+	}
+	return c.table[codonKey(a, b, x)]
+}
+
 // MakeCodonDict returns a map from codon (string, upper case) to amino acid code (string) for the
 // standard genetic code. A codon with ambiguity codes is in it if every codon it can stand for gives
 // the same amino acid.
 func MakeCodonDict() map[string]string {
+	return makeCodonDict(standardCode)
+}
+
+// makeCodonDict is MakeCodonDict for the genetic code given as in standardCode
+func makeCodonDict(code string) map[string]string {
 	plain := make(map[string]byte, 64)
-	for i := range standardCode {
-		plain[string([]byte{codeBases[i/16], codeBases[i/4%4], codeBases[i%4]})] = standardCode[i]
+	for i := range code {
+		plain[string([]byte{codeBases[i/16], codeBases[i/4%4], codeBases[i%4]})] = code[i]
 	}
 	codonAA := make(map[string]string)
 	for c1, b1 := range iupacBases {

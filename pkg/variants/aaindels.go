@@ -245,8 +245,8 @@ func getIndelAAsPair(ref, query []byte, region Region, offsetRefCoord []int) ([]
 		}
 		qAA := ""
 		for i := 0; i+3 <= len(qNuc); i += 3 {
-			if aa, ok := codonDict[qNuc[i:i+3]]; ok {
-				qAA += aa
+			if aa := region.Code.TranslateCodon(qNuc[i], qNuc[i+1], qNuc[i+2]); aa != 0 {
+				qAA += string(rune(aa))
 			} else {
 				qAA += "X"
 			}
