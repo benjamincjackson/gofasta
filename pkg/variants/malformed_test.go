@@ -177,3 +177,30 @@ func TestGenbankCDSNaming(t *testing.T) {
 		}
 	}
 }
+
+// A GenBank CDS marked as a pseudogene (/pseudo or /pseudogene) is skipped, without /translation and even with
+// a location gofasta cannot read (partial ends); its positions that no other CDS covers are not coding. A CDS
+// without /translation that is not a pseudogene is still an error.
+func TestGenbankPseudogeneCDSIsSkipped(t *testing.T) {
+	for _, pseudo := range []string{"/pseudo", "/pseudogene=\"unprocessed\""} {
+		in := "LOCUS X\nFEATURES             Location/Qualifiers\n" +
+			"     CDS             1..9\n                     /gene=\"a\"\n                     /codon_start=1\n                     /translation=\"MK\"\n" +
+			"     CDS             <10..>17\n                     /locus_tag=\"b\"\n                     " + pseudo + "\n                     /codon_start=1\n" +
+			"ORIGIN\n        1 atgaaataaa tgaaataa\n//\n"
+		gb, err := genbank.ReadGenBank(strings.NewReader(in))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cds, inter, err := RegionsFromGenbank(gb, 18)
+		if err != nil {
+			t.Fatalf("%s: %v", pseudo, err)
+		}
+		if len(cds) != 1 || cds[0].Name != "a" || !slices.Equal(inter, []int{10, 11, 12, 13, 14, 15, 16, 17, 18}) {
+			t.Errorf("%s: got %v and non-coding positions %v, want only a and 10..18", pseudo, cds, inter)
+		}
+		notPseudo, _ := genbank.ReadGenBank(strings.NewReader(strings.Replace(in, pseudo+"\n", "", 1)))
+		if _, _, err := RegionsFromGenbank(notPseudo, 18); err == nil {
+			t.Errorf("%s removed: want an error, got none", pseudo)
+		}
+	}
+}

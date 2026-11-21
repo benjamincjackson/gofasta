@@ -511,7 +511,9 @@ func RegionsFromGenbank(gb genbank.Genbank, refLength int) ([]Region, []int, err
 
 	cds := make([]Region, 0)
 	for _, f := range gb.FEATURES {
-		if f.Feature == "CDS" {
+		// a CDS marked as a pseudogene (/pseudo or /pseudogene) is not protein-coding: it has no
+		// /translation, and changes in it are reported as if it were not annotated
+		if f.Feature == "CDS" && !f.HasAttribute("pseudo") && !f.HasAttribute("pseudogene") {
 			REGION, err := CDSRegionfromGenbank(f)
 			if errors.Is(err, errNotWholeCodons) {
 				skipCDS(err)
