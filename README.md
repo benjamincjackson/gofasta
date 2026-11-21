@@ -87,7 +87,7 @@ If minimap2 splits one of your genomes into several alignments (a primary alignm
 minimap2 and gofasta can both make use of multiple threads. Additionally, minimap2 writes to stdout by default and gofasta reads from stdin if we don't specify a file for `-s`, so we can avoid writing the intermediate sam to disk entirely. Both of these should speed things up:
 
 ```
-minimap2 -t8 -a -x asm20 --score-N=0 MN908947.fa unaligned.consensus.fasta | gofasta sam toma -t2 > aligned.fasta
+minimap2 -t8 -a -x asm20 --score-N=0 MN908947.fa unaligned.consensus.fasta | gofasta sam toma -T2 > aligned.fasta
 ```
 
 We give minimap2 more threads here because it's doing more work. `toma` is just an alias for `toMultiAlign`.
