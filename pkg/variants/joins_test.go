@@ -344,3 +344,25 @@ func TestUnknownReferenceResidue(t *testing.T) {
 	}
 	runJoinCases(t, gcds, gintergenic, cases)
 }
+
+// A CDS whose reference starts with an alternative start codon read as M (GTG in a bacterial genome,
+// /transl_table=11) reports no change for a query with any start codon of its genetic code there, and M1V
+// etc. for one without; a CDS that starts with ATG still reports a lost start (M1L for TTG), even though TTG
+// is also a start codon in the standard code.
+func TestAlternativeStartCodons(t *testing.T) {
+	const ref = "CCGTGAAATAACCATGAAATAACC" // CDS a 3..11 (GTG AAA TAA), CDS b 14..22 (ATG AAA TAA)
+	text := strings.Replace(genbankText(ref, cdsSpec{"3..11", "a", "MK"}, cdsSpec{"14..22", "b", "MK"}),
+		"/codon_start=1\n", "/codon_start=1\n                     /transl_table=11\n", 2)
+	cds, intergenic := genbankRegions(t, text, len(ref))
+	for _, tc := range []struct{ name, que, want string }{
+		{"reference GTG start kept", ref, ""},
+		{"GTG to ATG", "CCATGAAATAACCATGAAATAACC", "nuc:G3A"},
+		{"GTG to TTG (a start in table 11)", "CCTTGAAATAACCATGAAATAACC", "nuc:G3T"},
+		{"GTG to GTC (not a start)", "CCGTCAAATAACCATGAAATAACC", "aa:a:M1V(nuc:G5C)"},
+		{"ATG to TTG", "CCGTGAAATAACCTTGAAATAACC", "aa:b:M1L(nuc:A14T)"},
+	} {
+		if got := callRegions(t, cds, intergenic, ref, tc.que, true); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}

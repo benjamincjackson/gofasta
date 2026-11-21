@@ -26,7 +26,7 @@ func TestGetRegionsGenbank(t *testing.T) {
 	}
 
 	var desiredCDSResult = []Region{
-		{Name: "gene1", Strand: 1, Start: 6, Stop: 17, Translation: "MMM*", Positions: []int{6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}},
+		{Name: "gene1", Strand: 1, Start: 6, Stop: 17, Translation: "MMM*", Positions: []int{6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}, StartCodons: startCodons[1]},
 	}
 
 	if !reflect.DeepEqual(cdsregions, desiredCDSResult) {

@@ -2,6 +2,7 @@ package variants
 
 import (
 	"encoding/binary"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -85,6 +86,7 @@ func getAAsPair(ref, query []byte, region Region, offsetRefCoord []int, skip map
 	variants := make([]Variant, 0)
 	codonSNPs := make([]Variant, 0, 3) // reused for each codon
 	var codon [3]byte                  // the query's codon, as IUPAC characters, in CDS order
+	var refCodon [3]byte               // the reference's first codon, likewise
 
 	for k, refPos := range region.Positions {
 		// here is the actual position in the msa:
@@ -96,6 +98,9 @@ func getAAsPair(ref, query []byte, region Region, offsetRefCoord []int, skip map
 			codonSNPs = append(codonSNPs, Variant{Changetype: "nuc", RefAl: decodingArray[ref[alignmentPos]], QueAl: decodingArray[query[alignmentPos]], Position: refPos})
 		}
 		codon[k%3] = decodingByte[query[alignmentPos]]
+		if k < 3 {
+			refCodon[k] = decodingByte[ref[alignmentPos]]
+		}
 
 		if k%3 != 2 {
 			continue
@@ -108,9 +113,18 @@ func getAAsPair(ref, query []byte, region Region, offsetRefCoord []int, skip map
 			if region.Strand == -1 {
 				for i := range codon {
 					codon[i] = compArray[codon[i]]
+					if aaCounter == 0 {
+						refCodon[i] = compArray[refCodon[i]]
+					}
 				}
 			}
 			aa := alphabet.TranslateCodon(codon[0], codon[1], codon[2]) // (0 if it has none)
+			// where the reference's CDS starts with an alternative start codon (GTG, TTG, ... read as M), a
+			// start codon of its genetic code is M in the query too; a CDS that starts with ATG is translated
+			// as usual, so a lost ATG start is reported
+			if aaCounter == 0 && refCodon != [3]byte{'A', 'T', 'G'} && slices.Contains(region.StartCodons, codon) {
+				aa = 'M'
+			}
 			refaa := region.Translation[aaCounter : aaCounter+1]
 
 			// (no change from an unknown reference residue: an X in /translation, or an ambiguous codon)

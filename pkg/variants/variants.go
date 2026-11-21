@@ -33,6 +33,10 @@ type Region struct {
 	Translation string // amino acid sequence of this region if it is CDS
 	Strand      int    // values in the set {-1, +1} only (and "0" for a mixture?!)
 	Positions   []int  // all the (1-based, unadjusted) positions in order, on the reverse strand if needs be
+	// StartCodons, if set, are the codons read as M in the first codon where the reference's first codon is
+	// not ATG (a GenBank CDS that starts with a complete codon whose /translation starts with M: the start
+	// codons of its /transl_table)
+	StartCodons [][3]byte
 }
 
 // A Variant is a struct that contains information about one mutation (nuc, amino acid, indel) between
@@ -538,6 +542,16 @@ func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 	}
 	if len(r.Translation) < len(r.Positions)/3 {
 		return Region{}, errors.New(label + ": its /translation is shorter than the CDS")
+	}
+	// the start codons of the CDS's genetic code (getAAsPair reads them as M where the reference's own
+	// first codon is not ATG, as in its /translation, so a kept GTG start in a bacterial CDS is no change);
+	// a genetic code that is not known gets none
+	if codon_start == 1 && r.Translation[0] == 'M' {
+		table := 1
+		if f.HasAttribute("transl_table") {
+			table, _ = strconv.Atoi(f.Value("transl_table"))
+		}
+		r.StartCodons = startCodons[table]
 	}
 
 	r.Start = slices.Min(r.Positions)
