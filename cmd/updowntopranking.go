@@ -14,7 +14,7 @@ import (
 
 // toprankingOptions holds the values of the flags of the command newToprankingCmd returns
 type toprankingOptions struct {
-	reference       string
+	root            string
 	threads         int
 	ignore          string
 	table           bool
@@ -39,28 +39,32 @@ func newToprankingCmd() *cobra.Command {
 	var o toprankingOptions
 	c := &cobra.Command{
 		Use:   "topranking",
-		Short: "Get pseudo-tree-aware catchments for query sequences from alignments",
-		Long: `Get pseudo-tree-aware catchments for query sequences from alignments
+		Short: updownHelpShort,
+		Long: updownHelpShort + `
 
 Example usage:
 	gofasta updown topranking --query smallquery.fasta -r WH04.fasta --target mutationlist.csv --size-total 1000 -o catchment.csv
 
 For each sequence in --query, this routine finds the closest sequences by SNP-distance in --target, binned
-according to whether they are likely children, parents, or siblings of, or on a polytomy with, the query
-sequence. It does this by comparing SNPs relative to a common reference sequence which is imagined to be the
+according to whether they are likely children, parents, siblings of, or on a polytomy with, the query
+sequence. It does this by comparing SNPs relative to a common sequence which is imagined to be the
 root of the tree.
 
 --query and --target can either be alignments in fasta format, or the CSV output of gofasta updown list, or
 one of each; which is worked out from their content, so they can be called anything, and either (but not both)
-can be stdin. If either is an alignment, you must provide --reference, and this should be the same sequence
-that was used by gofasta updown list.
+can be stdin. If either is an alignment, you must provide --root. If only one is an alignment, --root must be
+the same sequence that was used by gofasta updown list to generate the other file.
 
 Use --dist-all, or --dist-up, --dist-down and --dist-side, to filter on SNP-distances in each direction. As
 long as you haven't also used any of the --size-* flags (--size-total, --size-up, --size-down, --size-side,
 --size-same), the program will return all the targets that are equal or less than the specified
-SNP-distance(s) away. If --dist-push is invoked with an integer (i) argument, the program will push the
-SNP-distance boundaries to cover all the sequences that are the closest i SNP-distances away, and then it will
-return all the neighbours at those distances in that bin.
+SNP-distance(s) away. With only some of --dist-up, --dist-down and --dist-side, only those bins are returned,
+and the same bin, whose targets are always 0 SNPs away. If --dist-push is invoked with an integer (i)
+argument, the program will push the SNP-distance boundaries outwards, where needed, so that each bin covers at
+least the closest i SNP-distances at which it has neighbours, and then it will return all the neighbours
+within the boundary in that bin. Only the bins with a --dist-* value are pushed (up, down and side with
+--dist-all); without any --dist-* flags, all three are pushed from 0, so each has the neighbours at its
+closest i SNP-distances.
 
 If you provide a number to --size-total, the output will try to include this many closest sequences to the
 query, split evenly between the four bins. If one or more bins has a shortfall, the sizes of the other bins
@@ -72,13 +76,13 @@ output, and will make up for a shortfall in one bin by increasing the count of t
 unless --no-fill.
 
 You can combine the two types of flag (--size-* and --dist-*), to return only the closest n sequences under a
-set distance (as long as you haven't also invoked --dist-push).`,
+set distance. --dist-push can't be combined with the --size-* flags.`,
 		PreRunE: func(cmd *cobra.Command, args []string) error {
 			return firstError(
 				intAtLeast(cmd, 0, "threads", "size-total", "size-up", "size-down", "size-side", "size-same",
 					"dist-all", "dist-up", "dist-down", "dist-side", "dist-push", "threshold-target"),
 				floatAtLeast(cmd, 0, "threshold-pair"),
-				outputNotInput(cmd, "outfile", "query", "target", "reference", "ignore"),
+				outputNotInput(cmd, "outfile", "query", "target", "root", "ignore"),
 				updown.CheckTopRankingArgs(o.sizeTotal, o.sizeUp, o.sizeDown, o.sizeSide, o.sizeSame,
 					o.distAll, o.distUp, o.distDown, o.distSide, o.distPush),
 			)
@@ -126,16 +130,16 @@ set distance (as long as you haven't also invoked --dist-push).`,
 				return errors.New("couldn't read --target: " + err.Error())
 			}
 
-			var ref io.ReadCloser // only read if a fasta file is given
+			var root io.ReadCloser // only read if a fasta file is given
 			if qtype == "fasta" || ttype == "fasta" {
-				if o.reference == "" {
-					return errors.New("--query or --target is a fasta file, so --reference must be given (the sequence used by gofasta updown list)")
+				if o.root == "" {
+					return errors.New("--query or --target is a fasta file, so --root must be given (the sequence used by gofasta updown list)")
 				}
-				ref, err = openIn(cmd, "reference")
+				root, err = openIn(cmd, "root")
 				if err != nil {
 					return err
 				}
-				defer ref.Close()
+				defer root.Close()
 			}
 
 			out, err := openOut(cmd, "outfile")
@@ -144,7 +148,7 @@ set distance (as long as you haven't also invoked --dist-push).`,
 			}
 			defer gfio.CloseOut(out, &err)
 
-			return updown.TopRanking(query, target, ref, out, o.table,
+			return updown.TopRanking(query, target, root, out, o.table,
 				qtype, ttype, ignoreArray,
 				o.sizeTotal, o.sizeUp, o.sizeDown, o.sizeSide, o.sizeSame,
 				o.distAll, o.distUp, o.distDown, o.distSide,
@@ -155,7 +159,7 @@ set distance (as long as you haven't also invoked --dist-push).`,
 	c.Flags().String("query", "", "File with sequences to find neighbours for. Either the CSV output of gofasta updown list, or an alignment in fasta format")
 	c.Flags().String("target", "", "File of sequences to look for neighbours in. Either the CSV output of gofasta updown list, or an alignment in fasta format")
 	c.Flags().StringVar(&o.ignore, "ignore", "", "Plain text file of IDs of --target sequences to ignore when searching for neighbours")
-	c.Flags().StringVarP(&o.reference, "reference", "r", "", "Reference sequence, in fasta format (required if --query or --target is a fasta file)")
+	c.Flags().StringVarP(&o.root, "root", "r", "", "Root sequence, in fasta format (required if --query or --target is a fasta file)")
 	addOutfileFlag(c, "the closest neighbours, in CSV format")
 	c.Flags().BoolVar(&o.table, "table", false, "Write a long-form table of the output")
 	c.Flags().IntVar(&o.sizeTotal, "size-total", 0, "Max number of neighbours to find (attempts to split equally between same/up/down/side). A hard limit")
