@@ -509,14 +509,18 @@ func RegionsFromGenbank(gb genbank.Genbank, refLength int) ([]Region, []int, err
 func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 
 	label := genbankCDSLabel(f)
-	for _, q := range []string{"gene", "codon_start", "translation"} {
+	name := genbankCDSName(f)
+	if name == "" {
+		return Region{}, errors.New(label + ": no /gene, /locus_tag or /protein_id qualifier")
+	}
+	for _, q := range []string{"codon_start", "translation"} {
 		if !f.HasAttribute(q) {
 			return Region{}, errors.New(label + ": no /" + q + " qualifier")
 		}
 	}
 
 	r := Region{
-		Name:        f.Value("gene"),
+		Name:        name,
 		Translation: f.Value("translation") + "*",
 	}
 
@@ -551,14 +555,25 @@ func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 	return r, nil
 }
 
-// genbankCDSLabel names a CDS in messages: genbank CDS, its /gene (if it has one) and its location, e.g.
-// genbank CDS "V/P" at 1979..3153
+// genbankCDSLabel names a CDS in messages: genbank CDS, its name (genbankCDSName, if it has one) and its
+// location, e.g. genbank CDS "V/P" at 1979..3153
 func genbankCDSLabel(f genbank.GenbankFeature) string {
 	label := "genbank CDS"
-	if f.HasAttribute("gene") {
-		label += " " + strconv.Quote(f.Value("gene"))
+	if name := genbankCDSName(f); name != "" {
+		label += " " + strconv.Quote(name)
 	}
 	return label + " at " + strings.TrimSpace(f.Location.String())
+}
+
+// genbankCDSName is the name a CDS is reported under: its /gene, or else its /locus_tag, or else its
+// /protein_id (the first with a non-empty value), or "" if it has none of them
+func genbankCDSName(f genbank.GenbankFeature) string {
+	for _, q := range []string{"gene", "locus_tag", "protein_id"} {
+		if v := f.Value(q); v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // get a single slice of intergenic positions after parsing genbank or gff for protein-coding regions

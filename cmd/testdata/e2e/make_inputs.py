@@ -91,6 +91,7 @@ def genbank(extra=()):
 
 write("ref.gb", genbank())
 write("ref_tworecords.gb", genbank() + genbank())
+write("ref_locustag.gb", genbank().replace('/gene="geneB"', '/locus_tag="REF_002"'))  # reported under its /locus_tag
 write("ref.gff", "\n".join([
     "##gff-version 3",
     "##sequence-region ref 1 120",

@@ -94,7 +94,9 @@ func TestCDSErrorsNameTheCDS(t *testing.T) {
 	}
 	for _, tc := range []struct{ in, want string }{
 		{gbCDS("1..9", "                     /codon_start=1\n                     /translation=\"MK\"\n"),
-			`genbank CDS at 1..9: no /gene qualifier`},
+			`genbank CDS at 1..9: no /gene, /locus_tag or /protein_id qualifier`},
+		{gbCDS("1..9", "                     /locus_tag=\"T1\"\n                     /translation=\"MK\"\n"),
+			`genbank CDS "T1" at 1..9: no /codon_start qualifier`},
 		{gbCDS("complement(1..9)", "                     /gene=\"a\"\n                     /codon_start=1\n"),
 			`genbank CDS "a" at complement(1..9): no /translation qualifier`},
 		{gbCDS("1..9", "                     /gene=\"a\"\n                     /codon_start=x\n                     /translation=\"MK\"\n"),
@@ -146,5 +148,32 @@ func TestGenbankCDSNotWholeCodonsIsSkipped(t *testing.T) {
 	want := []int{10, 11, 12, 13, 14, 15, 16, 17, 18}
 	if !slices.Equal(inter, want) {
 		t.Errorf("got non-coding positions %v, want %v", inter, want)
+	}
+}
+
+// A GenBank CDS is reported under its /gene, or else its /locus_tag, or else its /protein_id; an empty value
+// counts as none.
+func TestGenbankCDSNaming(t *testing.T) {
+	for quals, want := range map[string]string{
+		"/gene=\"g\"\n/locus_tag=\"T1\"\n/protein_id=\"P1.1\"": "g",
+		"/locus_tag=\"T1\"\n/protein_id=\"P1.1\"":              "T1",
+		"/protein_id=\"P1.1\"":                                 "P1.1",
+		"/gene=\"\"\n/locus_tag=\"T1\"":                        "T1",
+		"/gene\n/protein_id=\"P1.1\"":                          "P1.1",
+	} {
+		lines := "                     " + strings.ReplaceAll(quals, "\n", "\n                     ") + "\n"
+		in := "LOCUS X\nFEATURES             Location/Qualifiers\n     CDS             1..9\n" + lines +
+			"                     /codon_start=1\n                     /translation=\"MK\"\nORIGIN\n        1 atgaaataa\n//\n"
+		gb, err := genbank.ReadGenBank(strings.NewReader(in))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cds, _, err := RegionsFromGenbank(gb, 9)
+		if err != nil {
+			t.Fatalf("%q: %v", quals, err)
+		}
+		if len(cds) != 1 || cds[0].Name != want {
+			t.Errorf("%q: got %v, want the name %s", quals, cds, want)
+		}
 	}
 }
