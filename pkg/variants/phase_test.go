@@ -2,12 +2,10 @@ package variants
 
 import (
 	"bytes"
-	"errors"
 	"reflect"
 	"strings"
 	"testing"
 
-	"github.com/virus-evolution/gofasta/pkg/alphabet"
 	"github.com/virus-evolution/gofasta/pkg/genbank"
 	"github.com/virus-evolution/gofasta/pkg/gff"
 )
@@ -82,10 +80,12 @@ func TestGFFPhaseMinusStrandUsesThe5PrimeSegment(t *testing.T) {
 	}
 }
 
-// A CDS with phase 0 must be a whole number of codons, and a CDS must have a complete codon after its phase.
+// A CDS with phase 0 that is not a whole number of codons is skipped, and its positions are not coding; a
+// CDS with no complete codon after its phase is an error.
 func TestGFFPhaseErrors(t *testing.T) {
-	if _, _, err := regionsFromGFFRows(t, "ref1\ttest\tCDS\t1\t10\t.\t+\t0\tID=c1;Name=g1"); !errors.Is(err, alphabet.ErrorCDSNotModThree) {
-		t.Errorf("phase 0, 10 bases: want ErrorCDSNotModThree, got %v", err)
+	cds, inter, err := regionsFromGFFRows(t, "ref1\ttest\tCDS\t1\t10\t.\t+\t0\tID=c1;Name=g1")
+	if err != nil || len(cds) != 0 || len(inter) != len(phaseTestRef) {
+		t.Errorf("phase 0, 10 bases: want the CDS skipped, got %d CDS, %d non-coding positions, error %v", len(cds), len(inter), err)
 	}
 	if _, _, err := regionsFromGFFRows(t, "ref1\ttest\tCDS\t1\t4\t.\t+\t2\tID=c1;Name=g1"); err == nil {
 		t.Errorf("phase 2, 4 bases: want an error, got none")

@@ -10,6 +10,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"slices"
@@ -320,6 +321,10 @@ func RegionsFromGFF(anno gff.GFF, refSeqDegapped string) ([]Region, []int, error
 	tempcds := make([]Region, 0)
 	for _, fs := range groups {
 		r, err := CDSRegionfromGFF(fs, refSeqDegapped)
+		if errors.Is(err, errNotWholeCodons) {
+			skipCDS(err)
+			continue
+		}
 		if err != nil {
 			return nil, nil, err
 		}
@@ -349,10 +354,11 @@ func RegionsFromGFF(anno gff.GFF, refSeqDegapped string) ([]Region, []int, error
 func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string) (Region, error) {
 	r := Region{}
 	r.Name = gffFeatureName(fs[0])
+	label := gffCDSLabel(fs)
 	// every feature must lie within the reference
 	for _, f := range fs {
 		if f.Start < 1 || f.End < f.Start || f.End > len(refSeqDegapped) {
-			return r, errors.New("Error parsing gff: CDS feature " + strconv.Itoa(f.Start) + ".." + strconv.Itoa(f.End) + " is not within the reference sequence (length " + strconv.Itoa(len(refSeqDegapped)) + ")")
+			return r, errors.New(label + ": not within the reference sequence (length " + strconv.Itoa(len(refSeqDegapped)) + ")")
 		}
 	}
 	// the segments in coordinate order, whatever their order in the file (NCBI writes a minus-strand CDS's
@@ -366,7 +372,7 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string) (Region, error) {
 	case "+":
 		for _, f := range fs {
 			if f.Strand != "+" {
-				return r, errors.New("Error parsing gff: mixed strands within a single ID")
+				return r, errors.New(label + ": its rows are on different strands")
 			}
 			for i := f.Start; i <= f.End; i++ {
 				pos = append(pos, i)
@@ -378,7 +384,7 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string) (Region, error) {
 		for j := len(fs) - 1; j >= 0; j-- {
 			f := fs[j]
 			if f.Strand != "-" {
-				return r, errors.New("Error parsing gff: mixed strands within a single ID")
+				return r, errors.New(label + ": its rows are on different strands")
 			}
 			for i := f.End; i >= f.Start; i-- {
 				pos = append(pos, i)
@@ -387,13 +393,13 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string) (Region, error) {
 		r.Strand = -1
 		phase = fs[len(fs)-1].Phase
 	default:
-		return r, errors.New("Error parsing gff: protein coding feature needs a strand (+ or -), got \"" + fs[0].Strand + "\"")
+		return r, errors.New(label + ": its strand must be + or -, got \"" + fs[0].Strand + "\"")
 	}
 
 	var err error
 	r.Positions, err = codingPositions(pos, phase)
 	if err != nil {
-		return r, err
+		return r, fmt.Errorf("%s: %w", label, err)
 	}
 	r.Start = slices.Min(r.Positions)
 	r.Stop = slices.Max(r.Positions)
@@ -409,16 +415,42 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string) (Region, error) {
 	// /translation: no amino acid change is reported from it
 	r.Translation, err = alphabet.Translate(refSeqFeat, false)
 	if err != nil {
-		return r, err
+		return r, fmt.Errorf("%s: %w", label, err)
 	}
 
 	return r, nil
 }
 
+// gffCDSLabel names a CDS (its rows) in messages: gff CDS, its Name (or else its ID), and the coordinates
+// of its rows in file order, e.g. gff CDS "g1" at 12..21,33..40
+func gffCDSLabel(fs []gff.Feature) string {
+	label := "gff CDS"
+	if v := fs[0].Attributes["Name"]; len(v) > 0 {
+		label += " " + strconv.Quote(v[0])
+	} else if v := fs[0].Attributes["ID"]; len(v) > 0 {
+		label += " " + strconv.Quote(v[0])
+	}
+	spans := make([]string, len(fs))
+	for i, f := range fs {
+		spans[i] = strconv.Itoa(f.Start) + ".." + strconv.Itoa(f.End)
+	}
+	return label + " at " + strings.Join(spans, ",")
+}
+
+// errNotWholeCodons is the error for a CDS whose length, after its GFF phase or GenBank codon_start of 1,
+// is not a whole number of codons (RNA editing written as a plain range, or a malformed annotation). Such
+// a CDS is skipped, with a note on stderr: changes in it are reported as if it were not annotated.
+var errNotWholeCodons = errors.New("not a whole number of codons")
+
+// skipCDS writes the note for a CDS that is skipped (err names it) to stderr
+func skipCDS(err error) {
+	os.Stderr.WriteString("skipping " + err.Error() + "\n")
+}
+
 // codingPositions returns the positions of a CDS's complete codons, given all its positions in 5' to 3'
 // order and the number of bases before its first complete codon (its GFF phase, or GenBank codon_start
 // minus 1). With an offset, the CDS is partial at its 5' end, and a partial codon at its 3' end is left
-// out too; without one, its length must be a whole number of codons.
+// out too; without one, its length must be a whole number of codons (errNotWholeCodons).
 func codingPositions(pos []int, offset int) ([]int, error) {
 	if len(pos)-offset < 3 {
 		return nil, errors.New("CDS of " + strconv.Itoa(len(pos)) + " bases has no complete codon after its first " + strconv.Itoa(offset))
@@ -427,7 +459,7 @@ func codingPositions(pos []int, offset int) ([]int, error) {
 	if offset > 0 {
 		coding = coding[:len(coding)-len(coding)%3]
 	} else if len(coding)%3 != 0 {
-		return nil, alphabet.ErrorCDSNotModThree
+		return nil, fmt.Errorf("its %d bases are %w", len(coding), errNotWholeCodons)
 	}
 	return coding, nil
 }
@@ -453,12 +485,16 @@ func RegionsFromGenbank(gb genbank.Genbank, refLength int) ([]Region, []int, err
 	for _, f := range gb.FEATURES {
 		if f.Feature == "CDS" {
 			REGION, err := CDSRegionfromGenbank(f)
+			if errors.Is(err, errNotWholeCodons) {
+				skipCDS(err)
+				continue
+			}
 			if err != nil {
 				return nil, nil, err
 			}
 			// every position must lie within the reference
 			if len(REGION.Positions) > 0 && (slices.Min(REGION.Positions) < 1 || slices.Max(REGION.Positions) > refLength) {
-				return nil, nil, errors.New("Genbank CDS feature \"" + REGION.Name + "\" is not within the reference sequence (length " + strconv.Itoa(refLength) + ")")
+				return nil, nil, errors.New(genbankCDSLabel(f) + ": not within the reference sequence (length " + strconv.Itoa(refLength) + ")")
 			}
 			cds = append(cds, REGION)
 		}
@@ -472,15 +508,11 @@ func RegionsFromGenbank(gb genbank.Genbank, refLength int) ([]Region, []int, err
 
 func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 
-	if !f.HasAttribute("gene") {
-		return Region{}, errors.New("No \"gene\" attibute in Genbank CDS feature")
-	}
-	if !f.HasAttribute("codon_start") {
-		return Region{}, errors.New("No \"codon_start\" attibute in Genbank CDS feature")
-	}
-
-	if !f.HasAttribute("translation") {
-		return Region{}, errors.New("No \"translation\" attibute in Genbank CDS feature")
+	label := genbankCDSLabel(f)
+	for _, q := range []string{"gene", "codon_start", "translation"} {
+		if !f.HasAttribute(q) {
+			return Region{}, errors.New(label + ": no /" + q + " qualifier")
+		}
 	}
 
 	r := Region{
@@ -490,18 +522,18 @@ func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 
 	temp, err := f.Location.GetPositions()
 	if err != nil {
-		return Region{}, err
+		return Region{}, fmt.Errorf("%s: %w", label, err)
 	}
 	codon_start, err := strconv.Atoi(f.Value("codon_start"))
 	if err != nil || codon_start < 1 || codon_start > 3 || codon_start > len(temp) {
-		return Region{}, errors.New("Genbank CDS feature has an invalid \"codon_start\" attibute: " + f.Value("codon_start"))
+		return Region{}, errors.New(label + ": invalid /codon_start " + strconv.Quote(f.Value("codon_start")))
 	}
 	r.Positions, err = codingPositions(temp, codon_start-1)
 	if err != nil {
-		return Region{}, err
+		return Region{}, fmt.Errorf("%s: %w", label, err)
 	}
 	if len(r.Translation) < len(r.Positions)/3 {
-		return Region{}, errors.New("Genbank CDS feature \"" + r.Name + "\": the translation is shorter than the CDS")
+		return Region{}, errors.New(label + ": its /translation is shorter than the CDS")
 	}
 
 	r.Start = slices.Min(r.Positions)
@@ -509,7 +541,7 @@ func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 
 	reverse, err := f.Location.IsReverse()
 	if err != nil {
-		return Region{}, err
+		return Region{}, fmt.Errorf("%s: %w", label, err)
 	}
 	r.Strand = 1
 	if reverse {
@@ -517,6 +549,16 @@ func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 	}
 
 	return r, nil
+}
+
+// genbankCDSLabel names a CDS in messages: genbank CDS, its /gene (if it has one) and its location, e.g.
+// genbank CDS "V/P" at 1979..3153
+func genbankCDSLabel(f genbank.GenbankFeature) string {
+	label := "genbank CDS"
+	if f.HasAttribute("gene") {
+		label += " " + strconv.Quote(f.Value("gene"))
+	}
+	return label + " at " + strings.TrimSpace(f.Location.String())
 }
 
 // get a single slice of intergenic positions after parsing genbank or gff for protein-coding regions

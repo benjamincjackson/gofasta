@@ -70,7 +70,7 @@ write("ref.fasta", fasta([("ref", ref)]))
 write("ref_short.fasta", fasta([("ref_short", ref[:100])]))  # every alignment record is longer than this
 
 # annotation
-def genbank():
+def genbank(extra=()):
     lines = ["LOCUS       ref                      120 bp    RNA     linear   VRL 12-NOV-2026",
              "FEATURES             Location/Qualifiers",
              "     CDS             11..61",
@@ -80,8 +80,7 @@ def genbank():
              "     CDS             complement(70..108)",
              '                     /gene="geneB"',
              "                     /codon_start=1",
-             '                     /translation="%s"' % protB[:-1],
-             "ORIGIN"]
+             '                     /translation="%s"' % protB[:-1]] + list(extra) + ["ORIGIN"]
     low = ref.lower()
     for i in range(0, len(low), 60):
         chunk = low[i:i + 60]
@@ -97,6 +96,23 @@ write("ref.gff", "\n".join([
     "##sequence-region ref 1 120",
     "ref\tsynthetic\tgene\t11\t61\t.\t+\t.\tID=gene-A;Name=geneA",
     "ref\tsynthetic\tCDS\t11\t61\t.\t+\t0\tID=cds-A;Parent=gene-A;Name=geneA",
+    "ref\tsynthetic\tCDS\t70\t108\t.\t-\t0\tID=cds-B;Name=geneB",
+]) + "\n")
+
+# a third CDS that is not a whole number of codons (50 bases, like an RNA-edited CDS written as a plain
+# range), overlapping geneA: it is skipped with a note, and the output is as without it
+write("ref_editing.gb", genbank([
+    "     CDS             11..60",
+    '                     /gene="geneC"',
+    '                     /exception="RNA editing"',
+    "                     /codon_start=1",
+    '                     /translation="%s"' % protA[:17],
+]))
+write("ref_editing.gff", "\n".join([
+    "##gff-version 3",
+    "##sequence-region ref 1 120",
+    "ref\tsynthetic\tCDS\t11\t61\t.\t+\t0\tID=cds-A;Name=geneA",
+    "ref\tsynthetic\tCDS\t11\t60\t.\t+\t0\tID=cds-C;Name=geneC",
     "ref\tsynthetic\tCDS\t70\t108\t.\t-\t0\tID=cds-B;Name=geneB",
 ]) + "\n")
 

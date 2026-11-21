@@ -101,6 +101,8 @@ var e2eCases = []e2eCase{
 	{name: "help_licences", args: []string{"licences", "--help"}},
 	{name: "help_snps_stub", args: []string{"snps", "--help"}},
 	{name: "variants_gb_two_records", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref_tworecords.gb"}},
+	{name: "variants_gb_skipped_cds", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref_editing.gb"}},
+	{name: "variants_gff_skipped_cds", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref_editing.gff"}},
 	{name: "variants_append_snps", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref.gb", "--append-snps"}},
 	{name: "variants_group_aa", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref.gb", "--group-aa", "--append-snps"}, threadsFlag: "-T"},
 	{name: "variants_group_aa_aggregate", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref.gb", "--group-aa", "--aggregate"}},
