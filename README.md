@@ -162,7 +162,7 @@ snp distance = `l_d`. For both the raw and snp distances, ambiguous IUPAC codes 
 
 tn93 distance is calculated according to equation (7) in [the paper](https://academic.oup.com/mbe/article/10/3/512/1016366). Only `ATGC` bases are considered when calculating this measure.
 
-The routine is parallelised across queries, so there is no point setting `-T` greater than the number of sequences in `--query`.
+The work is shared out across the target sequences: each thread takes the next target and works out its distance to every query, so more threads help even with a single query.
 
 </details>
 
