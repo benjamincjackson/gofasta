@@ -18,6 +18,7 @@ import (
 
 	"github.com/virus-evolution/gofasta/pkg/encoding"
 	"github.com/virus-evolution/gofasta/pkg/fasta"
+	"github.com/virus-evolution/gofasta/pkg/gfio"
 	"github.com/virus-evolution/gofasta/pkg/pipeline"
 )
 
@@ -49,7 +50,7 @@ func (closest *resultsStruct) consider(query, target fasta.EncodedRecord, distan
 // Closest finds the single closest sequence by genetic distance to a query/queries. It writes the results
 // to stdout or to file. Ties for distance are broken by genome completeness
 // threads is the number of goroutines that process records (fewer than 1 means 1).
-func Closest(query, target io.Reader, measure string, out io.Writer, threads int, strict bool) error {
+func Closest(query, target io.Reader, measure string, out io.Writer, sep byte, threads int, strict bool) error {
 	queries, err := loadQueries(query, strict)
 	if err != nil {
 		return err
@@ -71,7 +72,7 @@ func Closest(query, target io.Reader, measure string, out io.Writer, threads int
 	if err != nil {
 		return err
 	}
-	return writeClosest(QResultsArray, measure, out)
+	return writeClosest(QResultsArray, measure, out, sep)
 }
 
 // loadQueries reads and encodes the queries. A query that can't be used (an invalid character, or a
@@ -314,13 +315,14 @@ func snpsBetween(query, target fasta.EncodedRecord, decoding [256]string) []stri
 	return snps
 }
 
-// writeClosest writes each query's closest target, the distance between them and the SNPs that distinguish them
-func writeClosest(results []resultsStruct, measure string, w io.Writer) error {
-	if _, err := io.WriteString(w, "query,closest,distance,SNPs\n"); err != nil {
+// writeClosest writes each query's closest target, the distance between them and the SNPs that distinguish
+// them, with delimiter sep
+func writeClosest(results []resultsStruct, measure string, w io.Writer, sep byte) error {
+	if err := gfio.WriteRow(w, sep, "query", "closest", "distance", "SNPs"); err != nil {
 		return err
 	}
 	for _, result := range results {
-		if _, err := io.WriteString(w, result.qname+","+result.tname+","+formatDistance(result.distance, measure)+","+strings.Join(result.snps, ";")+"\n"); err != nil {
+		if err := gfio.WriteRow(w, sep, result.qname, result.tname, formatDistance(result.distance, measure), strings.Join(result.snps, ";")); err != nil {
 			return err
 		}
 	}

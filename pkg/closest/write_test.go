@@ -23,13 +23,13 @@ func TestWriteErrorsAreReported(t *testing.T) {
 	results := []resultsStruct{{qname: "q", tname: "t", distance: 1}}
 	catchments := []catchmentStruct{{qname: "q", catchment: results}}
 	for name, write := range map[string]func(w *failingWriter) error{
-		"closest raw":        func(w *failingWriter) error { return writeClosest(results, "raw", w) },
-		"closest snp":        func(w *failingWriter) error { return writeClosest(results, "snp", w) },
-		"closest tn93":       func(w *failingWriter) error { return writeClosest(results, "tn93", w) },
-		"closest -n":         func(w *failingWriter) error { return writeClosestN(catchments, w) },
-		"closest -n --table": func(w *failingWriter) error { return writeClosestNTable(catchments, w, "raw") },
+		"closest raw":        func(w *failingWriter) error { return writeClosest(results, "raw", w, ',') },
+		"closest snp":        func(w *failingWriter) error { return writeClosest(results, "snp", w, ',') },
+		"closest tn93":       func(w *failingWriter) error { return writeClosest(results, "tn93", w, ',') },
+		"closest -n":         func(w *failingWriter) error { return writeClosestN(catchments, w, ',') },
+		"closest -n --table": func(w *failingWriter) error { return writeClosestNTable(catchments, w, ',', "raw") },
 		"closest -n --table snp": func(w *failingWriter) error {
-			return writeClosestNTable(catchments, w, "snp")
+			return writeClosestNTable(catchments, w, ',', "snp")
 		},
 	} {
 		if err := write(&failingWriter{ok: 1}); !errors.Is(err, errFull) {

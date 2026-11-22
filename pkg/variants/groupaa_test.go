@@ -34,7 +34,7 @@ func annotatePair(t *testing.T, refRow, queRow string, r Region) AnnoStructs {
 func writeGrouped(t *testing.T, AS AnnoStructs, appendSNP bool, start, end int) string {
 	t.Helper()
 	var out bytes.Buffer
-	lw, err := NewLineWriter(&out, start, end, appendSNP, true, "ref")
+	lw, err := NewLineWriter(&out, ',', start, end, appendSNP, true, "ref")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestGroupWindowUnchangedResidue(t *testing.T) {
 func TestGroupAAAggregate(t *testing.T) {
 	r := plusCDS()
 	var out bytes.Buffer
-	agg, err := NewAggregator(&out, -1, -1, false, true, "ref")
+	agg, err := NewAggregator(&out, ',', -1, -1, false, true, "ref")
 	if err != nil {
 		t.Fatal(err)
 	}

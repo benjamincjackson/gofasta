@@ -56,11 +56,16 @@ func (r csvRow) RecordName() string {
 	return r.fields[0]
 }
 
-// newCSVSource returns a function that reads one data line per call from a csv file in the format
-// written by gofasta updown list, and returns io.EOF after the last one. It checks the header, returning
-// badHeader if it is not updown list's, but not the data lines (see parseCSVRow).
+// newCSVSource returns a function that reads one data line per call from a file in the format written by
+// gofasta updown list, comma- or (with --tsv) tab-separated, and returns io.EOF after the last one. The
+// delimiter is the header's; it checks the header, returning badHeader if it is not updown list's, but not
+// the data lines (see parseCSVRow).
 func newCSVSource(in io.Reader, badHeader error) func() (csvRow, error) {
-	r := csv.NewReader(in)
+	br := bufio.NewReader(in)
+	r := csv.NewReader(br)
+	if b, _ := br.Peek(len(listHeader)); string(b) == tsvListHeader() {
+		r.Comma = '\t'
+	}
 	header := true
 	counter := 0
 	return func() (csvRow, error) {
@@ -69,7 +74,7 @@ func newCSVSource(in io.Reader, badHeader error) func() (csvRow, error) {
 			return csvRow{}, err
 		}
 		if header {
-			if !slices.Equal(record, strings.Split(listHeader, ",")) {
+			if !slices.Equal(record, strings.Split(listHeader, ",")) && !slices.Equal(record, strings.Split(tsvListHeader(), "\t")) {
 				return csvRow{}, badHeader
 			}
 			header = false
@@ -249,6 +254,9 @@ func getLine(rootSeq []byte, FR fasta.EncodedRecord, DA [256]string) (updownLine
 // listHeader is the header line of the CSV that gofasta updown list writes (see List)
 const listHeader = "query,SNPs,ambiguities,SNPcount,ambcount"
 
+// tsvListHeader is listHeader as updown list writes it with --tsv
+func tsvListHeader() string { return strings.ReplaceAll(listHeader, ",", "\t") }
+
 // InputType tells whether r holds a fasta file or the CSV output of gofasta updown list, from its start: the
 // first non-blank character of a fasta file is '>', and the CSV starts with its header. It returns "fasta"
 // or "csv", and a reader that gives all of r (including what was looked at).
@@ -258,8 +266,8 @@ func InputType(r io.Reader) (io.Reader, string, error) {
 	if err != nil && err != io.EOF && err != bufio.ErrBufferFull {
 		return br, "", err
 	}
-	if len(b) == len(listHeader) && string(b) == listHeader {
-		return br, "csv", nil
+	if len(b) == len(listHeader) && (string(b) == listHeader || string(b) == tsvListHeader()) {
+		return br, "csv", nil // (comma- or tab-separated: newCSVSource reads the delimiter from the header)
 	}
 	// skip leading blank lines (up to the buffer's size) to find the first character of a fasta file
 	b, _ = br.Peek(br.Size())
@@ -269,5 +277,5 @@ func InputType(r io.Reader) (io.Reader, string, error) {
 	case len(text) == 0:
 		return br, "", errors.New("it is empty")
 	}
-	return br, "", errors.New("it is neither a fasta file nor the CSV output of gofasta updown list (which starts with the header " + listHeader + ")")
+	return br, "", errors.New("it is neither a fasta file nor the output of gofasta updown list")
 }

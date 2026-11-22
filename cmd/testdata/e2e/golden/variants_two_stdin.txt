@@ -14,6 +14,7 @@ Flags:
       --genbank string        GenBank annotation file, with any file extension (instead of --annotation)
       --gff string            GFF3 annotation file, with any file extension (instead of --annotation)
   -o, --outfile string        Where to write the variants (default "stdout")
+      --csv                   Write comma-separated values (by default tab-separated, unless --outfile ends in .csv)
       --start int             Only report mutations with a reference base at or after this position
       --end int               Only report mutations with a reference base at or before this position
       --aggregate             Report the frequency of each mutation

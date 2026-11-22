@@ -23,7 +23,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out := new(bytes.Buffer)
 
-	err := Variants(msa, false, "", nil, genbankReader, "gb", out, -1, -1, false, 0.0, false, false, 1, true)
+	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, false, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -56,7 +56,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msaRef, false, "MN908947.3", nil, genbankReader, "gb", out, -1, -1, false, 0.0, false, false, 1, true)
+	err = Variants(msaRef, false, "MN908947.3", nil, genbankReader, "gb", out, ',', -1, -1, false, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -76,7 +76,7 @@ aa:ORF7a:A8K,aa:ORF7a:A8K
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msa, false, "", nil, gffReader, "gff", out, -1, -1, false, 0.0, false, false, 1, true)
+	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, false, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -109,7 +109,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out := new(bytes.Buffer)
 
-	err := Variants(msa, false, "", nil, genbankReader, "gb", out, -1, -1, false, 0.0, true, false, 1, true)
+	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, false, 0.0, true, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -129,7 +129,7 @@ aa:ORF7a:A8K,aa:ORF7a:A8K(nuc:G27415A;nuc:C27416A;nuc:A27417G)
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msa, false, "", nil, gffReader, "gff", out, -1, -1, false, 0.0, true, false, 1, true)
+	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, false, 0.0, true, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -166,7 +166,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out := new(bytes.Buffer)
 
-	err := Variants(msa, false, "", nil, genbankReader, "gb", out, -1, -1, true, 0.0, false, false, 1, true)
+	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, true, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -185,7 +185,7 @@ aa:ORF7a:A8K,0.500000000
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msa, false, "", nil, gffReader, "gff", out, -1, -1, true, 0.0, false, false, 1, true)
+	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, true, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -221,7 +221,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out := new(bytes.Buffer)
 
-	err := Variants(msa, false, "", nil, genbankReader, "gb", out, -1, -1, true, 0.0, true, false, 1, true)
+	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, true, 0.0, true, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -240,7 +240,7 @@ aa:ORF7a:A8K(nuc:G27415A;nuc:C27416A;nuc:A27417G),0.500000000
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msa, false, "", nil, gffReader, "gff", out, -1, -1, true, 0.0, true, false, 1, true)
+	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, true, 0.0, true, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -276,7 +276,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out := new(bytes.Buffer)
 
-	err := Variants(msa, false, "", nil, genbankReader, "gb", out, -1, -1, true, 0.5, false, false, 1, true)
+	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, true, 0.5, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -293,7 +293,7 @@ aa:ORF7a:A8K,0.500000000
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msa, false, "", nil, gffReader, "gff", out, -1, -1, true, 0.5, false, false, 1, true)
+	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, true, 0.5, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -1501,4 +1501,33 @@ TTAATCAGTGTGTAACATTAGGGAGGACTTGAAAGAGCCACCACATTTTCACCGAGGCCACGCGGAGTACGATCGAGTGT
 ACAGTGAACAATGCTAGGGAGAGCTGCCTATATGGAAGAGCCCTAATGTGTAAAATTAATTTTAGTAGTGCTATCCCCAT
 GTGATTTTAATAGCTTCTTAGGAGAATGACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 `)
+}
+
+// A field that contains the delimiter or a double quote is quoted (RFC 4180), with a comma or a tab as the
+// delimiter; other fields are written as they are
+func TestLineWriterQuotesFields(t *testing.T) {
+	vs := []Variant{{Changetype: "nuc", RefAl: "A", QueAl: "T", Position: 5}}
+	for _, tc := range []struct {
+		sep  byte
+		name string
+		want string
+	}{
+		{',', "q1", "query,mutations\nq1,nuc:A5T\n"},
+		{',', "q,1", "query,mutations\n\"q,1\",nuc:A5T\n"},
+		{',', `q"1`, "query,mutations\n\"q\"\"1\",nuc:A5T\n"},
+		{'\t', "q,1", "query\tmutations\nq,1\tnuc:A5T\n"},
+		{'\t', "q\t1", "query\tmutations\n\"q\t1\"\tnuc:A5T\n"},
+	} {
+		var out bytes.Buffer
+		lw, err := NewLineWriter(&out, tc.sep, -1, -1, false, false, "ref")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := lw.Write(AnnoStructs{Queryname: tc.name, Vs: vs}); err != nil {
+			t.Fatal(err)
+		}
+		if out.String() != tc.want {
+			t.Errorf("%q, delimiter %q: got %q, want %q", tc.name, tc.sep, out.String(), tc.want)
+		}
+	}
 }

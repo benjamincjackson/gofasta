@@ -11,7 +11,8 @@ You can find the single closest neighbour like:
 
 	gofasta closest -T 2 --query query.fasta --target target.fasta -o closest.csv
 
-and the output will be a CSV format file with the headers query, closest, distance, SNPs.
+and the output will be a table with the headers query, closest, distance, SNPs (comma-separated here, as the
+--outfile name ends in .csv; see --csv).
 
 Or you can find the nearest n neighbours:
 
@@ -21,7 +22,7 @@ or you can find all the neighbours a -d distance or less away:
 
 	gofasta closest -T 2 --measure snp -d 5 --query query.fasta --target target.fasta -o closest.d5snps.csv
 
-and the default output will be a CSV format file with the headers query, closest.  The 'closest' column is a
+and the default output will be a table with the headers query, closest.  The 'closest' column is a
 ";"-delimited list of neighbours, closest first. Ties for distance are broken by genome completeness.
 
 You can combine -d with -n to find the nearest n neighbours less than or equal to a distance, d.
@@ -39,6 +40,7 @@ Flags:
   -q, --query string      Alignment of sequences to find neighbours for, in fasta format (required)
   -t, --target string     Alignment of sequences to search for neighbours in, in fasta format (required)
   -o, --outfile string    Where to write the closest targets to each query (default "stdout")
+      --csv               Write comma-separated values (by default tab-separated, unless --outfile ends in .csv)
   -m, --measure string    Which distance measure to use (raw, snp or tn93) (default "raw")
   -n, --number int        Return the closest n --target sequences to each query (without --number or --max-dist, the single closest)
   -d, --max-dist string   Return all the --target sequences this distance or less from each query (inf for no limit)

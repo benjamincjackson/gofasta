@@ -251,6 +251,11 @@ for src, dst in (("query.fasta", "query_fasta.txt"), ("target.csv", "target_csv.
     with open(os.path.join(out, src)) as fh:
         write(dst, fh.read())
 
+# tab-separated copies of the updown list output, as updown list --tsv writes it (no field has a comma)
+for src, dst in (("query.csv", "query.tsv"), ("target.csv", "target.tsv")):
+    with open(os.path.join(out, src)) as fh:
+        write(dst, fh.read().replace(",", "\t"))
+
 # gzipped copies, for the cases that read gzipped input (mtime=0 so they are the same on every run)
 for name in ("msa.fasta", "ref.gb", "aln.sam", "query.fasta", "target.fasta", "query.csv", "target.csv"):
     with open(os.path.join(out, name), "rb") as fh:

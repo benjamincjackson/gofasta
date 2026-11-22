@@ -14,6 +14,7 @@ import (
 
 // toprankingOptions holds the values of the flags of the command newToprankingCmd returns
 type toprankingOptions struct {
+	csv             bool
 	root            string
 	threads         int
 	ignore          string
@@ -50,9 +51,9 @@ according to whether they are likely children, parents, siblings of, or on a pol
 sequence. It does this by comparing SNPs relative to a common sequence which is imagined to be the
 root of the tree.
 
---query and --target can either be alignments in fasta format, or the CSV output of gofasta updown list, or
-one of each; which is worked out from their content, so they can be called anything, and either (but not both)
-can be stdin. If either is an alignment, you must provide --root. If only one is an alignment, --root must be
+--query and --target can either be alignments in fasta format, or the output of gofasta updown list (tab- or
+comma-separated), or one of each; which is worked out from their content, so they can be called anything, and
+either (but not both) can be stdin. If either is an alignment, you must provide --root. If only one is an alignment, --root must be
 the same sequence that was used by gofasta updown list to generate the other file.
 
 Use --dist-all, or --dist-up, --dist-down and --dist-side, to filter on SNP-distances in each direction. As
@@ -83,6 +84,7 @@ set distance. --dist-push can't be combined with the --size-* flags.`,
 					"dist-all", "dist-up", "dist-down", "dist-side", "dist-push", "threshold-target"),
 				floatAtLeast(cmd, 0, "threshold-pair"),
 				outputNotInput(cmd, "outfile", "query", "target", "root", "ignore"),
+				tableFormat(cmd, o.csv),
 				updown.CheckTopRankingArgs(o.sizeTotal, o.sizeUp, o.sizeDown, o.sizeSide, o.sizeSame,
 					o.distAll, o.distUp, o.distDown, o.distSide, o.distPush),
 			)
@@ -148,7 +150,7 @@ set distance. --dist-push can't be combined with the --size-* flags.`,
 			}
 			defer gfio.CloseOut(out, &err)
 
-			return updown.TopRanking(query, target, root, out, o.table,
+			return updown.TopRanking(query, target, root, out, tableDelimiter(cmd, o.csv), o.table,
 				qtype, ttype, ignoreArray,
 				o.sizeTotal, o.sizeUp, o.sizeDown, o.sizeSide, o.sizeSame,
 				o.distAll, o.distUp, o.distDown, o.distSide,
@@ -156,11 +158,12 @@ set distance. --dist-push can't be combined with the --size-* flags.`,
 		},
 	}
 
-	c.Flags().StringP("query", "q", "", "File with sequences to find neighbours for. Either the CSV output of gofasta updown list, or an alignment in fasta format")
-	c.Flags().StringP("target", "t", "", "File of sequences to look for neighbours in. Either the CSV output of gofasta updown list, or an alignment in fasta format")
+	c.Flags().StringP("query", "q", "", "File with sequences to find neighbours for. Either the output of gofasta updown list, or an alignment in fasta format")
+	c.Flags().StringP("target", "t", "", "File of sequences to look for neighbours in. Either the output of gofasta updown list, or an alignment in fasta format")
 	c.Flags().StringVar(&o.ignore, "ignore", "", "Plain text file of IDs of --target sequences to ignore when searching for neighbours")
 	c.Flags().StringVarP(&o.root, "root", "r", "", "Root sequence, in fasta format (required if --query or --target is a fasta file)")
-	addOutfileFlag(c, "the closest neighbours, in CSV format")
+	addOutfileFlag(c, "the closest neighbours")
+	addCSVFlag(c, &o.csv)
 	c.Flags().BoolVar(&o.table, "table", false, "Write a long-form table of the output")
 	c.Flags().IntVar(&o.sizeTotal, "size-total", 0, "Max number of neighbours to find (attempts to split equally between same/up/down/side). A hard limit")
 	c.Flags().IntVar(&o.sizeUp, "size-up", 0, "Max number of closest parent sequences to find, if --size-total is not given. A soft limit unless --no-fill")

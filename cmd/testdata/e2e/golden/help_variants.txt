@@ -5,9 +5,9 @@ Annotate mutations relative to a reference from a multiple sequence alignment in
 
 Example usage:
 
-	gofasta variants -q alignment.fasta -a MN908947.gb -r MN908947.fasta > variants.csv
-	gofasta variants -q alignment.fasta -a MN908947.gb --reference-id MN908947.3 > variants.csv
-	gofasta variants -q alignment.fasta -r MN908947.fasta > variants.csv
+	gofasta variants -q alignment.fasta -a MN908947.gb -r MN908947.fasta -o variants.csv
+	gofasta variants -q alignment.fasta -a MN908947.gb --reference-id MN908947.3 -o variants.csv
+	gofasta variants -q alignment.fasta -r MN908947.fasta -o variants.csv
 
 The reference is a fasta file of its own, the same width as the --query alignment (--reference), or a record
 of the --query alignment (--reference-id; if --query is stdin, it must be the first record). Without either,
@@ -51,6 +51,7 @@ Flags:
       --genbank string        GenBank annotation file, with any file extension (instead of --annotation)
       --gff string            GFF3 annotation file, with any file extension (instead of --annotation)
   -o, --outfile string        Where to write the variants (default "stdout")
+      --csv                   Write comma-separated values (by default tab-separated, unless --outfile ends in .csv)
       --start int             Only report mutations with a reference base at or after this position
       --end int               Only report mutations with a reference base at or before this position
       --aggregate             Report the frequency of each mutation

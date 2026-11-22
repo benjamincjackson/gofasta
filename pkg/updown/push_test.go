@@ -14,7 +14,7 @@ type pushOptions struct{ distAll, distUp, distDown, distSide, distPush int }
 func topRankingCSV(t *testing.T, query, target string, o pushOptions) string {
 	t.Helper()
 	var out bytes.Buffer
-	err := TopRanking(strings.NewReader(listHeader+"\n"+query), strings.NewReader(listHeader+"\n"+target), nil, &out,
+	err := TopRanking(strings.NewReader(listHeader+"\n"+query), strings.NewReader(listHeader+"\n"+target), nil, &out, ',',
 		false, "csv", "csv", nil,
 		0, 0, 0, 0, 0,
 		o.distAll, o.distUp, o.distDown, o.distSide,

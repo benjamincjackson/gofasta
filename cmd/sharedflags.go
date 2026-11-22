@@ -2,9 +2,12 @@ package cmd
 
 import (
 	"runtime"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+
+	"github.com/virus-evolution/gofasta/pkg/gfio"
 )
 
 // threadsUsage is the description of every command's -T, --threads flag, whose default, 0, means all CPUs
@@ -35,6 +38,7 @@ func addStrictFlag(c *cobra.Command, strict *bool) {
 
 // variantsOutputOptions holds the flags that say which mutations variants and sam variants report, and how
 type variantsOutputOptions struct {
+	csv        bool
 	start, end int
 	aggregate  bool
 	threshold  float64
@@ -44,6 +48,7 @@ type variantsOutputOptions struct {
 
 // addVariantsOutputFlags adds the flags of variantsOutputOptions to c (variants and sam variants), bound to o
 func addVariantsOutputFlags(c *cobra.Command, o *variantsOutputOptions) {
+	addCSVFlag(c, &o.csv)
 	c.Flags().IntVar(&o.start, "start", -1, "Only report mutations with a reference base at or after this position")
 	c.Flags().IntVar(&o.end, "end", -1, "Only report mutations with a reference base at or before this position")
 	c.Flags().BoolVar(&o.aggregate, "aggregate", false, "Report the frequency of each mutation")
@@ -54,10 +59,11 @@ func addVariantsOutputFlags(c *cobra.Command, o *variantsOutputOptions) {
 }
 
 // checkVariantsOutputFlags checks the flags addVariantsOutputFlags adds
-func checkVariantsOutputFlags(cmd *cobra.Command) error {
+func checkVariantsOutputFlags(cmd *cobra.Command, csv bool) error {
 	return firstError(
 		floatAtLeast(cmd, 0, "threshold"),
 		startNotAfterEnd(cmd),
+		tableFormat(cmd, csv),
 	)
 }
 
@@ -98,4 +104,25 @@ func requireFlags(c *cobra.Command, names ...string) {
 // addOutfileFlag adds --outfile (-o, default stdout) to c, for writing what (e.g. "the variants")
 func addOutfileFlag(c *cobra.Command, what string) {
 	c.Flags().StringP("outfile", "o", "stdout", "Where to write "+what)
+}
+
+// addCSVFlag adds the --csv flag, which each command that writes a table has (right after --outfile), to c,
+// setting *csv
+func addCSVFlag(c *cobra.Command, csv *bool) {
+	c.Flags().BoolVar(csv, "csv", false, "Write comma-separated values (by default tab-separated, unless --outfile ends in .csv)")
+}
+
+// tableDelimiter is the delimiter of the table a command writes: as the --outfile suffix says (.csv: comma,
+// .tsv: tab, either case), otherwise a comma with --csv and a tab without (see tableFormat for the check that
+// they agree)
+func tableDelimiter(cmd *cobra.Command, csv bool) byte {
+	switch out, _ := cmd.Flags().GetString("outfile"); {
+	case strings.HasSuffix(strings.ToLower(out), ".csv"):
+		return gfio.Comma
+	case strings.HasSuffix(strings.ToLower(out), ".tsv"):
+		return gfio.Tab
+	case csv:
+		return gfio.Comma
+	}
+	return gfio.Tab
 }

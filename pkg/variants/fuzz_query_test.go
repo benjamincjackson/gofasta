@@ -68,13 +68,13 @@ func runVariants(msa []byte, stdin bool, refID string, o fuzzOptions, threads in
 	var err error
 	switch {
 	case refIn == nil && annoIn == nil:
-		err = Variants(bytes.NewReader(msa), stdin, refID, nil, nil, "", &out, o.start, o.end, o.aggregate, 0, o.appendSNP, o.groupAA, threads, false)
+		err = Variants(bytes.NewReader(msa), stdin, refID, nil, nil, "", &out, ',', o.start, o.end, o.aggregate, 0, o.appendSNP, o.groupAA, threads, false)
 	case refIn == nil:
-		err = Variants(bytes.NewReader(msa), stdin, refID, nil, annoIn, o.annoSuffix, &out, o.start, o.end, o.aggregate, 0, o.appendSNP, o.groupAA, threads, false)
+		err = Variants(bytes.NewReader(msa), stdin, refID, nil, annoIn, o.annoSuffix, &out, ',', o.start, o.end, o.aggregate, 0, o.appendSNP, o.groupAA, threads, false)
 	case annoIn == nil:
-		err = Variants(bytes.NewReader(msa), stdin, refID, refIn, nil, "", &out, o.start, o.end, o.aggregate, 0, o.appendSNP, o.groupAA, threads, false)
+		err = Variants(bytes.NewReader(msa), stdin, refID, refIn, nil, "", &out, ',', o.start, o.end, o.aggregate, 0, o.appendSNP, o.groupAA, threads, false)
 	default:
-		err = Variants(bytes.NewReader(msa), stdin, refID, refIn, annoIn, o.annoSuffix, &out, o.start, o.end, o.aggregate, 0, o.appendSNP, o.groupAA, threads, false)
+		err = Variants(bytes.NewReader(msa), stdin, refID, refIn, annoIn, o.annoSuffix, &out, ',', o.start, o.end, o.aggregate, 0, o.appendSNP, o.groupAA, threads, false)
 	}
 	return out.String(), err
 }

@@ -30,7 +30,7 @@ func TestWriteUpdownTableReportsWriteErrors(t *testing.T) {
 		{"header", rows, 0},
 		{"row", rows, 1},
 	} {
-		if err := writeUpdownTable(&failingWriter{ok: tc.ok}, tc.results); !errors.Is(err, errFull) {
+		if err := writeUpdownTable(&failingWriter{ok: tc.ok}, ',', tc.results); !errors.Is(err, errFull) {
 			t.Errorf("%s: got %v, want the write error", tc.name, err)
 		}
 	}

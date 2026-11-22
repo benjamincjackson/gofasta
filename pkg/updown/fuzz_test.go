@@ -41,7 +41,7 @@ func modeFromBits(mode uint8) fuzzMode {
 // topRanking runs TopRanking with m on query and target of the given types ("csv" or "fasta")
 func topRanking(query, target []byte, qtype, ttype string, root []byte, m fuzzMode, threads int) (string, error) {
 	var out bytes.Buffer
-	err := TopRanking(bytes.NewReader(query), bytes.NewReader(target), bytes.NewReader(root), &out, m.table,
+	err := TopRanking(bytes.NewReader(query), bytes.NewReader(target), bytes.NewReader(root), &out, ',', m.table,
 		qtype, ttype, nil,
 		m.sizeTotal, m.sizeUp, 0, m.sizeSide, 0,
 		m.distAll, m.distUp, 0, 0,
@@ -128,10 +128,10 @@ func FuzzListMatchesTopRanking(f *testing.F) {
 		collect(data, func() {
 			runWithTimeout(t, func() {
 				var qcsv, tcsv bytes.Buffer
-				if err := List(bytes.NewReader(rootFasta), bytes.NewReader(query), &qcsv, 1, true); err != nil {
+				if err := List(bytes.NewReader(rootFasta), bytes.NewReader(query), &qcsv, ',', 1, true); err != nil {
 					t.Fatalf("list --query: %v", err)
 				}
-				if err := List(bytes.NewReader(rootFasta), bytes.NewReader(target), &tcsv, 1, true); err != nil {
+				if err := List(bytes.NewReader(rootFasta), bytes.NewReader(target), &tcsv, ',', 1, true); err != nil {
 					t.Fatalf("list --target: %v", err)
 				}
 				fromFasta, err := topRanking(query, target, "fasta", "fasta", rootFasta, m, 1)

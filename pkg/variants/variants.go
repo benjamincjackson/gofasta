@@ -23,6 +23,7 @@ import (
 	"github.com/virus-evolution/gofasta/pkg/fasta"
 	"github.com/virus-evolution/gofasta/pkg/genbank"
 	"github.com/virus-evolution/gofasta/pkg/gff"
+	"github.com/virus-evolution/gofasta/pkg/gfio"
 	"github.com/virus-evolution/gofasta/pkg/pipeline"
 )
 
@@ -80,7 +81,7 @@ type AnnoStructs struct {
 // width from the reference) is reported on stderr and skipped, unless strict, when it stops the run with
 // an error.
 // threads is the number of goroutines that process records (fewer than 1 means 1).
-func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn io.Reader, annoSuffix string, out io.Writer, start int, end int, aggregate bool, threshold float64, appendSNP, groupAA bool, threads int, strict bool) error {
+func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn io.Reader, annoSuffix string, out io.Writer, sep byte, start int, end int, aggregate bool, threshold float64, appendSNP, groupAA bool, threads int, strict bool) error {
 
 	var (
 		ref fasta.EncodedRecord
@@ -176,13 +177,13 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 	var write func(AnnoStructs) error
 	var agg *Aggregator
 	if aggregate {
-		agg, err = NewAggregator(out, start, end, appendSNP, groupAA, refID)
+		agg, err = NewAggregator(out, sep, start, end, appendSNP, groupAA, refID)
 		if err != nil {
 			return err
 		}
 		write = agg.Add
 	} else {
-		lw, err := NewLineWriter(out, start, end, appendSNP, groupAA, refID)
+		lw, err := NewLineWriter(out, sep, start, end, appendSNP, groupAA, refID)
 		if err != nil {
 			return err
 		}
@@ -805,20 +806,22 @@ type LineWriter struct {
 	appendSNP  bool
 	groupAA    bool
 	refID      string
+	sep        byte       // the delimiter (gfio.Comma or gfio.Tab)
 	buf        []byte     // the line being written, reused (Write is called from one goroutine at a time)
+	field      []byte     // the mutations field being written, reused
 	groups     []*Variant // the grouped entries to write on the line (any of their entries in range), reused
 	written    []*Variant // and those written so far, reused
 }
 
-// NewLineWriter writes the CSV header to w and returns a LineWriter that writes to w. Only mutations
+// NewLineWriter writes the header to w and returns a LineWriter that writes to w, with delimiter sep. Only mutations
 // within start..end (either may be -1 for no limit) are written, and the reference itself (the
 // record named refID) is not. With groupAA, the amino acid changes from one indel window are written as one
 // entry (see Variant.Group).
-func NewLineWriter(w io.Writer, start, end int, appendSNP, groupAA bool, refID string) (*LineWriter, error) {
-	if _, err := w.Write([]byte("query,mutations\n")); err != nil {
+func NewLineWriter(w io.Writer, sep byte, start, end int, appendSNP, groupAA bool, refID string) (*LineWriter, error) {
+	if err := gfio.WriteRow(w, sep, "query", "mutations"); err != nil {
 		return nil, err
 	}
-	return &LineWriter{w: w, start: start, end: end, appendSNP: appendSNP, groupAA: groupAA, refID: refID}, nil
+	return &LineWriter{w: w, sep: sep, start: start, end: end, appendSNP: appendSNP, groupAA: groupAA, refID: refID}, nil
 }
 
 // Write writes one query's mutations.
@@ -826,7 +829,7 @@ func (lw *LineWriter) Write(AS AnnoStructs) error {
 	if AS.Queryname == lw.refID {
 		return nil
 	}
-	b := append(append(lw.buf[:0], AS.Queryname...), ',')
+	b := lw.field[:0]
 	first := true
 	// a grouped entry is written, at its first entry, if any of its entries is in range
 	lw.groups, lw.written = lw.groups[:0], lw.written[:0]
@@ -857,7 +860,10 @@ func (lw *LineWriter) Write(AS AnnoStructs) error {
 			return err
 		}
 	}
-	lw.buf = append(b, '\n')
+	lw.field = b
+	line := gfio.AppendField(lw.buf[:0], AS.Queryname, lw.sep)
+	line = gfio.AppendField(append(line, lw.sep), lw.field, lw.sep)
+	lw.buf = append(line, '\n')
 	_, err := lw.w.Write(lw.buf)
 	return err
 }
@@ -865,6 +871,7 @@ func (lw *LineWriter) Write(AS AnnoStructs) error {
 // Aggregator counts how many queries have each mutation, and writes their frequencies.
 type Aggregator struct {
 	w          io.Writer
+	sep        byte // the delimiter (gfio.Comma or gfio.Tab)
 	start, end int
 	appendSNP  bool
 	groupAA    bool
@@ -873,15 +880,15 @@ type Aggregator struct {
 	n          float64
 }
 
-// NewAggregator writes the CSV header to w and returns an Aggregator that will write to w. Only
+// NewAggregator writes the header to w and returns an Aggregator that will write to w, with delimiter sep. Only
 // mutations within start..end (either may be -1 for no limit) are counted, and the reference itself
 // (the record named refID) is not counted. With groupAA, the amino acid changes from one indel window
 // are counted as one entry (see Variant.Group).
-func NewAggregator(w io.Writer, start, end int, appendSNP, groupAA bool, refID string) (*Aggregator, error) {
-	if _, err := w.Write([]byte("mutation,frequency\n")); err != nil {
+func NewAggregator(w io.Writer, sep byte, start, end int, appendSNP, groupAA bool, refID string) (*Aggregator, error) {
+	if err := gfio.WriteRow(w, sep, "mutation", "frequency"); err != nil {
 		return nil, err
 	}
-	return &Aggregator{w: w, start: start, end: end, appendSNP: appendSNP, groupAA: groupAA, refID: refID, counts: make(map[Variant]float64)}, nil
+	return &Aggregator{w: w, sep: sep, start: start, end: end, appendSNP: appendSNP, groupAA: groupAA, refID: refID, counts: make(map[Variant]float64)}, nil
 }
 
 // Add counts one query's mutations.
@@ -947,8 +954,7 @@ func (a *Aggregator) Write(threshold float64) error {
 		if a.counts[V]/a.n < threshold {
 			continue
 		}
-		_, err := a.w.Write([]byte(V.Representation + "," + strconv.FormatFloat(a.counts[V]/a.n, 'f', 9, 64) + "\n"))
-		if err != nil {
+		if err := gfio.WriteRow(a.w, a.sep, V.Representation, strconv.FormatFloat(a.counts[V]/a.n, 'f', 9, 64)); err != nil {
 			return err
 		}
 	}

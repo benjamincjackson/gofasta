@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/virus-evolution/gofasta/pkg/fasta"
+	"github.com/virus-evolution/gofasta/pkg/gfio"
 )
 
 // catchmentStruct contains information about the closest sequences to a particular query
@@ -44,7 +45,7 @@ func (neighbours *catchmentStruct) consider(target fasta.EncodedRecord, distance
 // ClosestN finds the closest sequence(s) by genetic distance to a query/queries. It writes the results
 // to stdout or to file. Ties for distance are broken by genome completeness.
 // threads is the number of goroutines that process records (fewer than 1 means 1).
-func ClosestN(catchmentSize int, maxdist float64, query, target io.Reader, measure string, out io.Writer, table bool, threads int, strict bool) error {
+func ClosestN(catchmentSize int, maxdist float64, query, target io.Reader, measure string, out io.Writer, sep byte, table bool, threads int, strict bool) error {
 	if catchmentSize < 0 {
 		return errors.New("the number of neighbours to find must not be negative")
 	}
@@ -80,9 +81,9 @@ func ClosestN(catchmentSize int, maxdist float64, query, target io.Reader, measu
 	}
 
 	if table {
-		return writeClosestNTable(QResultsArray, out, measure)
+		return writeClosestNTable(QResultsArray, out, sep, measure)
 	}
-	return writeClosestN(QResultsArray, out)
+	return writeClosestN(QResultsArray, out, sep)
 }
 
 // rearrangeCatchment sorts a catchmentStruct so that the sequences in its catchment field are in order of
@@ -95,14 +96,15 @@ func rearrangeCatchment(nS *catchmentStruct, catchmentSize int) {
 	nS.catchment = nS.catchment[0:catchmentSize]
 }
 
-// writeClosestNTable writes one line per query and neighbour, with the distance between them
-func writeClosestNTable(results []catchmentStruct, w io.Writer, measure string) error {
-	if _, err := io.WriteString(w, "query,target,distance\n"); err != nil {
+// writeClosestNTable writes one line per query and neighbour, with the distance between them, with
+// delimiter sep
+func writeClosestNTable(results []catchmentStruct, w io.Writer, sep byte, measure string) error {
+	if err := gfio.WriteRow(w, sep, "query", "target", "distance"); err != nil {
 		return err
 	}
 	for _, result := range results {
 		for _, hit := range result.catchment {
-			if _, err := io.WriteString(w, result.qname+","+hit.tname+","+formatDistance(hit.distance, measure)+"\n"); err != nil {
+			if err := gfio.WriteRow(w, sep, result.qname, hit.tname, formatDistance(hit.distance, measure)); err != nil {
 				return err
 			}
 		}
@@ -110,9 +112,9 @@ func writeClosestNTable(results []catchmentStruct, w io.Writer, measure string) 
 	return nil
 }
 
-// writeClosestN writes each query's neighbours, closest first, on one line
-func writeClosestN(results []catchmentStruct, w io.Writer) error {
-	if _, err := io.WriteString(w, "query,closest\n"); err != nil {
+// writeClosestN writes each query's neighbours, closest first, on one line, with delimiter sep
+func writeClosestN(results []catchmentStruct, w io.Writer, sep byte) error {
+	if err := gfio.WriteRow(w, sep, "query", "closest"); err != nil {
 		return err
 	}
 	for _, result := range results {
@@ -120,7 +122,7 @@ func writeClosestN(results []catchmentStruct, w io.Writer) error {
 		for i, hit := range result.catchment {
 			names[i] = hit.tname
 		}
-		if _, err := io.WriteString(w, result.qname+","+strings.Join(names, ";")+"\n"); err != nil {
+		if err := gfio.WriteRow(w, sep, result.qname, strings.Join(names, ";")); err != nil {
 			return err
 		}
 	}

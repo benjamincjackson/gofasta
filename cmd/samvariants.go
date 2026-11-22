@@ -45,7 +45,7 @@ of the format.
 		PreRunE: func(cmd *cobra.Command, args []string) error {
 			return firstError(
 				intAtLeast(cmd, 0, "threads"),
-				checkVariantsOutputFlags(cmd),
+				checkVariantsOutputFlags(cmd, o.csv),
 				checkAnnotationFlags(cmd, true),
 				outputNotInput(cmd, "outfile", "samfile", "reference", "annotation", "genbank", "gff"),
 			)
@@ -81,7 +81,7 @@ of the format.
 			}
 			defer gfio.CloseOut(out, &err)
 
-			return sam.Variants(samIn, ref, refFromFile, anno, annoSuffix, out, o.start, o.end, o.aggregate, o.threshold, o.appendSNP, o.groupAA, resolveThreads(o.threads), o.strict)
+			return sam.Variants(samIn, ref, refFromFile, anno, annoSuffix, out, tableDelimiter(cmd, o.csv), o.start, o.end, o.aggregate, o.threshold, o.appendSNP, o.groupAA, resolveThreads(o.threads), o.strict)
 		},
 	}
 
