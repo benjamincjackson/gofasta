@@ -6,6 +6,13 @@ import (
 	"strings"
 )
 
+// VariantsNoAnnotation is the changes in query relative to ref (an aligned pair, encoded, which may have
+// gap columns in ref for insertions) without an annotation, as getVariantsNoAnnotation finds them, for the
+// query named queryID at index idx of its input
+func VariantsNoAnnotation(ref, query []byte, queryID string, idx int) AnnoStructs {
+	return AnnoStructs{Queryname: queryID, Vs: getVariantsNoAnnotation(ref, query), Idx: idx}
+}
+
 // getVariantsNoAnnotation finds the changes in query relative to ref (an aligned pair, encoded) when
 // there is no annotation: the same Variants as GetVariantsPair with every position intergenic (nuc:,
 // del:, ins:), in one pass over the columns. Runs where the query equals the reference, with no gap in

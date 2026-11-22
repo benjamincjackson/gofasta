@@ -12,7 +12,9 @@ stdout.
 
 --reference should be the same sequence that was used to make the --samfile alignment, and should be in the
 same coordinates as the annotation (--annotation, --genbank or --gff). You don't have to provide a file to
---reference if your annotation has the fasta record in it.
+--reference if your annotation has the fasta record in it. Without an annotation, --reference is required, and
+the changes are reported as nuc:, del: and ins: only, as gofasta variants does without one:
+	gofasta sam variants -s aligned.sam -r reference.fasta -o variants.tsv
 
 gff-format annotations must be valid version 3 files. See github.com/virus-evolution/gofasta for more details
 of the format.
@@ -39,7 +41,7 @@ Usage:
 Flags:
   -s, --samfile string      SAM file to read (default "stdin")
   -r, --reference string    Reference fasta file used to make the --samfile alignment
-  -a, --annotation string   GenBank or GFF3 annotation file, with suffix: .gb, .gbk, .gbff, .gff or .gff3 [.gz] (required, unless --genbank or --gff)
+  -a, --annotation string   GenBank or GFF3 annotation file, with suffix: .gb, .gbk, .gbff, .gff or .gff3 [.gz]
       --genbank string      GenBank annotation file, with any file extension (instead of --annotation)
       --gff string          GFF3 annotation file, with any file extension (instead of --annotation)
   -o, --outfile string      Where to write the variants (default "stdout")

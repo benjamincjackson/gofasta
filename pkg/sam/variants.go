@@ -33,8 +33,16 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 		ref = refs[0]
 	}
 
-	ref, cdsregions, intregions, err := variants.LoadAnnotation(annoIn, annoSuffix, ref)
-	if err != nil {
+	// without an annotation (annoSuffix ""), the reference is --reference's, and the changes are nuc:, del:
+	// and ins: only, as for variants without one
+	var cdsregions []variants.Region
+	var intregions []int
+	var err error
+	if annoSuffix == "" {
+		if !refFromFile {
+			return errors.New("without an annotation, give the reference with --reference")
+		}
+	} else if ref, cdsregions, intregions, err = variants.LoadAnnotation(annoIn, annoSuffix, ref); err != nil {
 		return err
 	}
 
@@ -78,6 +86,9 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 		}
 		for i, nuc := range pair.ref {
 			pair.ref[i] = EA[nuc]
+		}
+		if annoSuffix == "" {
+			return variants.VariantsNoAnnotation(pair.ref, pair.query, pair.queryname, pair.idx), nil
 		}
 		offsetRefCoord := variants.RefToMSAOffsets(pair.ref)
 		AS, err := variants.GetVariantsPair(pair.ref, pair.query, pair.refname, pair.queryname, pair.idx, cdsregions, intregions, offsetRefCoord)

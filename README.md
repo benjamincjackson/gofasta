@@ -209,7 +209,7 @@ An example of command-line use and more explanation is available by running `gof
 
 ### Annotating mutations
 
-Use `gofasta variants` to extract nucleotide changes and indels relative to a reference sequence from a multiple sequence alignment, and, given an annotation of the reference, amino acid changes as well; `gofasta sam variants` does the same for alignments in sam format (and always needs an annotation).
+Use `gofasta variants` to extract nucleotide changes and indels relative to a reference sequence from a multiple sequence alignment, and, given an annotation of the reference, amino acid changes as well; `gofasta sam variants` does the same for alignments in sam format. Without an annotation, `sam variants` needs the reference with `-r` (`gofasta sam variants -s aligned.sam -r MN908947.fa`); unlike `gofasta sam toMultiAlign | gofasta variants -r`, it keeps the insertions.
 
 <details><summary><b>Nucleotide changes</b></summary>
 </br>
