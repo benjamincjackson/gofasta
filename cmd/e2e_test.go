@@ -123,6 +123,7 @@ var e2eCases = []e2eCase{
 	{name: "variants_type_empty", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref.gb", "--type", "aa,"}},
 	{name: "variants_type_ins_no_gaps", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref.gb", "--type", "ins"}},
 	{name: "variants_type_ins", args: []string{"variants", "-q", "msa_ins.fasta", "--reference-id", "ref", "--type", "ins"}},
+	{name: "variants_aa_flags_no_annotation", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "--append-nuc", "--group-aa"}},
 	{name: "sam_variants_type", args: []string{"sam", "variants", "-s", "aln.sam", "-r", "ref.fasta", "-a", "ref.gb", "--type", "del,ins"}},
 	{name: "variants_gb_locus_tag", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref_locustag.gb"}},
 	{name: "variants_gb_circular", args: []string{"variants", "-q", "msa_circular.fasta", "--reference-id", "ref", "-a", "ref_circular.gb"}},

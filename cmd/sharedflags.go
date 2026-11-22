@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"io"
 	"runtime"
 	"strings"
 
@@ -68,6 +69,7 @@ func checkVariantsOutputFlags(cmd *cobra.Command, csv bool) error {
 		floatAtLeast(cmd, 0, "threshold"),
 		startNotAfterEnd(cmd),
 		mutationKinds(cmd),
+		aminoAcidFlagsWithoutAnnotation(cmd),
 		tableFormat(cmd, csv),
 	)
 }
@@ -155,4 +157,19 @@ func annotationGiven(cmd *cobra.Command) bool {
 func kinds(types []string) variants.Kinds {
 	k, _ := variants.ParseKinds(types)
 	return k
+}
+
+// aminoAcidFlagsWithoutAnnotation writes a warning for each of --append-nuc and --group-aa given without an
+// annotation: they change how amino acid changes are written, and there are none without one. It is not an
+// error, as the output is still what was asked for otherwise.
+func aminoAcidFlagsWithoutAnnotation(cmd *cobra.Command) error {
+	if annotationGiven(cmd) {
+		return nil
+	}
+	for _, f := range []string{"append-nuc", "group-aa"} {
+		if cmd.Flags().Changed(f) {
+			io.WriteString(gfio.Stderr, "warning: --"+f+" has no effect without an annotation (it changes how amino acid changes are written)\n")
+		}
+	}
+	return nil
 }
