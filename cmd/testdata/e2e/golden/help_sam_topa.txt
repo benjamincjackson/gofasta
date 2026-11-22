@@ -5,8 +5,8 @@ Convert pairwise alignments in SAM format to fasta format
 
 Each query is written as a pairwise alignment with the reference: the reference sequence first (unless
 --omit-reference), then the query. Unlike toMultiAlign, insertions relative to the reference are kept (unless
---skip-insertions), so the output alignment can be longer than the reference. External alignment gaps
-are always written as N.
+--skip-insertions), so the output alignment can be longer than the reference. Reference positions the
+query's alignment does not cover, at its ends or between its records, are written as N.
 
 --reference must be the fasta file that was used to make the --samfile alignment, and its sequence must be the
 same length as the @SQ line in the SAM header.
