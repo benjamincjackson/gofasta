@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/pflag"
@@ -34,12 +35,32 @@ https://doi.org/10.1093/bioinformatics/btac424`,
 	root.CompletionOptions.DisableDefaultCmd = true
 	requiredFlagsFirst(root)
 	silenceUsageOnceRunning(root)
+	noArguments(root)
 	prefixMessages(root)
 	root.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
 		gfio.SetStderrPrefix(cmd.CommandPath() + ": ")
 		return nil
 	}
 	return root
+}
+
+// noArguments makes each command that does the work (one without subcommands) reject positional arguments:
+// every input is given with a flag, so an argument is a mistake (a forgotten flag name, or a list of values
+// written with spaces, as in "--type aa del"), which would otherwise be ignored
+func noArguments(c *cobra.Command) {
+	for _, sub := range c.Commands() {
+		noArguments(sub)
+	}
+	// (a command that parses its own flags, the removed snps command's stub, is given them as arguments)
+	if c.HasSubCommands() || c.DisableFlagParsing {
+		return
+	}
+	c.Args = func(cmd *cobra.Command, args []string) error {
+		if len(args) > 0 {
+			return errors.New("unexpected argument " + strconv.Quote(args[0]) + " (every input is given with a flag)")
+		}
+		return nil
+	}
 }
 
 // prefixMessages starts each error message cobra writes with the command's name, as typed in full (the
