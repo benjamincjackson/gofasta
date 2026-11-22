@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/virus-evolution/gofasta/pkg/encoding"
 	"github.com/virus-evolution/gofasta/pkg/samfile"
@@ -107,9 +108,8 @@ func resolveOverlaps(records []samfile.Record) ([]samfile.Record, []string) {
 			covered = append(covered, span)
 			continue
 		}
-		if n := countDisagreements(records[:k], r); n > 0 {
-			notes = append(notes, "overlapping records disagree: "+r.Name+": "+strconv.Itoa(n)+
-				" reference positions, using the alignment of the first record at these\n")
+		if d := disagreements(records[:k], r); len(d) > 0 {
+			notes = append(notes, disagreementNote(r.Name, d))
 		}
 		if trimmed, ok := trimToUncovered(r, covered); ok {
 			out = append(out, trimmed)
@@ -119,9 +119,45 @@ func resolveOverlaps(records []samfile.Record) ([]samfile.Record, []string) {
 	return out, notes
 }
 
-// countDisagreements counts the reference positions in the overlap of r with the earlier records where r and
-// the first earlier record to align that position certainly differ (different bases, or a base against a deletion).
-func countDisagreements(earlier []samfile.Record, r samfile.Record) int {
+// disagreement is a reference position (1-based) where two overlapping records of a query certainly differ, the
+// base (or '-' for a deletion) of the record whose alignment is kept there, and that of the one discarded
+type disagreement struct {
+	pos             int
+	kept, discarded byte
+}
+
+// maxListed is how many disagreements disagreementNote lists
+const maxListed = 10
+
+// disagreementNote is the message for stderr about the positions where r disagrees with an earlier record, e.g.
+// "2 positions disagree in query q1. Using the higher-priority record's alignment there (position:
+// kept/discarded): 45: A/T, 61: C/-", the first maxListed of them, then how many more
+func disagreementNote(name string, d []disagreement) string {
+	var b strings.Builder
+	b.WriteString(strconv.Itoa(len(d)))
+	if len(d) == 1 {
+		b.WriteString(" position disagrees")
+	} else {
+		b.WriteString(" positions disagree")
+	}
+	b.WriteString(" in query " + name + ". Using the higher-priority record's alignment there (position: kept/discarded): ")
+	for i, x := range d[:min(len(d), maxListed)] {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		b.WriteString(strconv.Itoa(x.pos) + ": " + string(x.kept) + "/" + string(x.discarded))
+	}
+	if len(d) > maxListed {
+		b.WriteString(", and " + strconv.Itoa(len(d)-maxListed) + " more")
+	}
+	b.WriteString("\n")
+	return b.String()
+}
+
+// disagreements lists the reference positions in the overlap of r with the earlier records where r and the
+// first earlier record to align that position (whose alignment is kept there) certainly differ: different
+// bases, or a base against a deletion. They are in reference order.
+func disagreements(earlier []samfile.Record, r samfile.Record) []disagreement {
 	enc := encoding.MakeEncodingArray()
 	type view struct {
 		start int
@@ -131,7 +167,7 @@ func countDisagreements(earlier []samfile.Record, r samfile.Record) int {
 	for i, e := range earlier {
 		views[i] = view{e.Pos, referenceView(e)}
 	}
-	count := 0
+	var out []disagreement
 	for i, b := range referenceView(r) {
 		if b == 0 {
 			continue
@@ -143,17 +179,13 @@ func countDisagreements(earlier []samfile.Record, r samfile.Record) int {
 				continue
 			}
 			a := v.bases[j]
-			switch {
-			case a == '-' && b == '-':
-			case a == '-' || b == '-':
-				count++
-			case (enc[a] & enc[b]) < 16:
-				count++
+			if (a == '-') != (b == '-') || (a != '-' && (enc[a]&enc[b]) < 16) {
+				out = append(out, disagreement{pos: c + 1, kept: a, discarded: b})
 			}
 			break
 		}
 	}
-	return count
+	return out
 }
 
 // trimToUncovered rewrites r so that it no longer aligns anything in the covered intervals. It returns false
