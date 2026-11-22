@@ -130,11 +130,11 @@ type disagreement struct {
 const maxListed = 10
 
 // disagreementNote is the message for stderr about the positions where r disagrees with an earlier record, e.g.
-// "2 positions disagree in query q1. Using the higher-priority record's alignment there (position:
+// "warning: 2 positions disagree in query q1. Using the higher-priority record's alignment there (position:
 // kept/discarded): 45: A/T, 61: C/-", the first maxListed of them, then how many more
 func disagreementNote(name string, d []disagreement) string {
 	var b strings.Builder
-	b.WriteString(strconv.Itoa(len(d)))
+	b.WriteString("warning: " + strconv.Itoa(len(d)))
 	if len(d) == 1 {
 		b.WriteString(" position disagrees")
 	} else {

@@ -6,5 +6,5 @@ q1	q6;q8;q3;q7;q4
 q2	q8;q3;q4;q6;q7
 q5	q6;q8;q3;q7;q4
 --- stderr
-gofasta closest: number of sequences in query alignment: 3
-gofasta closest: number of sequences in target alignment: 5
+gofasta closest: info: number of sequences in query alignment: 3
+gofasta closest: info: number of sequences in target alignment: 5

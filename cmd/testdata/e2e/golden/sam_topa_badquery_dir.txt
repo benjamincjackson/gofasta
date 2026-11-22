@@ -3,8 +3,8 @@ exit: 0
 --- stdout
 --- stderr
 gofasta sam toPairAlign: warning: skipping s3 (query 3): bad sam record: the alignment extends beyond the end of the reference (129 > 120)
-gofasta sam toPairAlign: skipping unmapped read: s5
-gofasta sam toPairAlign: ignoring secondary mapping: s6
+gofasta sam toPairAlign: info: skipping unmapped read: s5
+gofasta sam toPairAlign: info: ignoring secondary mapping: s6
 gofasta sam toPairAlign: warning: skipped 1 of 6 queries
 --- file pairs/s1.fasta
 >ref

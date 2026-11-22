@@ -6,7 +6,7 @@ q1	q1
 q2	q2
 q5	q5
 --- stderr
-gofasta closest: number of sequences in query alignment: 3
+gofasta closest: info: number of sequences in query alignment: 3
 gofasta closest: warning: skipping badnuc (target 4): invalid nucleotide in fasta record ("J")
 gofasta closest: warning: skipped 1 of 10 targets
-gofasta closest: number of sequences in target alignment: 10
+gofasta closest: info: number of sequences in target alignment: 10

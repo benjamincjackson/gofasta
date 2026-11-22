@@ -50,7 +50,7 @@ func List(root, alignment io.Reader, out io.Writer, sep byte, threads int, stric
 	DA := encoding.MakeDecodingArray()
 	for _, nuc := range rootSeq {
 		if nuc&8 == 0 {
-			fmt.Fprintf(gfio.Stderr, "Warning: there is at least one ambiguous nucleotide in the --root sequence: %s. This isn't recommended\n", DA[nuc])
+			fmt.Fprintf(gfio.Stderr, "warning: there is at least one ambiguous nucleotide in the --root sequence: %s. This isn't recommended\n", DA[nuc])
 			break
 		}
 	}

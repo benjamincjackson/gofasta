@@ -2,8 +2,8 @@ args: sam toPairAlign -s aln.sam -r ref.fasta -o pairs -w 60
 exit: 0
 --- stdout
 --- stderr
-gofasta sam toPairAlign: skipping unmapped read: s5
-gofasta sam toPairAlign: ignoring secondary mapping: s6
+gofasta sam toPairAlign: info: skipping unmapped read: s5
+gofasta sam toPairAlign: info: ignoring secondary mapping: s6
 --- file pairs/s1.fasta
 >ref
 GACAGAAGCTATGATCTCAGAAATCCGATCGGTGTGTATTGCGACTTGTTACATTCGTTA

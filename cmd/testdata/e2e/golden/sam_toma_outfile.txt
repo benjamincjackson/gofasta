@@ -2,8 +2,8 @@ args: sam toMultiAlign -s aln.sam -o out.fasta
 exit: 0
 --- stdout
 --- stderr
-gofasta sam toMultiAlign: skipping unmapped read: s5
-gofasta sam toMultiAlign: ignoring secondary mapping: s6
+gofasta sam toMultiAlign: info: skipping unmapped read: s5
+gofasta sam toMultiAlign: info: ignoring secondary mapping: s6
 --- file out.fasta
 >s1
 GACAGAAGCTATGGTCTCAGAAATCCGATCGGTGTGTATTGCGACTTGTTACATTCGTTAATGAATGCTTTAGTTACGACGAAGTATGATCTCCAGTGAACTCGGCATACAGTGCGCCAA

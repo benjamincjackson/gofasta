@@ -14,5 +14,5 @@ q8	q8	0.000000000
 --- stderr
 gofasta closest: warning: skipping short (query 4): not the same width as the first query
 gofasta closest: warning: skipped 1 of 10 queries
-gofasta closest: number of sequences in query alignment: 10
-gofasta closest: number of sequences in target alignment: 5
+gofasta closest: info: number of sequences in query alignment: 10
+gofasta closest: info: number of sequences in target alignment: 5

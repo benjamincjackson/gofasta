@@ -242,7 +242,7 @@ func TestDisagreementNote(t *testing.T) {
 		"q\t0\tref\t1\t60\t30M\t*\t0\t0\t" + ref + "\t*\n"
 	_, recs := readTestSam(t, text)
 	_, notes := resolveOverlaps(recs)
-	want := "12 positions disagree in query q. Using the higher-priority record's alignment there (position: kept/discarded): " +
+	want := "warning: 12 positions disagree in query q. Using the higher-priority record's alignment there (position: kept/discarded): " +
 		"1: A/C, 2: A/C, 3: A/C, 4: A/C, 5: A/C, 6: A/C, 7: A/C, 8: A/C, 9: A/C, 10: A/C, and 2 more\n"
 	if len(notes) != 1 || notes[0] != want {
 		t.Errorf("got %q, want %q", notes, want)
@@ -252,7 +252,7 @@ func TestDisagreementNote(t *testing.T) {
 		"q\t2048\tref\t1\t60\t30M\t*\t0\t0\t" + ref + "\t*\n"
 	_, recs = readTestSam(t, text)
 	_, notes = resolveOverlaps(recs)
-	want = "2 positions disagree in query q. Using the higher-priority record's alignment there (position: kept/discarded): 11: -/A, 12: -/A\n"
+	want = "warning: 2 positions disagree in query q. Using the higher-priority record's alignment there (position: kept/discarded): 11: -/A, 12: -/A\n"
 	if len(notes) != 1 || notes[0] != want {
 		t.Errorf("got %q, want %q", notes, want)
 	}

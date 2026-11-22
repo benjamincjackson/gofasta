@@ -71,7 +71,7 @@ func getNucFromSite(s []byte, qname string, pos int) (byte, string) {
 				distinct = append(distinct, byte(b))
 			}
 		}
-		return 'N', "ambiguous overlapping alignment: " + qname + ": " + strconv.Itoa(pos+1) + ": " + string(distinct) + "\n"
+		return 'N', "warning: ambiguous overlapping alignment: " + qname + ": " + strconv.Itoa(pos+1) + ": " + string(distinct) + "\n"
 	}
 
 	return m, ""
@@ -336,17 +336,17 @@ func newSamSource(sam io.Reader) (*samSource, error) {
 			}
 			// the third bit (== 4) in the sam flag is set if the read is unmapped
 			if rec.Flags&samfile.FlagUnmapped != 0 {
-				src.note(noteIdx(), "skipping unmapped read: "+rec.Name+"\n")
+				src.note(noteIdx(), "info: skipping unmapped read: "+rec.Name+"\n")
 				continue
 			}
 			// the 9th bit (== 256) in the sam flag is set if the mapping is secondary
 			if rec.Flags&samfile.FlagSecondary != 0 {
-				src.note(noteIdx(), "ignoring secondary mapping: "+rec.Name+"\n")
+				src.note(noteIdx(), "info: ignoring secondary mapping: "+rec.Name+"\n")
 				continue
 			}
 			// only one reference sequence is supported: records mapped to any other @SQ are skipped
 			if rec.Ref > 0 {
-				src.note(noteIdx(), "skipping record mapped to a reference other than the first @SQ ("+h.Refs[rec.Ref].Name+"): "+rec.Name+"\n")
+				src.note(noteIdx(), "warning: skipping record mapped to a reference other than the first @SQ ("+h.Refs[rec.Ref].Name+"): "+rec.Name+"\n")
 				continue
 			}
 			return samLine{name: rec.Name, rec: rec}, nil

@@ -14,6 +14,6 @@ aa:geneB:M8I	0.200000000
 aa:geneB:L5P	0.200000000
 --- stderr
 gofasta sam variants: warning: skipping s3 (query 3): bad sam record: the alignment extends beyond the end of the reference (129 > 120)
-gofasta sam variants: skipping unmapped read: s5
-gofasta sam variants: ignoring secondary mapping: s6
+gofasta sam variants: info: skipping unmapped read: s5
+gofasta sam variants: info: ignoring secondary mapping: s6
 gofasta sam variants: warning: skipped 1 of 6 queries

@@ -15,5 +15,5 @@ aa:geneB:M8I(nuc:C85T)	0.166666667
 aa:geneB:L5P(nuc:A95G)	0.166666667
 nuc:A100G	0.166666667
 --- stderr
-gofasta sam variants: skipping unmapped read: s5
-gofasta sam variants: ignoring secondary mapping: s6
+gofasta sam variants: info: skipping unmapped read: s5
+gofasta sam variants: info: ignoring secondary mapping: s6

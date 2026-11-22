@@ -9,6 +9,6 @@ s4	aa:geneB:L5P
 s7	nuc:T40C
 s8	aa:geneA:T12N|aa:geneA:12A|ins:44:3
 --- stderr
-gofasta sam variants: skipping record mapped to a reference other than the first @SQ (other): s10
-gofasta sam variants: skipping unmapped read: s5
-gofasta sam variants: ignoring secondary mapping: s6
+gofasta sam variants: warning: skipping record mapped to a reference other than the first @SQ (other): s10
+gofasta sam variants: info: skipping unmapped read: s5
+gofasta sam variants: info: ignoring secondary mapping: s6
