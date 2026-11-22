@@ -43,12 +43,14 @@ func scanNoAnnotation(ref, query []byte, add func(Variant)) {
 	refPos := 0                     // the number of reference bases so far: the reference coordinate of the last one
 	insLen, insAt := 0, 0
 	delLen, delStart := 0, 0
+	seenBase, delAfterBase := false, false // the query has had a base; it had one before the open deletion
 	for i := 0; i < len(query); {
 		if insLen == 0 && delLen == 0 && i+8 <= len(query) {
 			r, q := binary.LittleEndian.Uint64(ref[i:]), binary.LittleEndian.Uint64(query[i:])
 			if r == q && zeroBytes(r^gaps) == 0 {
 				refPos += 8
 				i += 8
+				seenBase = true
 				continue
 			}
 		}
@@ -60,6 +62,7 @@ func scanNoAnnotation(ref, query []byte, add func(Variant)) {
 					insAt = refPos
 				}
 				insLen++
+				seenBase = true
 			}
 			continue
 		}
@@ -70,14 +73,16 @@ func scanNoAnnotation(ref, query []byte, add func(Variant)) {
 		refPos++
 		if q == 244 {
 			if delLen == 0 {
-				delStart = refPos
+				delStart, delAfterBase = refPos, seenBase
 			}
 			delLen++
 			continue
 		}
+		seenBase = true
 		if delLen > 0 {
-			// a deletion at the start of the alignment is not reported (and one at the end is not closed)
-			if delStart > 1 {
+			// a deletion at the start of the alignment with no query base before it is not reported (nor one
+			// at the end with none after it, which is never closed)
+			if delStart > 1 || delAfterBase {
 				add(Variant{Changetype: "del", Position: delStart, Length: delLen})
 			}
 			delLen = 0
@@ -85,6 +90,10 @@ func scanNoAnnotation(ref, query []byte, add func(Variant)) {
 		if (q & r) < 16 {
 			add(Variant{Changetype: "nuc", RefAl: decodingArray[r], QueAl: decodingArray[q], Position: refPos})
 		}
+	}
+	// a deletion just before an insertion at the end of the alignment is reported (query bases follow it)
+	if delLen > 0 && insLen > 0 && (delStart > 1 || delAfterBase) {
+		add(Variant{Changetype: "del", Position: delStart, Length: delLen})
 	}
 	if insLen > 0 {
 		add(Variant{Changetype: "ins", Position: insAt, Length: insLen})
