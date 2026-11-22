@@ -81,7 +81,7 @@ of the format.
 			}
 			defer gfio.CloseOut(out, &err)
 
-			return sam.Variants(samIn, ref, refFromFile, anno, annoSuffix, out, tableDelimiter(cmd, o.csv), o.start, o.end, o.aggregate, o.threshold, o.appendSNP, o.groupAA, resolveThreads(o.threads), o.strict)
+			return sam.Variants(samIn, ref, refFromFile, anno, annoSuffix, out, tableDelimiter(cmd, o.csv), o.start, o.end, o.aggregate, o.threshold, o.appendNuc, o.groupAA, resolveThreads(o.threads), o.strict)
 		},
 	}
 

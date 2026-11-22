@@ -46,7 +46,7 @@ func genbankText(seq string, cds ...cdsSpec) string {
 
 // callRegions runs GetVariantsPair on one pairwise alignment (rows with '-' for gaps) with the regions
 // given, and returns the formatted variants
-func callRegions(t *testing.T, cds []Region, intergenic []int, refRow, queRow string, appendSNP bool) string {
+func callRegions(t *testing.T, cds []Region, intergenic []int, refRow, queRow string, appendNuc bool) string {
 	t.Helper()
 	EA := encoding.MakeEncodingArray()
 	ref, que := []byte(refRow), []byte(queRow)
@@ -60,7 +60,7 @@ func callRegions(t *testing.T, cds []Region, intergenic []int, refRow, queRow st
 	}
 	out := make([]string, 0, len(AS.Vs))
 	for _, v := range AS.Vs {
-		s, err := FormatVariant(v, appendSNP)
+		s, err := FormatVariant(v, appendNuc)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -101,7 +101,7 @@ func gffRegions(t *testing.T, rows string, seq string) ([]Region, []int) {
 type joinCase struct {
 	name     string
 	ref, que string // aligned rows ('-' for gaps)
-	want     string // with --append-snps
+	want     string // with --append-nuc
 }
 
 func runJoinCases(t *testing.T, cds []Region, intergenic []int, cases []joinCase) {

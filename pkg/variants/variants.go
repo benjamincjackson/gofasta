@@ -80,7 +80,7 @@ type AnnoStructs struct {
 // width from the reference) is reported on stderr and skipped, unless strict, when it stops the run with
 // an error.
 // threads is the number of goroutines that process records (fewer than 1 means 1).
-func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn io.Reader, annoSuffix string, out io.Writer, sep byte, start int, end int, aggregate bool, threshold float64, appendSNP, groupAA bool, threads int, strict bool) error {
+func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn io.Reader, annoSuffix string, out io.Writer, sep byte, start int, end int, aggregate bool, threshold float64, appendNuc, groupAA bool, threads int, strict bool) error {
 
 	var (
 		ref fasta.EncodedRecord
@@ -176,13 +176,13 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 	var write func(AnnoStructs) error
 	var agg *Aggregator
 	if aggregate {
-		agg, err = NewAggregator(out, sep, start, end, appendSNP, groupAA, refID)
+		agg, err = NewAggregator(out, sep, start, end, appendNuc, groupAA, refID)
 		if err != nil {
 			return err
 		}
 		write = agg.Add
 	} else {
-		lw, err := NewLineWriter(out, sep, start, end, appendSNP, groupAA, refID)
+		lw, err := NewLineWriter(out, sep, start, end, appendNuc, groupAA, refID)
 		if err != nil {
 			return err
 		}
@@ -771,13 +771,13 @@ func GetVariantsPair(ref, query []byte, refID, queryID string, idx int, cdsregio
 
 // FormatVariant returns a string representation of a single mutation, the format
 // of which varies given its type (aa/nuc/indel)
-func FormatVariant(v Variant, appendSNP bool) (string, error) {
-	b, err := appendVariant(nil, &v, appendSNP)
+func FormatVariant(v Variant, appendNuc bool) (string, error) {
+	b, err := appendVariant(nil, &v, appendNuc)
 	return string(b), err
 }
 
 // appendVariant appends FormatVariant's representation of *v to b
-func appendVariant(b []byte, v *Variant, appendSNP bool) ([]byte, error) {
+func appendVariant(b []byte, v *Variant, appendNuc bool) ([]byte, error) {
 	switch v.Changetype {
 	case "del", "ins":
 		b = append(append(b, v.Changetype...), ':')
@@ -789,7 +789,7 @@ func appendVariant(b []byte, v *Variant, appendSNP bool) ([]byte, error) {
 	case "aa":
 		b = append(append(append(append(b, "aa:"...), v.Feature...), ':'), v.RefAl...)
 		b = append(strconv.AppendInt(b, int64(v.Residue), 10), v.QueAl...)
-		if appendSNP {
+		if appendNuc {
 			b = append(append(append(b, '('), v.SNPs...), ')')
 		}
 	default:
@@ -802,7 +802,7 @@ func appendVariant(b []byte, v *Variant, appendSNP bool) ([]byte, error) {
 type LineWriter struct {
 	w          io.Writer
 	start, end int
-	appendSNP  bool
+	appendNuc  bool
 	groupAA    bool
 	refID      string
 	sep        byte       // the delimiter (gfio.Comma or gfio.Tab)
@@ -816,11 +816,11 @@ type LineWriter struct {
 // within start..end (either may be -1 for no limit) are written, and the reference itself (the
 // record named refID) is not. With groupAA, the amino acid changes from one indel window are written as one
 // entry (see Variant.Group).
-func NewLineWriter(w io.Writer, sep byte, start, end int, appendSNP, groupAA bool, refID string) (*LineWriter, error) {
+func NewLineWriter(w io.Writer, sep byte, start, end int, appendNuc, groupAA bool, refID string) (*LineWriter, error) {
 	if err := gfio.WriteRow(w, sep, "query", "mutations"); err != nil {
 		return nil, err
 	}
-	return &LineWriter{w: w, sep: sep, start: start, end: end, appendSNP: appendSNP, groupAA: groupAA, refID: refID}, nil
+	return &LineWriter{w: w, sep: sep, start: start, end: end, appendNuc: appendNuc, groupAA: groupAA, refID: refID}, nil
 }
 
 // Write writes one query's mutations.
@@ -855,7 +855,7 @@ func (lw *LineWriter) Write(AS AnnoStructs) error {
 		}
 		first = false
 		var err error
-		if b, err = appendVariant(b, v, lw.appendSNP); err != nil {
+		if b, err = appendVariant(b, v, lw.appendNuc); err != nil {
 			return err
 		}
 	}
@@ -872,7 +872,7 @@ type Aggregator struct {
 	w          io.Writer
 	sep        byte // the delimiter (gfio.Comma or gfio.Tab)
 	start, end int
-	appendSNP  bool
+	appendNuc  bool
 	groupAA    bool
 	refID      string
 	counts     map[Variant]float64
@@ -883,11 +883,11 @@ type Aggregator struct {
 // mutations within start..end (either may be -1 for no limit) are counted, and the reference itself
 // (the record named refID) is not counted. With groupAA, the amino acid changes from one indel window
 // are counted as one entry (see Variant.Group).
-func NewAggregator(w io.Writer, sep byte, start, end int, appendSNP, groupAA bool, refID string) (*Aggregator, error) {
+func NewAggregator(w io.Writer, sep byte, start, end int, appendNuc, groupAA bool, refID string) (*Aggregator, error) {
 	if err := gfio.WriteRow(w, sep, "mutation", "frequency"); err != nil {
 		return nil, err
 	}
-	return &Aggregator{w: w, sep: sep, start: start, end: end, appendSNP: appendSNP, groupAA: groupAA, refID: refID, counts: make(map[Variant]float64)}, nil
+	return &Aggregator{w: w, sep: sep, start: start, end: end, appendNuc: appendNuc, groupAA: groupAA, refID: refID, counts: make(map[Variant]float64)}, nil
 }
 
 // Add counts one query's mutations.
@@ -908,7 +908,7 @@ func (a *Aggregator) Add(AS AnnoStructs) error {
 			groups = append(groups, v.Group)
 			v = *v.Group
 		}
-		rep, err := FormatVariant(v, a.appendSNP)
+		rep, err := FormatVariant(v, a.appendNuc)
 		if err != nil {
 			return err
 		}

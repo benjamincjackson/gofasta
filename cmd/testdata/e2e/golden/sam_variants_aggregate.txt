@@ -1,4 +1,4 @@
-args: sam variants -s aln.sam -r ref.fasta -a ref.gb --aggregate --append-snps
+args: sam variants -s aln.sam -r ref.fasta -a ref.gb --aggregate --append-nuc
 exit: 0
 --- stdout
 mutation	frequency

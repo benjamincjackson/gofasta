@@ -274,7 +274,7 @@ func getIndelAAsPair(ref, query []byte, region Region, offsetRefCoord []int) ([]
 			handled[j] = true
 		}
 
-		// the nucleotide indels in the window, for --append-snps
+		// the nucleotide indels in the window, for --append-nuc
 		indelNotes := windowIndels(slots, w, region.Strand)
 
 		// residue firstChanged+i of the reference: changed to qChanged[i], or deleted if i >= len(qChanged)

@@ -31,10 +31,10 @@ func annotatePair(t *testing.T, refRow, queRow string, r Region) AnnoStructs {
 
 // writeGrouped writes one query's variants with a LineWriter (groupAA, within start..end) and returns the
 // mutations column
-func writeGrouped(t *testing.T, AS AnnoStructs, appendSNP bool, start, end int) string {
+func writeGrouped(t *testing.T, AS AnnoStructs, appendNuc bool, start, end int) string {
 	t.Helper()
 	var out bytes.Buffer
-	lw, err := NewLineWriter(&out, ',', start, end, appendSNP, true, "ref")
+	lw, err := NewLineWriter(&out, ',', start, end, appendNuc, true, "ref")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,13 +69,13 @@ func TestGroupAA(t *testing.T) {
 	}
 }
 
-// The grouped entry carries the window's SNPs with --append-snps, and is written if any of its residues'
+// The grouped entry carries the window's SNPs with --append-nuc, and is written if any of its residues'
 // codons is within --start/--end, once
 func TestGroupAAAppendSNPsAndRange(t *testing.T) {
 	r := plusCDS()
 	AS := annotatePair(t, aaIndelRef, snp(del(aaIndelRef, 5, 10), 4, "T"), r)
 	if got, want := writeGrouped(t, AS, true, -1, -1), "aa:g:EFR2*--(del:5:6;nuc:G4T)|del:5:6"; got != want {
-		t.Errorf("--append-snps: got %q, want %q", got, want)
+		t.Errorf("--append-nuc: got %q, want %q", got, want)
 	}
 	// only the codon of R4 (10-12) is in range: the group is still written, the deletion (5-10) too
 	if got, want := writeGrouped(t, AS, false, 10, 12), "aa:g:EFR2*--|del:5:6"; got != want {

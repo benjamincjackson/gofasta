@@ -42,7 +42,7 @@ type variantsOutputOptions struct {
 	start, end int
 	aggregate  bool
 	threshold  float64
-	appendSNP  bool
+	appendNuc  bool
 	groupAA    bool
 }
 
@@ -53,7 +53,7 @@ func addVariantsOutputFlags(c *cobra.Command, o *variantsOutputOptions) {
 	c.Flags().IntVar(&o.end, "end", -1, "Only report mutations with a reference base at or before this position")
 	c.Flags().BoolVar(&o.aggregate, "aggregate", false, "Report the frequency of each mutation")
 	c.Flags().Float64Var(&o.threshold, "threshold", 0.0, "If --aggregate, only report mutations with a freq greater than or equal to this value")
-	c.Flags().BoolVar(&o.appendSNP, "append-snps", false, "Report the codon's SNPs in parenthesis after each amino acid change")
+	c.Flags().BoolVar(&o.appendNuc, "append-nuc", false, "Report, in parentheses after each amino acid change, the nucleotide changes behind it (nuc:, del: or ins:)")
 	c.Flags().BoolVar(&o.groupAA, "group-aa", false, "Report the amino acid changes from one indel as one entry (aa:S:HV69-- instead of aa:S:H69-|aa:S:V70-)")
 	hideDefault(c, "start", "end")
 }

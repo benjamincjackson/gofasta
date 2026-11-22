@@ -18,7 +18,7 @@ Flags:
       --end int               Only report mutations with a reference base at or before this position
       --aggregate             Report the frequency of each mutation
       --threshold float       If --aggregate, only report mutations with a freq greater than or equal to this value
-      --append-snps           Report the codon's SNPs in parenthesis after each amino acid change
+      --append-nuc            Report, in parentheses after each amino acid change, the nucleotide changes behind it (nuc:, del: or ins:)
       --group-aa              Report the amino acid changes from one indel as one entry (aa:S:HV69-- instead of aa:S:H69-|aa:S:V70-)
       --strict                Stop with an error at the first record that can't be processed, instead of warning and skipping it
   -T, --threads int           Number of threads (and CPUs) to use (with no flag, all CPUs are used)

@@ -1,4 +1,4 @@
-args: variants -q msa.fasta --reference-id ref -a ref.gb --group-aa --append-snps
+args: variants -q msa.fasta --reference-id ref -a ref.gb --group-aa --append-nuc
 exit: 0
 --- stdout
 query	mutations
