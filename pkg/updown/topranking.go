@@ -12,7 +12,6 @@ import (
 	"errors"
 	"io"
 	"math"
-	"os"
 	"slices"
 	"sort"
 	"strconv"
@@ -247,7 +246,7 @@ func TopRanking(query, target, root io.Reader, out io.Writer, sep byte, table bo
 	distall int, distup int, distdown int, distside int,
 	threshpair float32, threshtarg int, nofill bool, distpush int, threads int, strict bool) error {
 
-	sizeArray, distArray, err := checkArgs(sizetotal, sizeup, sizedown, sizeside, sizesame, distall, distup, distdown, distside, distpush, os.Stderr)
+	sizeArray, distArray, err := checkArgs(sizetotal, sizeup, sizedown, sizeside, sizesame, distall, distup, distdown, distside, distpush, gfio.Stderr)
 	if err != nil {
 		return err
 	}
@@ -337,7 +336,7 @@ func TopRanking(query, target, root io.Reader, out io.Writer, sep byte, table bo
 		return rt, nil
 	}
 
-	h := pipeline.NewHandler(strict, os.Stderr, pipeline.Noun{One: "target", Many: "targets"}, func(rt rankedTarget) error {
+	h := pipeline.NewHandler(strict, gfio.Stderr, pipeline.Noun{One: "target", Many: "targets"}, func(rt rankedTarget) error {
 		if rt.skip {
 			return nil
 		}

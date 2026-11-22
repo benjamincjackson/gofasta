@@ -1,7 +1,7 @@
 args: variants -q msa.fasta --reference-id ref -r ref.fasta
 exit: 1
 --- stderr
-Error: give only one of --reference and --reference-id
+gofasta variants: error: give only one of --reference and --reference-id
 Usage:
   gofasta variants [flags]
 

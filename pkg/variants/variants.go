@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"slices"
 	"sort"
 	"strconv"
@@ -190,7 +189,7 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 		write = lw.Write
 	}
 
-	h := pipeline.NewHandler(strict, os.Stderr, pipeline.Noun{One: "record", Many: "records"}, write)
+	h := pipeline.NewHandler(strict, gfio.Stderr, pipeline.Noun{One: "record", Many: "records"}, write)
 	if err := pipeline.Run(context.Background(), threads, next, work, h.Sink); err != nil {
 		return err
 	}
@@ -284,7 +283,7 @@ func annotationReference(seq, format string) (fasta.EncodedRecord, error) {
 	if err != nil {
 		return ref, errors.New("the " + format + " annotation's sequence: " + err.Error())
 	}
-	os.Stderr.WriteString("using --annotation fasta as reference\n")
+	io.WriteString(gfio.Stderr, "using --annotation fasta as reference\n")
 	return ref, nil
 }
 
@@ -497,7 +496,7 @@ var errNotWholeCodons = errors.New("not a whole number of codons")
 
 // skipCDS writes the note for a CDS that is skipped (err names it) to stderr
 func skipCDS(err error) {
-	os.Stderr.WriteString("warning: skipping " + err.Error() + "\n")
+	io.WriteString(gfio.Stderr, "warning: skipping "+err.Error()+"\n")
 }
 
 // codingPositions returns the positions of a CDS's complete codons, given all its positions in 5' to 3'
@@ -607,7 +606,7 @@ func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 		var ok bool
 		table, err = strconv.Atoi(f.Value("transl_table"))
 		if r.Code, ok = alphabet.GeneticCode(table); err != nil || !ok {
-			os.Stderr.WriteString("warning: " + label + ": unknown /transl_table " + strconv.Quote(f.Value("transl_table")) + ", translated with the standard code\n")
+			io.WriteString(gfio.Stderr, "warning: "+label+": unknown /transl_table "+strconv.Quote(f.Value("transl_table"))+", translated with the standard code\n")
 			table = 0
 		}
 	}

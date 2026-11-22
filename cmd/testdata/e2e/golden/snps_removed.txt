@@ -1,7 +1,7 @@
 args: snps -r ref.fasta -q msa.fasta --hard-gaps
 exit: 1
 --- stderr
-Error: gofasta snps was removed in version 2: gofasta variants does the same without an annotation.
+gofasta snps: error: gofasta snps was removed in version 2: gofasta variants does the same without an annotation.
 Instead of
 	gofasta snps -r reference.fasta -q alignment.fasta
 use

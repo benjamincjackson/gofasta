@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strconv"
 	"strings"
 
@@ -51,7 +50,7 @@ func List(root, alignment io.Reader, out io.Writer, sep byte, threads int, stric
 	DA := encoding.MakeDecodingArray()
 	for _, nuc := range rootSeq {
 		if nuc&8 == 0 {
-			fmt.Fprintf(os.Stderr, "Warning: there is at least one ambiguous nucleotide in the --root sequence: %s. This isn't recommended\n", DA[nuc])
+			fmt.Fprintf(gfio.Stderr, "Warning: there is at least one ambiguous nucleotide in the --root sequence: %s. This isn't recommended\n", DA[nuc])
 			break
 		}
 	}
@@ -60,7 +59,7 @@ func List(root, alignment io.Reader, out io.Writer, sep byte, threads int, stric
 		return err
 	}
 	work := func(record fasta.Record) (updownLine, error) { return lineFromRecord(rootSeq, record, DA) }
-	h := pipeline.NewHandler(strict, os.Stderr, pipeline.Noun{One: "record", Many: "records"}, func(udL updownLine) error {
+	h := pipeline.NewHandler(strict, gfio.Stderr, pipeline.Noun{One: "record", Many: "records"}, func(udL updownLine) error {
 		return writeLine(out, sep, udL)
 	})
 	if err := pipeline.Run(context.Background(), threads, fasta.NewRecordSource(alignment), work, h.Sink); err != nil {

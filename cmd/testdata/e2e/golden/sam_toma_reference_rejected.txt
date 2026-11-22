@@ -1,7 +1,7 @@
 args: sam toMultiAlign -s aln.sam -r ref.fasta
 exit: 1
 --- stderr
-Error: unknown shorthand flag: 'r' in -r
+gofasta sam toMultiAlign: error: unknown shorthand flag: 'r' in -r
 Usage:
   gofasta sam toMultiAlign [flags]
 

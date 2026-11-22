@@ -1,7 +1,7 @@
 args: updown topranking --size-total 2
 exit: 1
 --- stderr
-Error: required flag(s) "query", "target" not set
+gofasta updown topranking: error: required flag(s) "query", "target" not set
 Usage:
   gofasta updown topranking [flags]
 

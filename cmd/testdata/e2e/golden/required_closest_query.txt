@@ -1,7 +1,7 @@
 args: closest --target target.fasta
 exit: 1
 --- stderr
-Error: required flag(s) "query" not set
+gofasta closest: error: required flag(s) "query" not set
 Usage:
   gofasta closest [flags]
 

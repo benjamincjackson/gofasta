@@ -6,4 +6,4 @@ q1	q6	q8;q4		q7
 q2		q8;q4		q6;q7
 q5		q8;q4;q3		
 --- stderr
-warning: setting --size-total overrides --size-up, --size-down, --size-side and --size-same
+gofasta updown topranking: warning: setting --size-total overrides --size-up, --size-down, --size-side and --size-same

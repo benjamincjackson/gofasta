@@ -1,7 +1,7 @@
 args: updown topranking --query query.csv --target target.csv --size-total 4 --dist-all 2 --dist-push 1
 exit: 1
 --- stderr
-Error: you can't combine --dist* and --size* flags if you also invoke --dist-push
+gofasta updown topranking: error: you can't combine --dist* and --size* flags if you also invoke --dist-push
 Usage:
   gofasta updown topranking [flags]
 

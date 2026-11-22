@@ -1,7 +1,7 @@
 args: sam toPairAlign -s aln.sam -r ref.fasta
 exit: 1
 --- stderr
-Error: required flag(s) "outpath" not set
+gofasta sam toPairAlign: error: required flag(s) "outpath" not set
 Usage:
   gofasta sam toPairAlign [flags]
 

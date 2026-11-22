@@ -1,7 +1,7 @@
 args: sam toMultiAlign -s aln.sam --start 100 --end 20
 exit: 1
 --- stderr
-Error: --start must not be after --end (got 100 and 20)
+gofasta sam toMultiAlign: error: --start must not be after --end (got 100 and 20)
 Usage:
   gofasta sam toMultiAlign [flags]
 

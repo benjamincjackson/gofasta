@@ -11,5 +11,5 @@ q5	aa:geneA:Y14H
 q6	nuc:G5A|aa:geneA:I2V
 q7	aa:geneA:I2V|nuc:T40C|nuc:C115T
 --- stderr
-warning: skipping badnuc (record 4): invalid nucleotide in fasta record ("J")
-warning: skipped 1 of 10 records
+gofasta variants: warning: skipping badnuc (record 4): invalid nucleotide in fasta record ("J")
+gofasta variants: warning: skipped 1 of 10 records

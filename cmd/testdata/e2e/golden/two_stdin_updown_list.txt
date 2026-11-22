@@ -2,7 +2,7 @@ args: updown list -r -
 stdin: ref.fasta
 exit: 1
 --- stderr
-Error: only one input can be read from stdin, but --query and --root are both stdin
+gofasta updown list: error: only one input can be read from stdin, but --query and --root are both stdin
 Usage:
   gofasta updown list [flags]
 

@@ -1,4 +1,4 @@
 args: closest --query msa_badnuc.fasta --target target.fasta --strict
 exit: 1
 --- stderr
-Error: badnuc (query 4): invalid nucleotide in fasta record ("J")
+gofasta closest: error: badnuc (query 4): invalid nucleotide in fasta record ("J")

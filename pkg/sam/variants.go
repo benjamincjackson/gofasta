@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"io"
-	"os"
 
 	"github.com/virus-evolution/gofasta/pkg/encoding"
 	"github.com/virus-evolution/gofasta/pkg/fasta"
+	"github.com/virus-evolution/gofasta/pkg/gfio"
 	"github.com/virus-evolution/gofasta/pkg/pipeline"
 	"github.com/virus-evolution/gofasta/pkg/variants"
 )
@@ -88,7 +88,7 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 	if aggregate {
 		write = agg.Add
 	}
-	h := pipeline.NewHandler(strict, os.Stderr, queryNoun, write)
+	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, write)
 	if err := pipeline.Run(context.Background(), threads, src.next, work, withNotes(src, h.Sink)); err != nil {
 		return err
 	}

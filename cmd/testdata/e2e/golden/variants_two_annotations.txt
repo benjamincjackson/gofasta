@@ -1,7 +1,7 @@
 args: variants -q msa.fasta --reference-id ref -a ref.gb --gff ref.gff
 exit: 1
 --- stderr
-Error: give only one of --annotation, --genbank and --gff
+gofasta variants: error: give only one of --annotation, --genbank and --gff
 Usage:
   gofasta variants [flags]
 

@@ -8,13 +8,13 @@ import (
 	"encoding/csv"
 	"errors"
 	"io"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/virus-evolution/gofasta/pkg/encoding"
 	"github.com/virus-evolution/gofasta/pkg/fasta"
+	"github.com/virus-evolution/gofasta/pkg/gfio"
 	"github.com/virus-evolution/gofasta/pkg/pipeline"
 )
 
@@ -133,7 +133,7 @@ func parseCSVRow(row csvRow) (updownLine, error) {
 // leaving them out (unless strict, when the first is an error), and returns the others in input order
 func collectQueries[In any](next func() (In, error), work func(In) (updownLine, error), threads int, strict bool) ([]updownLine, error) {
 	udla := make([]updownLine, 0)
-	h := pipeline.NewHandler(strict, os.Stderr, pipeline.Noun{One: "query", Many: "queries"}, func(udL updownLine) error {
+	h := pipeline.NewHandler(strict, gfio.Stderr, pipeline.Noun{One: "query", Many: "queries"}, func(udL updownLine) error {
 		udla = append(udla, udL)
 		return nil
 	})

@@ -6,4 +6,4 @@ q1	q6	q8;q4;q3		q7
 q2		q8;q4;q3		
 q5		q8;q4;q3		
 --- stderr
-warning: setting --dist-all overrides --dist-up, --dist-down and --dist-side
+gofasta updown topranking: warning: setting --dist-all overrides --dist-up, --dist-down and --dist-side

@@ -1,7 +1,7 @@
 args: sam toPairAlign -s aln.sam -r ref.fasta -o aln.sam
 exit: 1
 --- stderr
-Error: --outpath and --samfile are the same file; writing the output would overwrite the input
+gofasta sam toPairAlign: error: --outpath and --samfile are the same file; writing the output would overwrite the input
 Usage:
   gofasta sam toPairAlign [flags]
 

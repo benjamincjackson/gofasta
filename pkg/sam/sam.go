@@ -12,11 +12,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strconv"
 	"sync"
 	"sync/atomic"
 
+	"github.com/virus-evolution/gofasta/pkg/gfio"
 	"github.com/virus-evolution/gofasta/pkg/pipeline"
 	"github.com/virus-evolution/gofasta/pkg/samfile"
 )
@@ -260,7 +260,7 @@ func withNotes[T any](s *samSource, sink func(pipeline.Result[T]) error) func(pi
 		delete(s.notes, r.Idx)
 		s.mu.Unlock()
 		for _, m := range msgs {
-			os.Stderr.WriteString(m)
+			io.WriteString(gfio.Stderr, m)
 		}
 		return sink(r)
 	}
@@ -271,11 +271,11 @@ func (s *samSource) writeTail() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, m := range s.tail {
-		os.Stderr.WriteString(m)
+		io.WriteString(gfio.Stderr, m)
 	}
 	s.tail = nil
 	if n := s.otherSeq.Load(); n > 0 {
-		fmt.Fprintf(os.Stderr, "warning: %d %s had characters in SEQ that the SAM specification does not allow (it allows letters, '=' and '.'), read as N\n",
+		fmt.Fprintf(gfio.Stderr, "warning: %d %s had characters in SEQ that the SAM specification does not allow (it allows letters, '=' and '.'), read as N\n",
 			n, map[bool]string{true: "query", false: "queries"}[n == 1])
 	}
 }

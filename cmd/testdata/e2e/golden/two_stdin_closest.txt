@@ -2,7 +2,7 @@ args: closest --query stdin --target -
 stdin: query.fasta
 exit: 1
 --- stderr
-Error: only one input can be read from stdin, but --query and --target are both stdin
+gofasta closest: error: only one input can be read from stdin, but --query and --target are both stdin
 Usage:
   gofasta closest [flags]
 

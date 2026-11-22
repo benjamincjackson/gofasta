@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/virus-evolution/gofasta/pkg/gfio"
 )
 
 // fuzzMode is one set of topranking's selection flags, taken from the bits of mode
@@ -208,5 +210,7 @@ func quietStderr(t *testing.T) {
 	}
 	old := os.Stderr
 	os.Stderr = devnull
-	t.Cleanup(func() { os.Stderr = old; devnull.Close() })
+	oldG := gfio.Stderr
+	gfio.Stderr = devnull
+	t.Cleanup(func() { os.Stderr, gfio.Stderr = old, oldG; devnull.Close() })
 }

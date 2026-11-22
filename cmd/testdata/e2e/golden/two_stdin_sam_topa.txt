@@ -2,7 +2,7 @@ args: sam toPairAlign -r stdin -o stdout
 stdin: ref.fasta
 exit: 1
 --- stderr
-Error: only one input can be read from stdin, but --samfile and --reference are both stdin
+gofasta sam toPairAlign: error: only one input can be read from stdin, but --samfile and --reference are both stdin
 Usage:
   gofasta sam toPairAlign [flags]
 

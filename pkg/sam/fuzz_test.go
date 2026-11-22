@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/virus-evolution/gofasta/pkg/gfio"
 )
 
 const fuzzRef = "ATGAAACCCGGGTTTAAACCCGGGTTTAAACCCGGGTTTAAATAA"
@@ -69,7 +71,9 @@ func quietStderr(t *testing.T) {
 	}
 	old := os.Stderr
 	os.Stderr = devnull
-	t.Cleanup(func() { os.Stderr = old; devnull.Close() })
+	oldG := gfio.Stderr
+	gfio.Stderr = devnull
+	t.Cleanup(func() { os.Stderr, gfio.Stderr = old, oldG; devnull.Close() })
 }
 
 // FuzzToMultiAlign: arbitrary bytes as a sam file must give an error or an alignment, never a panic or a hang.

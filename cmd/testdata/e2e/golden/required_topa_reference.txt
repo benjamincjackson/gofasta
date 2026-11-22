@@ -1,7 +1,7 @@
 args: sam toPairAlign -s aln.sam -o stdout
 exit: 1
 --- stderr
-Error: required flag(s) "reference" not set
+gofasta sam toPairAlign: error: required flag(s) "reference" not set
 Usage:
   gofasta sam toPairAlign [flags]
 

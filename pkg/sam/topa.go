@@ -102,7 +102,7 @@ func ToPairAlign(samIn, ref io.Reader, outpath string, wrap int, trimStart int, 
 		return pair, nil
 	}
 
-	h := pipeline.NewHandler(strict, os.Stderr, queryNoun, write)
+	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, write)
 	sink := h.Sink
 	if !gfio.IsStdout(outpath) {
 		sink = oneFilePerName(sink)
@@ -143,7 +143,7 @@ func wrap(seq string, width int) string {
 func writePairToFile(p string, AP alignPair, wrapWidth int, omitRef bool) (err error) {
 	name, cut := pairFileName(AP.queryname)
 	if cut {
-		fmt.Fprintf(os.Stderr, "Filename too long, truncating \"%s\" to: \"%s\"\n", strings.ReplaceAll(AP.queryname, "/", "_"), strings.TrimSuffix(name, ".fasta"))
+		fmt.Fprintf(gfio.Stderr, "Filename too long, truncating \"%s\" to: \"%s\"\n", strings.ReplaceAll(AP.queryname, "/", "_"), strings.TrimSuffix(name, ".fasta"))
 	}
 	f, err := os.Create(path.Join(p, name))
 	if err != nil {

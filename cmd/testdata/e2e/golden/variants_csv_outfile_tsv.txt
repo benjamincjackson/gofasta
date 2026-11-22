@@ -1,7 +1,7 @@
 args: variants -q msa.fasta --reference-id ref -a ref.gb --csv -o out.tsv
 exit: 1
 --- stderr
-Error: --csv was given, but --outfile out.tsv ends in .tsv (tab-separated)
+gofasta variants: error: --csv was given, but --outfile out.tsv ends in .tsv (tab-separated)
 Usage:
   gofasta variants [flags]
 

@@ -12,7 +12,6 @@ import (
 	"io"
 	"math"
 	"math/bits"
-	"os"
 	"strconv"
 	"strings"
 
@@ -93,7 +92,7 @@ func loadQueries(query io.Reader, strict bool) ([]fasta.EncodedRecord, error) {
 		return q, nil
 	}
 	queries := make([]fasta.EncodedRecord, 0)
-	h := pipeline.NewHandler(strict, os.Stderr, pipeline.Noun{One: "query", Many: "queries"}, func(q fasta.EncodedRecord) error {
+	h := pipeline.NewHandler(strict, gfio.Stderr, pipeline.Noun{One: "query", Many: "queries"}, func(q fasta.EncodedRecord) error {
 		queries = append(queries, q)
 		return nil
 	})
@@ -103,7 +102,7 @@ func loadQueries(query io.Reader, strict bool) ([]fasta.EncodedRecord, error) {
 	if err := h.Finish(); err != nil {
 		return nil, err
 	}
-	fmt.Fprintf(os.Stderr, "number of sequences in query alignment: %d\n", h.Total())
+	fmt.Fprintf(gfio.Stderr, "number of sequences in query alignment: %d\n", h.Total())
 	return queries, nil
 }
 
@@ -138,7 +137,7 @@ func scanTargets(queries []fasta.EncodedRecord, target io.Reader, measure string
 		}
 		return scoredTarget{target: t, distances: ds}, nil
 	}
-	h := pipeline.NewHandler(strict, os.Stderr, pipeline.Noun{One: "target", Many: "targets"}, func(st scoredTarget) error {
+	h := pipeline.NewHandler(strict, gfio.Stderr, pipeline.Noun{One: "target", Many: "targets"}, func(st scoredTarget) error {
 		visit(st)
 		return nil
 	})
@@ -148,7 +147,7 @@ func scanTargets(queries []fasta.EncodedRecord, target io.Reader, measure string
 	if err := h.Finish(); err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "number of sequences in target alignment: %d\n", h.Total())
+	fmt.Fprintf(gfio.Stderr, "number of sequences in target alignment: %d\n", h.Total())
 	return nil
 }
 

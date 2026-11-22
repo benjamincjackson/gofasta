@@ -1,4 +1,4 @@
 args: sam toMultiAlign -s aln_badrecord.sam --strict
 exit: 1
 --- stderr
-Error: s9 (query 4): sam: sequence/CIGAR length mismatch
+gofasta sam toMultiAlign: error: s9 (query 4): sam: sequence/CIGAR length mismatch

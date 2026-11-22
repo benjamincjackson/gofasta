@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/virus-evolution/gofasta/pkg/gfio"
 )
 
 // fuzzRef is the reference of the variants fuzz targets, with fuzzGenbank and fuzzGFF its annotation: a
@@ -193,5 +195,7 @@ func quietStderr(t *testing.T) {
 	}
 	old := os.Stderr
 	os.Stderr = devnull
-	t.Cleanup(func() { os.Stderr = old; devnull.Close() })
+	oldG := gfio.Stderr
+	gfio.Stderr = devnull
+	t.Cleanup(func() { os.Stderr, gfio.Stderr = old, oldG; devnull.Close() })
 }

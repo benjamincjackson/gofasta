@@ -8,4 +8,4 @@ GACAGAAGCTNNNNNCTCAGAAATCCGATCGGTGTGTATTGCGACTTGTTACATTCGTTNATGAATGCTTTAGTTACGAC
 >o2
 GACAGAAGCTATGATCTCAGAAATCCGATCGGTGTGTATTGCGACTTGTTACATTCGTTAATGAATGCTTTAGTTACGACGAAGCATGATCTCCAGTGAACTCGGCATACAGTGCGCCAA
 --- stderr
-warning: 1 query had characters in SEQ that the SAM specification does not allow (it allows letters, '=' and '.'), read as N
+gofasta sam toMultiAlign: warning: 1 query had characters in SEQ that the SAM specification does not allow (it allows letters, '=' and '.'), read as N

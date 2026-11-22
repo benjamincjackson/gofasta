@@ -2,7 +2,7 @@ args: variants --reference-id ref --gff stdin
 stdin: ref.gff
 exit: 1
 --- stderr
-Error: only one input can be read from stdin, but --query and --gff are both stdin
+gofasta variants: error: only one input can be read from stdin, but --query and --gff are both stdin
 Usage:
   gofasta variants [flags]
 

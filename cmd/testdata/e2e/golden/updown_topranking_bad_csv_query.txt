@@ -8,6 +8,6 @@ q6	q6	q8;q4		q7
 q7	q7	q8;q4		q6
 q8	q8;q4		q6;q7	
 --- stderr
-warning: skipping bad1 (query 3): error parsing SNP "" from file
-warning: skipping bad2 (query 4): error parsing ambiguity range from file
-warning: skipped 2 of 7 queries
+gofasta updown topranking: warning: skipping bad1 (query 3): error parsing SNP "" from file
+gofasta updown topranking: warning: skipping bad2 (query 4): error parsing ambiguity range from file
+gofasta updown topranking: warning: skipped 2 of 7 queries

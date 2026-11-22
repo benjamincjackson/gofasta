@@ -1,4 +1,4 @@
 args: closest --query empty.fasta --target target.fasta -n 1
 exit: 1
 --- stderr
-Error: empty fasta file
+gofasta closest: error: empty fasta file

@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"sync/atomic"
 
 	"github.com/virus-evolution/gofasta/pkg/fasta"
+	"github.com/virus-evolution/gofasta/pkg/gfio"
 	"github.com/virus-evolution/gofasta/pkg/pipeline"
 )
 
@@ -48,7 +48,7 @@ func ToMultiAlign(samIn io.Reader, out io.Writer, wrap int, trimstart int, trime
 		return getRecord(rawseq, group.records[0].Name, group.idx, trim, pad, trimstart, trimend), nil
 	}
 
-	h := pipeline.NewHandler(strict, os.Stderr, queryNoun, func(record fasta.Record) error {
+	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, func(record fasta.Record) error {
 		return fasta.WriteRecord(out, record, wrap)
 	})
 	if err := pipeline.Run(context.Background(), threads, src.next, work, withNotes(src, h.Sink)); err != nil {
@@ -56,7 +56,7 @@ func ToMultiAlign(samIn io.Reader, out io.Writer, wrap int, trimstart int, trime
 	}
 	src.writeTail()
 	if n := equals.Load(); n > 0 {
-		fmt.Fprintf(os.Stderr, "warning: %d %s had '=' in SEQ (the reference base), written as N: sam toPairAlign and sam variants, which have the reference, keep these bases\n",
+		fmt.Fprintf(gfio.Stderr, "warning: %d %s had '=' in SEQ (the reference base), written as N: sam toPairAlign and sam variants, which have the reference, keep these bases\n",
 			n, map[bool]string{true: "query", false: "queries"}[n == 1])
 	}
 	return h.Finish()
