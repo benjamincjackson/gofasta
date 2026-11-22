@@ -227,7 +227,7 @@ func getIndelAAsPair(ref, query []byte, region Region, offsetRefCoord []int) ([]
 			frameshifted = true
 		}
 		if frameshifted || missing || outside(w) || crossesJunction(w) ||
-			(w.first == 0 && refAA[0] == 'M') || (w.last == nCodons-1 && refAA[nCodons-1] == '*') {
+			(w.first == 0 && refAA[0] == 'M' && !region.Partial5) || (w.last == nCodons-1 && refAA[nCodons-1] == '*') {
 			continue
 		}
 

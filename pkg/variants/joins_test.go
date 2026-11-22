@@ -422,3 +422,51 @@ func TestTranslationTable(t *testing.T) {
 		}
 	}
 }
+
+// A CDS marked partial at its 3' end (GenBank ">" on the plus strand or "<" on the minus strand, GFF
+// end_range or start_range) is annotated over its complete codons, its incomplete last codon left out, the
+// same from either format; one not marked partial that is not a whole number of codons is still skipped.
+func TestPartialCDS3Prime(t *testing.T) {
+	const seq = "ATGAAACCCGTTAGGC" // 16 bases
+	for _, tc := range []struct{ location, rows string }{
+		{"1..>10", "ref\tt\tCDS\t1\t10\t.\t+\t0\tID=c;Name=g;partial=true;end_range=10,.\n"},
+		{"complement(<3..12)", "ref\tt\tCDS\t3\t12\t.\t-\t0\tID=c;Name=g;partial=true;start_range=.,3\n"},
+	} {
+		gb, _ := genbankRegions(t, genbankText(seq, cdsSpec{tc.location, "g", "XXX"}), len(seq))
+		gf, _ := gffRegions(t, tc.rows, seq)
+		if len(gb) != 1 || len(gf) != 1 || len(gb[0].Positions) != 9 || !reflect.DeepEqual(gb[0].Positions, gf[0].Positions) || gb[0].Partial5 || gf[0].Partial5 {
+			t.Errorf("%s: GenBank %+v, GFF %+v, want the same 9 positions, not 5'-partial", tc.location, gb, gf)
+		}
+	}
+	if cds, _ := genbankRegions(t, genbankText(seq, cdsSpec{"1..10", "g", "XXX"}), len(seq)); len(cds) != 0 {
+		t.Errorf("1..10, not marked partial: want it skipped, got %+v", cds)
+	}
+}
+
+// A CDS marked partial at its 5' end has no start codon: its first codon is translated as usual (no
+// alternative start rule, even with /translation M and a GTG there), and an in-frame deletion of it is
+// described (in a complete CDS, one touching the start codon is left alone).
+func TestPartialCDS5Prime(t *testing.T) {
+	const ref = "CCGTGAAACCCGGGTAACC" // CDS 3..17: GTG AAA CCC GGG TAA
+	for _, location := range []string{"<3..17", "3..17"} {
+		text := strings.Replace(genbankText(ref, cdsSpec{location, "g", "MKPG"}), "/codon_start=1\n", "/codon_start=1\n                     /transl_table=11\n", 1)
+		cds, intergenic := genbankRegions(t, text, len(ref))
+		partial := strings.HasPrefix(location, "<")
+		if len(cds) != 1 || cds[0].Partial5 != partial {
+			t.Fatalf("%s: got %+v", location, cds)
+		}
+		// the reference's own GTG: no change from M either way (the reference residue is M in /translation and
+		// a partial CDS reads GTG as V, a change from M; a complete one reads it as a start codon, M)
+		got := callRegions(t, cds, intergenic, ref, ref, true)
+		want := map[bool]string{true: "aa:g:M1V()", false: ""}[partial]
+		if got != want {
+			t.Errorf("%s, reference itself: got %q, want %q", location, got, want)
+		}
+		// an in-frame deletion of the first codon (GTG)
+		got = callRegions(t, cds, intergenic, ref, "CC---AAACCCGGGTAACC", true)
+		want = map[bool]string{true: "del:3:3|aa:g:M1-(del:3:3)", false: "del:3:3"}[partial]
+		if !sameEntries(got, want) {
+			t.Errorf("%s, deletion of the first codon: got %q, want %q", location, got, want)
+		}
+	}
+}

@@ -40,6 +40,9 @@ type Region struct {
 	// Code is the genetic code the query's codons are translated with: a GenBank CDS's /transl_table (the
 	// zero Code, the standard one, for GFF and by default)
 	Code alphabet.Code
+	// Partial5 is true for a CDS whose 5' end is not in the annotation (GenBank "<" or ">" there, GFF
+	// start_range or end_range): its first codon is not a start codon, so the start-codon rules do not apply
+	Partial5 bool
 }
 
 // A Variant is a struct that contains information about one mutation (nuc, amino acid, indel) between
@@ -418,8 +421,24 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string, circular bool) (R
 		return r, errors.New(label + ": its strand must be + or -, got \"" + fs[0].Strand + "\"")
 	}
 
+	// partial ends (NCBI's GFF3: start_range on the row with the lowest start, end_range on the one with the
+	// highest end): the 5' and 3' ends depend on the strand
+	highest := 0
+	for _, f := range fs {
+		highest = max(highest, f.End)
+	}
+	low, high := false, false
+	for _, f := range fs {
+		low = low || (f.Start == fs[0].Start && len(f.Attributes["start_range"]) > 0)
+		high = high || (f.End == highest && len(f.Attributes["end_range"]) > 0)
+	}
+	partial3 := high
+	r.Partial5 = low
+	if r.Strand == -1 {
+		partial3, r.Partial5 = low, high
+	}
 	var err error
-	r.Positions, err = codingPositions(pos, phase)
+	r.Positions, err = codingPositions(pos, phase, partial3)
 	if err != nil {
 		return r, fmt.Errorf("%s: %w", label, err)
 	}
@@ -482,14 +501,14 @@ func skipCDS(err error) {
 
 // codingPositions returns the positions of a CDS's complete codons, given all its positions in 5' to 3'
 // order and the number of bases before its first complete codon (its GFF phase, or GenBank codon_start
-// minus 1). With an offset, the CDS is partial at its 5' end, and a partial codon at its 3' end is left
-// out too; without one, its length must be a whole number of codons (errNotWholeCodons).
-func codingPositions(pos []int, offset int) ([]int, error) {
+// minus 1). With an offset, or if the CDS is marked partial at its 3' end (partial3), a partial codon at
+// its 3' end is left out; otherwise its length must be a whole number of codons (errNotWholeCodons).
+func codingPositions(pos []int, offset int, partial3 bool) ([]int, error) {
 	if len(pos)-offset < 3 {
 		return nil, errors.New("CDS of " + strconv.Itoa(len(pos)) + " bases has no complete codon after its first " + strconv.Itoa(offset))
 	}
 	coding := pos[offset:]
-	if offset > 0 {
+	if offset > 0 || partial3 {
 		coding = coding[:len(coding)-len(coding)%3]
 	} else if len(coding)%3 != 0 {
 		return nil, fmt.Errorf("its %d bases are %w", len(coding), errNotWholeCodons)
@@ -567,7 +586,12 @@ func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 	if err != nil || codon_start < 1 || codon_start > 3 || codon_start > len(temp) {
 		return Region{}, errors.New(label + ": invalid /codon_start " + strconv.Quote(f.Value("codon_start")))
 	}
-	r.Positions, err = codingPositions(temp, codon_start-1)
+	partial5, partial3, err := f.Location.Partial()
+	if err != nil {
+		return Region{}, fmt.Errorf("%s: %w", label, err)
+	}
+	r.Partial5 = partial5
+	r.Positions, err = codingPositions(temp, codon_start-1, partial3)
 	if err != nil {
 		return Region{}, fmt.Errorf("%s: %w", label, err)
 	}
@@ -586,7 +610,7 @@ func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 			table = 0
 		}
 	}
-	if codon_start == 1 && r.Translation[0] == 'M' {
+	if codon_start == 1 && r.Translation[0] == 'M' && !partial5 {
 		r.StartCodons = startCodons[table]
 	}
 
