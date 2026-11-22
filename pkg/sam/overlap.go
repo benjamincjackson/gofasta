@@ -2,7 +2,6 @@ package sam
 
 import (
 	"bytes"
-	"os"
 	"slices"
 	"strconv"
 
@@ -81,11 +80,12 @@ func anyStrictlyInside(ivs []interval, c int) bool {
 // A later record is rewritten so that the stretches the earlier records span become skipped regions (and the
 // query bases it aligned there, including any insertion inside them, are removed from its SEQ). A record
 // that is left with nothing to contribute is dropped. Disagreements between the records in the overlap are
-// reported on stderr.
-func resolveOverlaps(records []samfile.Record) []samfile.Record {
+// returned as messages for stderr, one line each, for the caller to write in input order (see samSource.note).
+func resolveOverlaps(records []samfile.Record) ([]samfile.Record, []string) {
 	if len(records) < 2 {
-		return records
+		return records, nil
 	}
+	var notes []string
 	if i := slices.IndexFunc(records, func(r samfile.Record) bool { return r.Flags&samfile.FlagSupplementary == 0 }); i > 0 {
 		records = slices.Concat(records[i:i+1], records[:i], records[i+1:])
 	}
@@ -108,7 +108,7 @@ func resolveOverlaps(records []samfile.Record) []samfile.Record {
 			continue
 		}
 		if n := countDisagreements(records[:k], r); n > 0 {
-			os.Stderr.WriteString("overlapping records disagree: " + r.Name + ": " + strconv.Itoa(n) +
+			notes = append(notes, "overlapping records disagree: "+r.Name+": "+strconv.Itoa(n)+
 				" reference positions, using the alignment of the first record at these\n")
 		}
 		if trimmed, ok := trimToUncovered(r, covered); ok {
@@ -116,7 +116,7 @@ func resolveOverlaps(records []samfile.Record) []samfile.Record {
 		}
 		covered = append(covered, span)
 	}
-	return out
+	return out, notes
 }
 
 // countDisagreements counts the reference positions in the overlap of r with the earlier records where r and

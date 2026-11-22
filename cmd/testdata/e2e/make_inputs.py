@@ -211,6 +211,15 @@ write("aln_badrecord.sam", header + "\n".join(bad) + "\n")
 long = "x" * 250
 clash = [rec(q, 0, 1, [(120, "M")], {14 + i: other(ref[13 + i])}) for i, q in enumerate(["a/b", "a_b", "c", "a/b", long + "1", long + "2"])]
 write("aln_clash.sam", header + "\n".join(clash) + "\n")
+# 40 queries whose primary and supplementary records overlap (41..80) and disagree at one position there, so that
+# each gives an "overlapping records disagree" message: they must come out in input order, with any number of
+# threads
+disagree = []
+for i in range(40):
+    q = "d%02d" % i
+    disagree.append(rec(q, 0, 1, [(80, "M"), (40, "S")]))
+    disagree.append(rec(q, 2048, 41, [(40, "H"), (80, "M")], {45 + i % 30: other(ref[44 + i % 30])}))
+write("aln_disagree.sam", header + "\n".join(disagree) + "\n")
 two_sq = header.replace("@SQ\tSN:ref\tLN:120\n", "@SQ\tSN:ref\tLN:120\n@SQ\tSN:other\tLN:120\n")
 write("aln_twosq.sam", two_sq + "\n".join(records[:2] + [rec("s10", 0, 1, [(120, "M")], rname="other")] + records[2:]) + "\n")
 write("aln_headeronly.sam", header)

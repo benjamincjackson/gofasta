@@ -1,0 +1,85 @@
+args: sam variants -s aln_disagree.sam -r ref.fasta -a ref.gb
+exit: 0
+--- stdout
+query	mutations
+d00	
+d01	
+d02	
+d03	
+d04	
+d05	
+d06	
+d07	
+d08	
+d09	
+d10	
+d11	
+d12	
+d13	
+d14	
+d15	
+d16	
+d17	
+d18	
+d19	
+d20	
+d21	
+d22	
+d23	
+d24	
+d25	
+d26	
+d27	
+d28	
+d29	
+d30	
+d31	
+d32	
+d33	
+d34	
+d35	
+d36	
+d37	
+d38	
+d39	
+--- stderr
+overlapping records disagree: d00: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d01: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d02: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d03: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d04: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d05: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d06: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d07: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d08: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d09: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d10: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d11: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d12: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d13: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d14: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d15: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d16: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d17: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d18: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d19: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d20: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d21: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d22: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d23: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d24: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d25: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d26: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d27: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d28: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d29: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d30: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d31: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d32: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d33: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d34: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d35: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d36: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d37: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d38: 1 reference positions, using the alignment of the first record at these
+overlapping records disagree: d39: 1 reference positions, using the alignment of the first record at these

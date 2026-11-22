@@ -38,7 +38,7 @@ func TestAgreedNucMatchesGetNucFromSite(t *testing.T) {
 				continue
 			}
 			if ok {
-				if want := getNucFromSite(site, "q", 0); got != want {
+				if want, _ := getNucFromSite(site, "q", 0); got != want {
 					t.Errorf("column %q: agreedNuc gives %q, getNucFromSite %q", site, got, want)
 				}
 			}

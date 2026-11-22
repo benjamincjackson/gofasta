@@ -192,7 +192,7 @@ func TestResolveOverlapsRandomised(t *testing.T) {
 			continue
 		}
 
-		out := resolveOverlaps(append([]samfile.Record(nil), recs...))
+		out, _ := resolveOverlaps(append([]samfile.Record(nil), recs...))
 
 		// the owner of every reference position, from the original records
 		owner := make([]byte, L)

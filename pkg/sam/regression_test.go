@@ -33,7 +33,7 @@ func pairAlignFromSamWith(t *testing.T, samText string, ref string, resolve bool
 	h, recs := readTestSam(t, samText)
 	group := samRecords{records: recs, refName: h.Refs[0].Name}
 	if resolve {
-		group.records = resolveOverlaps(group.records)
+		group.records, _ = resolveOverlaps(group.records)
 	}
 
 	pair, err := blockToPairwiseAlignment(group, []byte(ref), false)

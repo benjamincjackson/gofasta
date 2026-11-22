@@ -25,7 +25,8 @@ type alignPair struct {
 	query     []byte
 	refname   string
 	queryname string
-	idx       int // for retaining input order in the output
+	idx       int      // for retaining input order in the output
+	notes     []string // messages for stderr from building it, written in input order (see samSource.note)
 }
 
 // insertionOccurence stores information about a single insertion from cigars in a block of SAM records,
@@ -91,6 +92,9 @@ func ToPairAlign(samIn, ref io.Reader, outpath string, wrap int, trimStart int, 
 		pair, err := blockToPairwiseAlignment(group, refBytes, omitIns)
 		if err != nil {
 			return alignPair{}, pipeline.Named(group.records[0].Name, err)
+		}
+		for _, n := range pair.notes {
+			src.note(group.idx, n)
 		}
 		if trim {
 			pair = trimAlignment(pair, trimStart, trimEnd)
@@ -209,8 +213,8 @@ func pairFromRows(group samRecords, ref []byte, omitIns bool) (alignPair, error)
 			}
 			Q = append(Q, seq)
 		}
-		Qflat := swapInNs(checkAndGetFlattenedSeq(Q, qname))
-		return alignPair{ref: ref, query: Qflat, refname: refname, queryname: qname, idx: group.idx}, nil
+		Qflat, notes := checkAndGetFlattenedSeq(Q, qname)
+		return alignPair{ref: ref, query: swapInNs(Qflat), refname: refname, queryname: qname, idx: group.idx, notes: notes}, nil
 	}
 
 	refRows := make([][]byte, len(group.records))
@@ -275,8 +279,9 @@ func blockToSeqPair(refRows, queRows [][]byte, records []samfile.Record, ref []b
 	for _, row := range refRows {
 		width = max(width, len(row))
 	}
-	R := checkAndGetFlattenedSeq(padTo(refRows, width), "reference")
-	Q := checkAndGetFlattenedSeq(padTo(queRows, width), records[0].Name)
+	R, notes := checkAndGetFlattenedSeq(padTo(refRows, width), "reference")
+	Q, qnotes := checkAndGetFlattenedSeq(padTo(queRows, width), records[0].Name)
+	notes = append(notes, qnotes...)
 
 	// extend the alignment to the reference length plus the total length of the insertions
 	totalInsertionLength := 0
@@ -288,7 +293,7 @@ func blockToSeqPair(refRows, queRows [][]byte, records []samfile.Record, ref []b
 		R = append(R, ref[len(ref)-diff:]...)
 	}
 
-	return alignPair{ref: R, query: swapInNs(Q)}
+	return alignPair{ref: R, query: swapInNs(Q), notes: notes}
 }
 
 // blockInsertions returns every insertion in records, sorted by the reference position it follows. The

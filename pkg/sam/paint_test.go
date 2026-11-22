@@ -87,15 +87,15 @@ func TestPaintedRowsMatchFlattenedRows(t *testing.T) {
 	for iter := 0; iter < 5000; iter++ {
 		text, ref := randomQuerySam(rng)
 		h, recs := readTestSam(t, text)
-		recs = resolveOverlaps(recs)
+		recs, _ = resolveOverlaps(recs)
 		if _, _, ok, err := paintRecords(recs, len(ref)); err != nil || !ok {
 			t.Fatalf("iteration %d: records overlap after resolveOverlaps (err %v)\n%s", iter, err, text)
 		}
-		got, err := getSeqFromBlock(recs, len(ref), false)
+		got, _, err := getSeqFromBlock(recs, len(ref), false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, err := seqFromRows(recs, len(ref), false)
+		want, _, err := seqFromRows(recs, len(ref), false)
 		if err != nil {
 			t.Fatal(err)
 		}

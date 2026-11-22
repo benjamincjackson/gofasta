@@ -202,6 +202,9 @@ var e2eCases = []e2eCase{
 	{name: "sam_toma_headeronly", args: []string{"sam", "toMultiAlign", "-s", "aln_headeronly.sam"}},
 	{name: "sam_toma_empty", args: []string{"sam", "toMultiAlign", "-s", "empty.sam"}},
 	{name: "sam_toma_otherseq", args: []string{"sam", "toMultiAlign", "-s", "aln_otherseq.sam"}, threadsFlag: "-T"},
+	{name: "sam_toma_disagree", args: []string{"sam", "toMultiAlign", "-s", "aln_disagree.sam"}, threadsFlag: "-T"},
+	{name: "sam_topa_disagree", args: []string{"sam", "toPairAlign", "-s", "aln_disagree.sam", "-r", "ref.fasta", "-o", "stdout"}, threadsFlag: "-T"},
+	{name: "sam_variants_disagree", args: []string{"sam", "variants", "-s", "aln_disagree.sam", "-r", "ref.fasta", "-a", "ref.gb"}, threadsFlag: "-T"},
 	{name: "sam_toma_equals", args: []string{"sam", "toMultiAlign", "-s", "aln_equals.sam"}, threadsFlag: "-T"},
 
 	// sam toPairAlign
