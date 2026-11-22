@@ -31,7 +31,7 @@ Jackson B (2022). gofasta: command-line utilities for genomic epidemiology resea
 https://doi.org/10.1093/bioinformatics/btac424`,
 		Version: "2.0.0pre",
 	}
-	root.AddCommand(newClosestCmd(), newSNPsCmd(), newVariantsCmd(), newSamCmd(), newUpdownCmd(), newLicencesCmd())
+	root.AddCommand(newClosestCmd(), newVariantsCmd(), newSamCmd(), newUpdownCmd(), newLicencesCmd())
 	root.CompletionOptions.DisableDefaultCmd = true
 	requiredFlagsFirst(root)
 	silenceUsageOnceRunning(root)
@@ -51,8 +51,7 @@ func noArguments(c *cobra.Command) {
 	for _, sub := range c.Commands() {
 		noArguments(sub)
 	}
-	// (a command that parses its own flags, the removed snps command's stub, is given them as arguments)
-	if c.HasSubCommands() || c.DisableFlagParsing {
+	if c.HasSubCommands() {
 		return
 	}
 	c.Args = func(cmd *cobra.Command, args []string) error {

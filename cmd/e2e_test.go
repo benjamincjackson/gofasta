@@ -99,7 +99,6 @@ var e2eCases = []e2eCase{
 	{name: "help_updown_list", args: []string{"updown", "list", "--help"}},
 	{name: "help_updown_topranking", args: []string{"updown", "topranking", "--help"}},
 	{name: "help_licences", args: []string{"licences", "--help"}},
-	{name: "help_snps_stub", args: []string{"snps", "--help"}},
 	{name: "variants_gb_two_records", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref_tworecords.gb"}},
 	{name: "variants_csv", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref.gb", "--csv"}},
 	{name: "variants_aggregate_csv", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref.gb", "--aggregate", "--csv"}},
