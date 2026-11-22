@@ -204,3 +204,31 @@ func TestGenbankPseudogeneCDSIsSkipped(t *testing.T) {
 		}
 	}
 }
+
+// A GFF CDS marked as a pseudogene (pseudo=true) is not protein-coding, so its positions are not coding; an
+// unnamed CDS that is not a pseudogene is not reported but its positions stay coding.
+func TestGFFPseudogeneCDSIsNotCoding(t *testing.T) {
+	for _, tc := range []struct {
+		attrs   string
+		nonCode int // non-coding positions of the 18
+	}{
+		{"ID=c2;Name=b;pseudo=true", 9},
+		{"ID=c2;pseudo=true", 9},
+		{"ID=c2", 0},
+		{"ID=c2;Name=b", 0},
+	} {
+		g, err := gff.ReadGFF(strings.NewReader("##gff-version 3\n" +
+			"s\t.\tCDS\t1\t9\t.\t+\t0\tID=c1;Name=a\n" +
+			"s\t.\tCDS\t10\t18\t.\t+\t0\t" + tc.attrs + "\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, inter, err := RegionsFromGFF(g, "ATGAAATAAATGAAATAA")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(inter) != tc.nonCode {
+			t.Errorf("%s: got %d non-coding positions %v, want %d", tc.attrs, len(inter), inter, tc.nonCode)
+		}
+	}
+}

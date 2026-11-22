@@ -312,6 +312,11 @@ func RegionsFromGFF(anno gff.GFF, refSeqDegapped string) ([]Region, []int, error
 		if !(f.Type == "CDS" || f.Type == "mature_protein_region_of_CDS") {
 			continue
 		}
+		// a pseudogene's CDS rows (pseudo=true, as NCBI's GFF3 marks them) are not protein-coding: changes
+		// there are reported as if they were not annotated, as for a GenBank /pseudo CDS
+		if v := f.Attributes["pseudo"]; len(v) > 0 && strings.EqualFold(v[0], "true") {
+			continue
+		}
 		id := f.Attributes["ID"]
 		if len(id) == 0 {
 			groups = append(groups, []gff.Feature{f})
