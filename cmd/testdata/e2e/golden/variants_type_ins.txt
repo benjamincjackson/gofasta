@@ -1,0 +1,7 @@
+args: variants -q msa_ins.fasta --reference-id ref --type ins
+exit: 0
+--- stdout
+query	mutations
+i1	ins:44:3
+i2	
+--- stderr

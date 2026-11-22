@@ -227,6 +227,15 @@ query,mutations
 query1,nuc:T670G|nuc:G4184A|nuc:C4321T|nuc:C9344T|nuc:A9424G|nuc:C9534T|nuc:C10198T|nuc:G10447A|nuc:C10449A|nuc:G12160A|nuc:C12880T|nuc:C14408T|nuc:C15714T|nuc:C17410T|nuc:C19955T|nuc:A20055G|nuc:T21570G|nuc:C21618T|nuc:G21987A|nuc:T22200G|nuc:G22578A|nuc:T22679C|nuc:C22686T|nuc:A22688G|nuc:A23403G|nuc:C23525T|nuc:T23599G|nuc:C23604A|nuc:C23854A|nuc:G23948T|nuc:T24469A|nuc:C25000T|nuc:C26060T|nuc:C26270T|nuc:G27382C|nuc:A27383T|nuc:T27384C|nuc:G27788T|nuc:C27807T|nuc:A28271T|nuc:C28311T|nuc:C28724T|nuc:G28881A|nuc:G28882A|nuc:G28883C|nuc:A29510C
 ```
 
+`--type` reports only some kinds of change: any of `aa`, `nuc`, `ins` and `del`, comma-separated (`--type aa,del`) or with the flag repeated. It selects whole entries, not the changes behind them, and the changes listed in an entry's parentheses with `--append-nuc` are kept. `aa` needs an annotation. Every query that is not skipped still gets a row (empty if none of its entries is selected; with `--reference-id`, the reference itself gets none), and with `--aggregate` only entries of those kinds are counted, as frequencies among all the queries. Without an annotation, every SNP is a `nuc` entry. With one, a SNP is an `aa` entry, a `nuc` entry, or both, so `--type nuc` is not "every SNP", nor "every change that leaves the protein unchanged":
+
+- a SNP that changes an amino acid is part of that `aa` entry; one in the codons of an in-frame indel is part of the indel's `aa` entry, so `--type nuc,del` leaves it out altogether;
+- a SNP that is synonymous in one CDS and changes an amino acid in another (overlapping genes, or a base a join reads twice) is both an `aa` and a `nuc` entry;
+- a change to an ambiguity code that excludes the reference base (C to R, say) in a CDS makes a codon that cannot be translated, so it gives no amino acid change and is a `nuc` entry;
+- a change in bases that only an unnamed gff CDS covers is in no entry at all (see gff annotations below).
+
+To have every SNP as an entry of its own, run without an annotation. `--type ins` can only report insertions where the reference has gap columns in the alignment, so not in the output of `gofasta sam toMultiAlign` (a warning says so).
+
 If you invoke `--aggregate`, the proportion of each change in the whole alignment is written.
 ```
 ❯ gofasta variants -r MN908947.fa -q aligned.fasta --aggregate

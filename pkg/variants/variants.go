@@ -80,7 +80,7 @@ type AnnoStructs struct {
 // width from the reference) is reported on stderr and skipped, unless strict, when it stops the run with
 // an error.
 // threads is the number of goroutines that process records (fewer than 1 means 1).
-func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn io.Reader, annoSuffix string, out io.Writer, sep byte, start int, end int, aggregate bool, threshold float64, appendNuc, groupAA bool, threads int, strict bool) error {
+func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn io.Reader, annoSuffix string, out io.Writer, sep byte, start int, end int, kinds Kinds, aggregate bool, threshold float64, appendNuc, groupAA bool, threads int, strict bool) error {
 
 	var (
 		ref fasta.EncodedRecord
@@ -157,6 +157,11 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 		// the offsets accounting for insertions relative to the reference
 		refToMSA, _ = GetMSAOffsets(ref.Seq)
 	}
+	// an insertion is a gap column in the reference: with none (as in toMultiAlign's output), --type ins can
+	// report nothing
+	if kinds != AllKinds && kinds&KindIns != 0 && bytes.IndexByte(ref.Seq, 244) < 0 {
+		io.WriteString(gfio.Stderr, "warning: --type includes ins, but the reference has no gap columns in the alignment, so there are no insertions to report (gofasta sam toMultiAlign leaves them out)\n")
+	}
 
 	work := func(raw fasta.Record) (AnnoStructs, error) {
 		record, err := raw.Encode()
@@ -176,13 +181,13 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 	var write func(AnnoStructs) error
 	var agg *Aggregator
 	if aggregate {
-		agg, err = NewAggregator(out, sep, start, end, appendNuc, groupAA, refID)
+		agg, err = NewAggregator(out, sep, start, end, kinds, appendNuc, groupAA, refID)
 		if err != nil {
 			return err
 		}
 		write = agg.Add
 	} else {
-		lw, err := NewLineWriter(out, sep, start, end, appendNuc, groupAA, refID)
+		lw, err := NewLineWriter(out, sep, start, end, kinds, appendNuc, groupAA, refID)
 		if err != nil {
 			return err
 		}
@@ -692,6 +697,45 @@ func indelInSpan(indels []Variant, start, stop int) bool {
 	return false
 }
 
+// Kinds is a set of the kinds of mutation (aa, nuc, ins, del, as in Variant.Changetype) to report
+type Kinds uint8
+
+// The kinds of mutation, and all of them
+const (
+	KindAA Kinds = 1 << iota
+	KindNuc
+	KindIns
+	KindDel
+	AllKinds = KindAA | KindNuc | KindIns | KindDel
+)
+
+// kindNames are the names of the kinds of mutation, as --type takes them and as Variant.Changetype has them
+var kindNames = map[string]Kinds{"aa": KindAA, "nuc": KindNuc, "ins": KindIns, "del": KindDel}
+
+// ParseKinds is the set of kinds named (each "aa", "nuc", "ins" or "del", with any spaces around it), or
+// AllKinds if none are; any other name, or an empty one, is an error
+func ParseKinds(names []string) (Kinds, error) {
+	if len(names) == 0 {
+		return AllKinds, nil
+	}
+	var k Kinds
+	for _, n := range names {
+		n = strings.TrimSpace(n)
+		if n == "" {
+			return 0, errors.New("--type has an empty value (a stray comma?)")
+		}
+		kind, ok := kindNames[n]
+		if !ok {
+			return 0, errors.New("--type must be aa, nuc, ins or del (or several of them), got " + strconv.Quote(n))
+		}
+		k |= kind
+	}
+	return k, nil
+}
+
+// has reports whether the set includes the kind of mutation changetype (a Variant.Changetype)
+func (k Kinds) has(changetype string) bool { return k&kindNames[changetype] != 0 }
+
 // outsideRange reports whether a variant has no reference base in start..end: the bases of its codon for
 // an amino acid change, the deleted bases for a deletion, and its position otherwise (for an insertion,
 // the base it follows). A bound that is not > 0 is not applied, so either bound can be used on its own.
@@ -802,6 +846,7 @@ func appendVariant(b []byte, v *Variant, appendNuc bool) ([]byte, error) {
 type LineWriter struct {
 	w          io.Writer
 	start, end int
+	kinds      Kinds // the kinds of mutation written
 	appendNuc  bool
 	groupAA    bool
 	refID      string
@@ -813,14 +858,14 @@ type LineWriter struct {
 }
 
 // NewLineWriter writes the header to w and returns a LineWriter that writes to w, with delimiter sep. Only mutations
-// within start..end (either may be -1 for no limit) are written, and the reference itself (the
+// of the kinds given, within start..end (either may be -1 for no limit), are written, and the reference itself (the
 // record named refID) is not. With groupAA, the amino acid changes from one indel window are written as one
 // entry (see Variant.Group).
-func NewLineWriter(w io.Writer, sep byte, start, end int, appendNuc, groupAA bool, refID string) (*LineWriter, error) {
+func NewLineWriter(w io.Writer, sep byte, start, end int, kinds Kinds, appendNuc, groupAA bool, refID string) (*LineWriter, error) {
 	if err := gfio.WriteRow(w, sep, "query", "mutations"); err != nil {
 		return nil, err
 	}
-	return &LineWriter{w: w, sep: sep, start: start, end: end, appendNuc: appendNuc, groupAA: groupAA, refID: refID}, nil
+	return &LineWriter{w: w, sep: sep, start: start, end: end, kinds: kinds, appendNuc: appendNuc, groupAA: groupAA, refID: refID}, nil
 }
 
 // Write writes one query's mutations.
@@ -832,7 +877,7 @@ func (lw *LineWriter) Write(AS AnnoStructs) error {
 	first := true
 	// a grouped entry is written, at its first entry, if any of its entries is in range
 	lw.groups, lw.written = lw.groups[:0], lw.written[:0]
-	if lw.groupAA {
+	if lw.groupAA && lw.kinds.has("aa") {
 		for i := range AS.Vs {
 			if g := AS.Vs[i].Group; g != nil && !outsideRange(&AS.Vs[i], lw.start, lw.end) && !slices.Contains(lw.groups, g) {
 				lw.groups = append(lw.groups, g)
@@ -847,7 +892,7 @@ func (lw *LineWriter) Write(AS AnnoStructs) error {
 			}
 			lw.written = append(lw.written, v.Group)
 			v = v.Group
-		} else if outsideRange(v, lw.start, lw.end) {
+		} else if outsideRange(v, lw.start, lw.end) || !lw.kinds.has(v.Changetype) {
 			continue
 		}
 		if !first {
@@ -872,6 +917,7 @@ type Aggregator struct {
 	w          io.Writer
 	sep        byte // the delimiter (gfio.Comma or gfio.Tab)
 	start, end int
+	kinds      Kinds // the kinds of mutation counted
 	appendNuc  bool
 	groupAA    bool
 	refID      string
@@ -880,14 +926,14 @@ type Aggregator struct {
 }
 
 // NewAggregator writes the header to w and returns an Aggregator that will write to w, with delimiter sep. Only
-// mutations within start..end (either may be -1 for no limit) are counted, and the reference itself
+// mutations of the kinds given, within start..end (either may be -1 for no limit), are counted, and the reference itself
 // (the record named refID) is not counted. With groupAA, the amino acid changes from one indel window
 // are counted as one entry (see Variant.Group).
-func NewAggregator(w io.Writer, sep byte, start, end int, appendNuc, groupAA bool, refID string) (*Aggregator, error) {
+func NewAggregator(w io.Writer, sep byte, start, end int, kinds Kinds, appendNuc, groupAA bool, refID string) (*Aggregator, error) {
 	if err := gfio.WriteRow(w, sep, "mutation", "frequency"); err != nil {
 		return nil, err
 	}
-	return &Aggregator{w: w, sep: sep, start: start, end: end, appendNuc: appendNuc, groupAA: groupAA, refID: refID, counts: make(map[Variant]float64)}, nil
+	return &Aggregator{w: w, sep: sep, start: start, end: end, kinds: kinds, appendNuc: appendNuc, groupAA: groupAA, refID: refID, counts: make(map[Variant]float64)}, nil
 }
 
 // Add counts one query's mutations.
@@ -898,7 +944,7 @@ func (a *Aggregator) Add(AS AnnoStructs) error {
 	a.n++
 	var groups []*Variant
 	for _, v := range AS.Vs {
-		if outsideRange(&v, a.start, a.end) {
+		if outsideRange(&v, a.start, a.end) || !a.kinds.has(v.Changetype) {
 			continue
 		}
 		if a.groupAA && v.Group != nil {

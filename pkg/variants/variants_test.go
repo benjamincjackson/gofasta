@@ -3,6 +3,7 @@ package variants
 import (
 	"bytes"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -23,7 +24,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out := new(bytes.Buffer)
 
-	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, false, 0.0, false, false, 1, true)
+	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, AllKinds, false, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -56,7 +57,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msaRef, false, "MN908947.3", nil, genbankReader, "gb", out, ',', -1, -1, false, 0.0, false, false, 1, true)
+	err = Variants(msaRef, false, "MN908947.3", nil, genbankReader, "gb", out, ',', -1, -1, AllKinds, false, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -76,7 +77,7 @@ aa:ORF7a:A8K,aa:ORF7a:A8K
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, false, 0.0, false, false, 1, true)
+	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, AllKinds, false, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -109,7 +110,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out := new(bytes.Buffer)
 
-	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, false, 0.0, true, false, 1, true)
+	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, AllKinds, false, 0.0, true, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -129,7 +130,7 @@ aa:ORF7a:A8K,aa:ORF7a:A8K(nuc:G27415A;nuc:C27416A;nuc:A27417G)
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, false, 0.0, true, false, 1, true)
+	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, AllKinds, false, 0.0, true, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -166,7 +167,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out := new(bytes.Buffer)
 
-	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, true, 0.0, false, false, 1, true)
+	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, AllKinds, true, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -185,7 +186,7 @@ aa:ORF7a:A8K,0.500000000
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, true, 0.0, false, false, 1, true)
+	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, AllKinds, true, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -221,7 +222,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out := new(bytes.Buffer)
 
-	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, true, 0.0, true, false, 1, true)
+	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, AllKinds, true, 0.0, true, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -240,7 +241,7 @@ aa:ORF7a:A8K(nuc:G27415A;nuc:C27416A;nuc:A27417G),0.500000000
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, true, 0.0, true, false, 1, true)
+	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, AllKinds, true, 0.0, true, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -276,7 +277,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out := new(bytes.Buffer)
 
-	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, true, 0.5, false, false, 1, true)
+	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, AllKinds, true, 0.5, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -293,7 +294,7 @@ aa:ORF7a:A8K,0.500000000
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, true, 0.5, false, false, 1, true)
+	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, AllKinds, true, 0.5, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -1519,7 +1520,7 @@ func TestLineWriterQuotesFields(t *testing.T) {
 		{'\t', "q\t1", "query\tmutations\n\"q\t1\"\tnuc:A5T\n"},
 	} {
 		var out bytes.Buffer
-		lw, err := NewLineWriter(&out, tc.sep, -1, -1, false, false, "ref")
+		lw, err := NewLineWriter(&out, tc.sep, -1, -1, AllKinds, false, false, "ref")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1528,6 +1529,68 @@ func TestLineWriterQuotesFields(t *testing.T) {
 		}
 		if out.String() != tc.want {
 			t.Errorf("%q, delimiter %q: got %q, want %q", tc.name, tc.sep, out.String(), tc.want)
+		}
+	}
+}
+
+// --type: ParseKinds reads the kinds named (all of them by default, an error for any other name), and the
+// writers report only entries of those kinds; the notes in an entry's parentheses are not filtered
+func TestKinds(t *testing.T) {
+	if k, err := ParseKinds(nil); err != nil || k != AllKinds {
+		t.Errorf("no names: got %v, %v", k, err)
+	}
+	if k, err := ParseKinds([]string{"aa", "del"}); err != nil || k != KindAA|KindDel {
+		t.Errorf("aa, del: got %v, %v", k, err)
+	}
+	if _, err := ParseKinds([]string{"aa", "snp"}); err == nil {
+		t.Errorf("snp: want an error")
+	}
+	if k, err := ParseKinds([]string{" nuc", "ins "}); err != nil || k != KindNuc|KindIns {
+		t.Errorf("spaces around names: got %v, %v", k, err)
+	}
+	if _, err := ParseKinds([]string{"aa", ""}); err == nil || !strings.Contains(err.Error(), "empty") {
+		t.Errorf("an empty name: got %v, want the empty-value error", err)
+	}
+	del := Variant{Changetype: "del", Position: 21, Length: 3}
+	vs := []Variant{
+		{Changetype: "nuc", RefAl: "G", QueAl: "A", Position: 5},
+		{Changetype: "aa", Feature: "geneA", RefAl: "E", QueAl: "V", Position: 20, Codon: [3]int{20, 21, 22}, Residue: 4, SNPs: "del:21:3"},
+		del,
+		{Changetype: "ins", Position: 40, Length: 3},
+	}
+	for _, tc := range []struct {
+		kinds Kinds
+		want  string
+	}{
+		{AllKinds, "q\tnuc:G5A|aa:geneA:E4V(del:21:3)|del:21:3|ins:40:3\n"},
+		{KindAA, "q\taa:geneA:E4V(del:21:3)\n"},
+		{KindNuc | KindIns, "q\tnuc:G5A|ins:40:3\n"},
+		{KindDel, "q\tdel:21:3\n"},
+	} {
+		var out bytes.Buffer
+		lw, err := NewLineWriter(&out, '\t', -1, -1, tc.kinds, true, false, "ref")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := lw.Write(AnnoStructs{Queryname: "q", Vs: vs}); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.SplitN(out.String(), "\n", 2)[1]; got != tc.want {
+			t.Errorf("kinds %b: got %q, want %q", tc.kinds, got, tc.want)
+		}
+		var agg bytes.Buffer
+		a, err := NewAggregator(&agg, '\t', -1, -1, tc.kinds, false, false, "ref")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := a.Add(AnnoStructs{Queryname: "q", Vs: vs}); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.Write(0); err != nil {
+			t.Fatal(err)
+		}
+		if n := strings.Count(agg.String(), "\n") - 1; n != strings.Count(tc.want, "|")+1 {
+			t.Errorf("kinds %b, --aggregate: got %d entries:\n%s", tc.kinds, n, agg.String())
 		}
 	}
 }

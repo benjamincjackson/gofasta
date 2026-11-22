@@ -16,6 +16,7 @@ Flags:
       --csv                   Write comma-separated values (by default tab-separated, unless --outfile ends in .csv)
       --start int             Only report mutations with a reference base at or after this position
       --end int               Only report mutations with a reference base at or before this position
+      --type strings          Only report these kinds of mutation: aa, nuc, ins, del (comma-separated, or the flag repeated; all by default)
       --aggregate             Report the frequency of each mutation
       --threshold float       If --aggregate, only report mutations with a freq greater than or equal to this value
       --append-nuc            Report, in parentheses after each amino acid change, the nucleotide changes behind it (nuc:, del: or ins:)

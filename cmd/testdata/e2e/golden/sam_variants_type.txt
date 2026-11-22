@@ -1,0 +1,13 @@
+args: sam variants -s aln.sam -r ref.fasta -a ref.gb --type del,ins
+exit: 0
+--- stdout
+query	mutations
+s1	
+s2	del:31:3|ins:73:2
+s3	
+s4	
+s7	
+s8	ins:44:3
+--- stderr
+gofasta sam variants: info: skipping unmapped read: s5
+gofasta sam variants: info: ignoring secondary mapping: s6

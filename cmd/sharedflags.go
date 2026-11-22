@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"runtime"
 	"strings"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/virus-evolution/gofasta/pkg/gfio"
+	"github.com/virus-evolution/gofasta/pkg/variants"
 )
 
 // threadsUsage is the description of every command's -T, --threads flag, whose default, 0, means all CPUs
@@ -42,6 +44,7 @@ type variantsOutputOptions struct {
 	start, end int
 	aggregate  bool
 	threshold  float64
+	types      []string
 	appendNuc  bool
 	groupAA    bool
 }
@@ -51,6 +54,7 @@ func addVariantsOutputFlags(c *cobra.Command, o *variantsOutputOptions) {
 	addCSVFlag(c, &o.csv)
 	c.Flags().IntVar(&o.start, "start", -1, "Only report mutations with a reference base at or after this position")
 	c.Flags().IntVar(&o.end, "end", -1, "Only report mutations with a reference base at or before this position")
+	c.Flags().StringSliceVar(&o.types, "type", nil, "Only report these kinds of mutation: aa, nuc, ins, del (comma-separated, or the flag repeated; all by default)")
 	c.Flags().BoolVar(&o.aggregate, "aggregate", false, "Report the frequency of each mutation")
 	c.Flags().Float64Var(&o.threshold, "threshold", 0.0, "If --aggregate, only report mutations with a freq greater than or equal to this value")
 	c.Flags().BoolVar(&o.appendNuc, "append-nuc", false, "Report, in parentheses after each amino acid change, the nucleotide changes behind it (nuc:, del: or ins:)")
@@ -63,6 +67,7 @@ func checkVariantsOutputFlags(cmd *cobra.Command, csv bool) error {
 	return firstError(
 		floatAtLeast(cmd, 0, "threshold"),
 		startNotAfterEnd(cmd),
+		mutationKinds(cmd),
 		tableFormat(cmd, csv),
 	)
 }
@@ -125,4 +130,29 @@ func tableDelimiter(cmd *cobra.Command, csv bool) byte {
 		return gfio.Comma
 	}
 	return gfio.Tab
+}
+
+// mutationKinds checks the values of --type (see variants.ParseKinds), and that aa is not asked for without
+// an annotation, which there can be no amino acid changes without
+func mutationKinds(cmd *cobra.Command) error {
+	types, _ := cmd.Flags().GetStringSlice("type")
+	k, err := variants.ParseKinds(types)
+	if err != nil {
+		return err
+	}
+	if cmd.Flags().Changed("type") && k&variants.KindAA != 0 && !annotationGiven(cmd) {
+		return errors.New("--type aa needs an annotation (--annotation, --genbank or --gff)")
+	}
+	return nil
+}
+
+// annotationGiven reports whether one of the annotation flags (--annotation, --genbank, --gff) was given
+func annotationGiven(cmd *cobra.Command) bool {
+	return cmd.Flags().Changed("annotation") || cmd.Flags().Changed("genbank") || cmd.Flags().Changed("gff")
+}
+
+// kinds is the set of kinds of mutation --type names (all by default; mutationKinds has checked the names)
+func kinds(types []string) variants.Kinds {
+	k, _ := variants.ParseKinds(types)
+	return k
 }

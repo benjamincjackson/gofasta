@@ -1,0 +1,14 @@
+args: variants -q msa.fasta --reference-id ref -a ref.gb --type ins
+exit: 0
+--- stdout
+query	mutations
+q1	
+q2	
+q3	
+q4	
+q5	
+q6	
+q7	
+q8	
+--- stderr
+gofasta variants: warning: --type includes ins, but the reference has no gap columns in the alignment, so there are no insertions to report (gofasta sam toMultiAlign leaves them out)
