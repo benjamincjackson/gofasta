@@ -1,6 +1,7 @@
 package variants
 
 import (
+	"bytes"
 	"reflect"
 	"testing"
 )
@@ -18,7 +19,7 @@ var reuseQueries = []string{
 func junk() []Variant {
 	v := make([]Variant, 40)
 	for i := range v {
-		v[i] = Variant{Changetype: "nuc", RefAl: "X", QueAl: "Y", Position: 99, Feature: "old", SNPs: "nuc:X99Y", Group: &Variant{}}
+		v[i] = Variant{Kind: KindNuc, RefAl: "X", QueAl: "Y", Position: 99, Feature: "old", SNPs: "nuc:X99Y", Group: &Variant{}}
 	}
 	return v
 }
@@ -31,11 +32,11 @@ func TestGetVariantsPairOverAUsedSlice(t *testing.T) {
 	dst := junk()
 	for _, q := range reuseQueries {
 		que := encodeString(q)
-		fresh, err := GetVariantsPair(nil, ref, que, "ref", "q", 0, []Region{r}, inter, off)
+		fresh, err := GetVariantsPair(nil, ref, que, ungappedBases(ref), "q", 0, []Region{r}, inter, off)
 		if err != nil {
 			t.Fatal(err)
 		}
-		reused, err := GetVariantsPair(dst, ref, que, "ref", "q", 0, []Region{r}, inter, off)
+		reused, err := GetVariantsPair(dst, ref, que, ungappedBases(ref), "q", 0, []Region{r}, inter, off)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -55,8 +56,8 @@ func TestVariantsNoAnnotationOverAUsedSlice(t *testing.T) {
 	dst := junk()
 	for _, q := range reuseQueries {
 		que := encodeString(q)
-		fresh := getVariantsNoAnnotation(nil, ref, que)
-		reused := getVariantsNoAnnotation(dst, ref, que)
+		fresh := getVariantsNoAnnotation(nil, ref, que, ungappedBases(ref))
+		reused := getVariantsNoAnnotation(dst, ref, que, ungappedBases(ref))
 		if !reflect.DeepEqual(fresh, reused) {
 			t.Errorf("%s: over a used slice got %+v, want %+v", q, reused, fresh)
 		}
@@ -113,5 +114,31 @@ func TestVariantBuffersWriting(t *testing.T) {
 	}
 	if got := b.Get(); cap(got) != 3 {
 		t.Errorf("after writing, Get = cap %d, want the written slice (cap 3)", cap(got))
+	}
+}
+
+// --aggregate counts mutations as the output writes them, so indels that differ only in their bases (which
+// the output does not show) are one entry
+func TestAggregateIndelsByWhatIsWritten(t *testing.T) {
+	var out bytes.Buffer
+	agg, err := NewAggregator(&out, ',', -1, -1, AllKinds, false, false, "ref")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []struct{ ins, del string }{{"AAA", "GT"}, {"CCC", "GT"}, {"GGG", "AC"}} {
+		vs := []Variant{
+			{Kind: KindIns, QueAl: q.ins, Position: 10, Length: 3},
+			{Kind: KindDel, RefAl: q.del, Position: 20, Length: 2},
+		}
+		if err := agg.Add(AnnoStructs{Queryname: "q", Vs: vs}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := agg.Write(0); err != nil {
+		t.Fatal(err)
+	}
+	want := "mutation,frequency\nins:10:3,1.000000000\ndel:20:2,1.000000000\n"
+	if out.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", out.String(), want)
 	}
 }

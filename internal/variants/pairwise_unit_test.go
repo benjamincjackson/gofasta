@@ -22,11 +22,11 @@ func TestGetIndelsPair(t *testing.T) {
 	}
 	queSeq := que.Seq
 
-	indels := getIndelsPair(nil, refSeq, queSeq)
+	indels := getIndelsPair(nil, refSeq, queSeq, ungappedBases(refSeq))
 
 	desiredResultV := []Variant{
-		Variant{Position: 3, Changetype: "ins", Length: 3},
-		Variant{Position: 6, Changetype: "del", Length: 2},
+		Variant{Position: 3, Kind: KindIns, Length: 3, QueAl: "ATG"},
+		Variant{Position: 6, Kind: KindDel, Length: 2, RefAl: "GA"},
 	}
 
 	if !reflect.DeepEqual(desiredResultV, indels) {
@@ -68,8 +68,8 @@ func TestGetNucsPair(t *testing.T) {
 	nucs := getNucsPair(nil, refSeq, queSeq, []int{1, 2, 3, 4, 5, 6, 7, 8, 9}, offsetRefCoord)
 
 	desiredResultV := []Variant{
-		Variant{RefAl: "A", QueAl: "T", Position: 1, Changetype: "nuc"},
-		Variant{RefAl: "A", QueAl: "S", Position: 7, Changetype: "nuc"},
+		Variant{RefAl: "A", QueAl: "T", Position: 1, Kind: KindNuc},
+		Variant{RefAl: "A", QueAl: "S", Position: 7, Kind: KindNuc},
 	}
 
 	if !reflect.DeepEqual(desiredResultV, nucs) {
@@ -113,8 +113,8 @@ func TestGetAAsPair(t *testing.T) {
 	AAs := getAAsPair(nil, refSeq, queSeq, r, offsetRefCoord, nil)
 
 	desiredResultV := []Variant{
-		Variant{RefAl: "S", QueAl: "C", Position: 4, Codon: [3]int{4, 5, 6}, Changetype: "aa", SNPs: "nuc:C5G", Residue: 2, Feature: "nspX"},
-		Variant{RefAl: "P", QueAl: "K", Position: 10, Codon: [3]int{10, 11, 12}, Changetype: "aa", SNPs: "nuc:C10A;nuc:C11A;nuc:C12A", Residue: 4, Feature: "nspX"},
+		Variant{RefAl: "S", QueAl: "C", Position: 4, Codon: [3]int{4, 5, 6}, Kind: KindAA, SNPs: "nuc:C5G", Residue: 2, Feature: "nspX"},
+		Variant{RefAl: "P", QueAl: "K", Position: 10, Codon: [3]int{10, 11, 12}, Kind: KindAA, SNPs: "nuc:C10A;nuc:C11A;nuc:C12A", Residue: 4, Feature: "nspX"},
 	}
 
 	if !reflect.DeepEqual(desiredResultV, AAs) {
@@ -173,12 +173,12 @@ func TestIndelsAtTheEnds(t *testing.T) {
 			t.Fatal(err)
 		}
 		var got, gotNoAnno []string
-		for _, v := range getIndelsPair(nil, ref.Seq, que.Seq) {
+		for _, v := range getIndelsPair(nil, ref.Seq, que.Seq, ungappedBases(ref.Seq)) {
 			s, _ := FormatVariant(v, false)
 			got = append(got, s)
 		}
-		scanNoAnnotation(ref.Seq, que.Seq, func(v Variant) {
-			if v.Changetype != "nuc" {
+		scanNoAnnotation(ref.Seq, que.Seq, ungappedBases(ref.Seq), true, func(v Variant) {
+			if v.Kind != KindNuc {
 				s, _ := FormatVariant(v, false)
 				gotNoAnno = append(gotNoAnno, s)
 			}

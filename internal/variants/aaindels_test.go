@@ -52,7 +52,7 @@ func callPair(t *testing.T, refRow, queRow string, r Region, appendNuc bool) str
 		que[i] = EA[que[i]]
 	}
 	off, _ := GetMSAOffsets(ref)
-	AS, err := GetVariantsPair(nil, ref, que, "ref", "q", 0, []Region{r}, codes([]Region{r}, refLen), off)
+	AS, err := GetVariantsPair(nil, ref, que, ungappedBases(ref), "q", 0, []Region{r}, codes([]Region{r}, refLen), off)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,13 +191,13 @@ func TestAAChangeCodonPositions(t *testing.T) {
 			ref[i], que[i] = EA[ref[i]], EA[que[i]]
 		}
 		off, _ := GetMSAOffsets(ref)
-		AS, err := GetVariantsPair(nil, ref, que, "ref", "q", 0, []Region{tc.r}, codes([]Region{tc.r}, len(ref)), off)
+		AS, err := GetVariantsPair(nil, ref, que, ungappedBases(ref), "q", 0, []Region{tc.r}, codes([]Region{tc.r}, len(ref)), off)
 		if err != nil {
 			t.Fatal(err)
 		}
 		aas := 0
 		for _, v := range AS.Vs {
-			if v.Changetype != "aa" {
+			if v.Kind != KindAA {
 				continue
 			}
 			aas++

@@ -293,7 +293,7 @@ func getIndelAAsPair(dst []Variant, ref, query []byte, region Region, offsetRefC
 				}
 			}
 			reported[j] = true
-			newVariants = append(newVariants, Variant{Changetype: "aa", Feature: region.Name, RefAl: string(rChanged[i]), QueAl: que, Position: region.Positions[3*j], Codon: codonPositions(region, j), Residue: j + 1})
+			newVariants = append(newVariants, Variant{Kind: KindAA, Feature: region.Name, RefAl: string(rChanged[i]), QueAl: que, Position: region.Positions[3*j], Codon: codonPositions(region, j), Residue: j + 1})
 		}
 		if len(qChanged) > paired {
 			ins := qChanged[paired:]
@@ -306,7 +306,7 @@ func getIndelAAsPair(dst []Variant, ref, query []byte, region Region, offsetRefC
 				}
 			}
 			if after >= 0 { // (an insertion before the first residue can't be numbered)
-				newVariants = append(newVariants, Variant{Changetype: "aa", Feature: region.Name, QueAl: ins, Position: region.Positions[3*after], Codon: codonPositions(region, after), Residue: after + 1})
+				newVariants = append(newVariants, Variant{Kind: KindAA, Feature: region.Name, QueAl: ins, Position: region.Positions[3*after], Codon: codonPositions(region, after), Residue: after + 1})
 			}
 		} else if len(qChanged) == 0 && len(rChanged) > 0 {
 			start, end := firstChanged, firstChanged+len(rChanged)-1
@@ -317,7 +317,7 @@ func getIndelAAsPair(dst []Variant, ref, query []byte, region Region, offsetRefC
 			if start != firstChanged {
 				newVariants = newVariants[:0]
 				for j := start; j <= end; j++ {
-					newVariants = append(newVariants, Variant{Changetype: "aa", Feature: region.Name, RefAl: string(refAA[j]), QueAl: "-", Position: region.Positions[3*j], Codon: codonPositions(region, j), Residue: j + 1})
+					newVariants = append(newVariants, Variant{Kind: KindAA, Feature: region.Name, RefAl: string(refAA[j]), QueAl: "-", Position: region.Positions[3*j], Codon: codonPositions(region, j), Residue: j + 1})
 				}
 			}
 		}
@@ -332,7 +332,7 @@ func getIndelAAsPair(dst []Variant, ref, query []byte, region Region, offsetRefC
 			if reported[k/3] {
 				notes = append(notes, "nuc:"+s.refBase+strconv.Itoa(s.refPos)+s.queBase)
 			} else {
-				variants = append(variants, Variant{Changetype: "nuc", RefAl: s.refBase, QueAl: s.queBase, Position: s.refPos})
+				variants = append(variants, Variant{Kind: KindNuc, RefAl: s.refBase, QueAl: s.queBase, Position: s.refPos})
 			}
 		}
 		for i := range newVariants {
@@ -388,7 +388,7 @@ func groupWindow(entries []Variant, region Region, refAA string, firstChanged in
 	if inserted != nil {
 		q.WriteString(inserted.QueAl)
 	}
-	g := &Variant{Changetype: "aa", Feature: region.Name, RefAl: refAA[lo-1 : hi], QueAl: q.String(), Residue: lo,
+	g := &Variant{Kind: KindAA, Feature: region.Name, RefAl: refAA[lo-1 : hi], QueAl: q.String(), Residue: lo,
 		Position: region.Positions[3*(lo-1)], Codon: codonPositions(region, lo-1), SNPs: entries[0].SNPs}
 	for i := range entries {
 		entries[i].Group = g

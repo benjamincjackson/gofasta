@@ -33,8 +33,8 @@ type Genbank struct {
 		Date     string
 	} // NOT implemented
 	DEFINITION string // NOT implemented
-	ACCESSION  string // NOT implemented
-	VERSION    string // NOT implemented
+	ACCESSION  string // the record's primary accession: the first on the ACCESSION line
+	VERSION    string // the record's accession.version, from the VERSION line (without any GI: number)
 	KEYWORDS   string // NOT implemented
 	SOURCE     struct {
 		Source   string
@@ -188,6 +188,14 @@ func parseGenbankFEATURES(lines []string) ([]GenbankFeature, error) {
 	return features, nil
 }
 
+// firstWord is the first whitespace-separated word of s, or "" if it has none
+func firstWord(s string) string {
+	if f := strings.Fields(s); len(f) > 0 {
+		return f[0]
+	}
+	return ""
+}
+
 // parseGenbankORIGIN gets the sequence from the lines of a genbank file's ORIGIN: its letters
 func parseGenbankORIGIN(lines []string) []byte {
 	seq := make([]byte, 0)
@@ -211,11 +219,16 @@ func ReadGenBank(r io.Reader) (Genbank, error) {
 	s.Buffer(make([]byte, 0, 64*1024), maxLineLength)
 
 	var header string
+	var first string // the rest of the field's first line, after its name
 	var lines []string
 	ended := false // the record's closing "//" has been read
 
 	parseField := func() error {
 		switch header {
+		case "ACCESSION":
+			gb.ACCESSION = firstWord(first)
+		case "VERSION":
+			gb.VERSION = firstWord(first)
 		case "FEATURES":
 			var err error
 			gb.FEATURES, err = parseGenbankFEATURES(lines)
@@ -245,6 +258,7 @@ func ReadGenBank(r io.Reader) (Genbank, error) {
 				return Genbank{}, err
 			}
 			header = strings.Fields(line)[0]
+			first = line[len(header):] // (the line starts with the name)
 			lines = make([]string, 0)
 			continue
 		}

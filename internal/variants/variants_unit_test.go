@@ -207,56 +207,56 @@ ACGTAATGATGAG-TAG-TAAA-T
 		t.Error(err)
 	}
 
-	mutations, err := GetVariantsPair(nil, ref.Seq, queries[1].Seq, "reference", queries[1].ID, 1, cdsregions, intregions, refToMSA)
+	mutations, err := GetVariantsPair(nil, ref.Seq, queries[1].Seq, ungappedBases(ref.Seq), queries[1].ID, 1, cdsregions, intregions, refToMSA)
 	if err != nil {
 		t.Error(err)
 	}
 
 	desiredResult := AnnoStructs{Queryname: "seq1", Vs: []Variant{
-		{RefAl: "C", QueAl: "T", Position: 2, Changetype: "nuc"},
-		{RefAl: "M", QueAl: "L", Position: 6, Codon: [3]int{6, 7, 8}, Residue: 1, Changetype: "aa", Feature: "gene1", SNPs: "nuc:A6T"},
-		{RefAl: "A", QueAl: "T", Position: 22, Changetype: "nuc"},
+		{RefAl: "C", QueAl: "T", Position: 2, Kind: KindNuc},
+		{RefAl: "M", QueAl: "L", Position: 6, Codon: [3]int{6, 7, 8}, Residue: 1, Kind: KindAA, Feature: "gene1", SNPs: "nuc:A6T"},
+		{RefAl: "A", QueAl: "T", Position: 22, Kind: KindNuc},
 	}, Idx: 1}
 	if !reflect.DeepEqual(mutations, desiredResult) {
 		t.Errorf("problem in TestGetVariantsPair (seq1)")
 		fmt.Println(mutations)
 	}
 
-	mutations, err = GetVariantsPair(nil, ref.Seq, queries[2].Seq, "reference", queries[2].ID, 2, cdsregions, intregions, refToMSA)
+	mutations, err = GetVariantsPair(nil, ref.Seq, queries[2].Seq, ungappedBases(ref.Seq), queries[2].ID, 2, cdsregions, intregions, refToMSA)
 	if err != nil {
 		t.Error(err)
 	}
 
 	desiredResult = AnnoStructs{Queryname: "seq2", Vs: []Variant{
-		{Position: 6, Length: 3, Changetype: "del"},
+		{Position: 6, Length: 3, Kind: KindDel, RefAl: "ATG"},
 	}, Idx: 2}
 	if !reflect.DeepEqual(mutations, desiredResult) {
 		t.Errorf("problem in TestGetVariantsPair (seq2)")
 	}
 
-	mutations, err = GetVariantsPair(nil, ref.Seq, queries[3].Seq, "reference", queries[3].ID, 3, cdsregions, intregions, refToMSA)
+	mutations, err = GetVariantsPair(nil, ref.Seq, queries[3].Seq, ungappedBases(ref.Seq), queries[3].ID, 3, cdsregions, intregions, refToMSA)
 	if err != nil {
 		t.Error(err)
 	}
 
 	desiredResult = AnnoStructs{Queryname: "seq3", Vs: []Variant{
-		{Position: 17, Length: 1, Changetype: "ins"},
+		{Position: 17, Length: 1, Kind: KindIns, QueAl: "A"},
 	}, Idx: 3}
 	if !reflect.DeepEqual(mutations, desiredResult) {
 		t.Errorf("problem in TestGetVariantsPair (seq3)")
 	}
 
-	mutations, err = GetVariantsPair(nil, ref.Seq, queries[4].Seq, "reference", queries[4].ID, 4, cdsregions, intregions, refToMSA)
+	mutations, err = GetVariantsPair(nil, ref.Seq, queries[4].Seq, ungappedBases(ref.Seq), queries[4].ID, 4, cdsregions, intregions, refToMSA)
 	if err != nil {
 		t.Error(err)
 	}
 
 	desiredResult = AnnoStructs{Queryname: "seq4", Vs: []Variant{
-		{Position: 13, RefAl: "T", QueAl: "G", Changetype: "nuc"},
-		{Position: 14, Length: 1, Changetype: "del"},
-		{Position: 18, RefAl: "A", QueAl: "T", Changetype: "nuc"},
-		{Position: 22, Length: 1, Changetype: "del"},
-		{Position: 23, RefAl: "A", QueAl: "T", Changetype: "nuc"},
+		{Position: 13, RefAl: "T", QueAl: "G", Kind: KindNuc},
+		{Position: 14, Length: 1, Kind: KindDel, RefAl: "G"},
+		{Position: 18, RefAl: "A", QueAl: "T", Kind: KindNuc},
+		{Position: 22, Length: 1, Kind: KindDel, RefAl: "A"},
+		{Position: 23, RefAl: "A", QueAl: "T", Kind: KindNuc},
 	}, Idx: 4}
 	if !reflect.DeepEqual(mutations, desiredResult) {
 		t.Errorf("problem in TestGetVariantsPair (seq4)")
@@ -302,7 +302,7 @@ ACGTAATGATGAG-TAG-TAAA-T
 		t.Error(err)
 	}
 
-	mutations, err := GetVariantsPair(nil, ref.Seq, queries[1].Seq, "reference", queries[1].ID, 1, cdsregions, intregions, refToMSA)
+	mutations, err := GetVariantsPair(nil, ref.Seq, queries[1].Seq, ungappedBases(ref.Seq), queries[1].ID, 1, cdsregions, intregions, refToMSA)
 	if err != nil {
 		t.Error(err)
 	}
@@ -339,7 +339,7 @@ ACGTAATGATGAG-TAG-TAAA-T
 		}
 	}
 
-	mutations, err = GetVariantsPair(nil, ref.Seq, queries[4].Seq, "reference", queries[4].ID, 4, cdsregions, intregions, refToMSA)
+	mutations, err = GetVariantsPair(nil, ref.Seq, queries[4].Seq, ungappedBases(ref.Seq), queries[4].ID, 4, cdsregions, intregions, refToMSA)
 	if err != nil {
 		t.Error(err)
 	}
@@ -418,7 +418,7 @@ func TestOutsideRange(t *testing.T) {
 		{1, 2, 8, true},
 		{9, 2, 8, true},
 	} {
-		if got := outsideRange(&Variant{Changetype: "nuc", Position: c.pos}, c.start, c.end); got != c.want {
+		if got := outsideRange(&Variant{Kind: KindNuc, Position: c.pos}, c.start, c.end); got != c.want {
 			t.Errorf("outsideRange(%d, %d, %d) = %v, want %v", c.pos, c.start, c.end, got, c.want)
 		}
 	}
@@ -427,11 +427,11 @@ func TestOutsideRange(t *testing.T) {
 // An amino acid change is in the range if any base of its codon is, whatever the strand or however the
 // codon is split; a deletion is in the range if any deleted base is
 func TestOutsideRangeCodonsAndDeletions(t *testing.T) {
-	plus := Variant{Changetype: "aa", Position: 100, Codon: [3]int{100, 101, 102}}
-	minus := Variant{Changetype: "aa", Position: 102, Codon: [3]int{102, 101, 100}}
-	split := Variant{Changetype: "aa", Position: 10, Codon: [3]int{10, 20, 21}}
-	del := Variant{Changetype: "del", Position: 100, Length: 3}
-	ins := Variant{Changetype: "ins", Position: 100, Length: 3}
+	plus := Variant{Kind: KindAA, Position: 100, Codon: [3]int{100, 101, 102}}
+	minus := Variant{Kind: KindAA, Position: 102, Codon: [3]int{102, 101, 100}}
+	split := Variant{Kind: KindAA, Position: 10, Codon: [3]int{10, 20, 21}}
+	del := Variant{Kind: KindDel, Position: 100, Length: 3}
+	ins := Variant{Kind: KindIns, Position: 100, Length: 3}
 	for _, c := range []struct {
 		name       string
 		v          Variant

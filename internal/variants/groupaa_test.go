@@ -22,7 +22,7 @@ func annotatePair(t *testing.T, refRow, queRow string, r Region) AnnoStructs {
 		que[i] = EA[que[i]]
 	}
 	off, _ := GetMSAOffsets(ref)
-	AS, err := GetVariantsPair(nil, ref, que, "ref", "q", 0, []Region{r}, codes([]Region{r}, refLen), off)
+	AS, err := GetVariantsPair(nil, ref, que, ungappedBases(ref), "q", 0, []Region{r}, codes([]Region{r}, refLen), off)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,8 +95,8 @@ func TestGroupWindowUnchangedResidue(t *testing.T) {
 	}
 	region := Region{Name: "g", Strand: 1, Positions: pos, Translation: "MABCDE*"}
 	entries := []Variant{
-		{Changetype: "aa", Feature: "g", RefAl: "A", QueAl: "X", Residue: 2},
-		{Changetype: "aa", Feature: "g", RefAl: "C", QueAl: "-", Residue: 4},
+		{Kind: KindAA, Feature: "g", RefAl: "A", QueAl: "X", Residue: 2},
+		{Kind: KindAA, Feature: "g", RefAl: "C", QueAl: "-", Residue: 4},
 	}
 	groupWindow(entries, region, region.Translation, 1, "XB")
 	if entries[0].Group == nil || entries[0].Group != entries[1].Group {
