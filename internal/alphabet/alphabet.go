@@ -12,6 +12,7 @@ import (
 	"github.com/virus-evolution/gofasta/internal/encoding"
 )
 
+// ErrorCDSNotModThree is Translate's error for a sequence whose length is not a multiple of three
 var ErrorCDSNotModThree error = errors.New("Translation error: Nucleotide sequence not divisible by 3")
 
 // codonDict is MakeCodonDict's table, built once and only read
@@ -33,6 +34,7 @@ var codonTable = func() (t [4096]byte) {
 	return t
 }()
 
+// codonKey is a codon's index in codonTable: the iupacIndex of each of its bases, in four bits each
 func codonKey(a, b, c byte) int {
 	return int(iupacIndex[a])<<8 | int(iupacIndex[b])<<4 | int(iupacIndex[c])
 }
@@ -44,9 +46,9 @@ func TranslateCodon(a, b, c byte) byte {
 	return codonTable[codonKey(a, b, c)]
 }
 
-// Translate a nucleotide sequence (in upper or lower case) to a protein sequence
-// Codons with ambiguous nucleotides are resolved if it can only possibly
-// represent one amino acid
+// Translate translates a nucleotide sequence (in upper or lower case) to a protein sequence. A codon with
+// ambiguous nucleotides is translated if it can only stand for one amino acid; a codon that cannot be
+// translated is an error if strict, else X.
 func Translate(nuc string, strict bool) (string, error) {
 	if len(nuc)%3 != 0 {
 		return "", ErrorCDSNotModThree
@@ -87,6 +89,8 @@ func ReverseComplement(nuc string) string {
 // complementPairs lists each IUPAC code (and '?' and '-') followed by its complement
 const complementPairs = "ATTAGCCGRYYRSSWWKMMKBVVBDHHDNN??--"
 
+// buildCompArray returns the table of complements: for each IUPAC code, '?' and '-', in upper and lower
+// case, its complement in the same case; 0 for any other byte
 func buildCompArray() [256]byte {
 	var compArray [256]byte
 	for i := 0; i < len(complementPairs); i += 2 {

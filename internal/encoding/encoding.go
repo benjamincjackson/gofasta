@@ -2,7 +2,7 @@
 Package encoding provides mappings between character representations of nucleotides
 and bitwise encodings, for fast sequence comparison.
 
-The coding scheme is Emmanual Paradis' design, which is described here:
+The coding scheme is Emmanuel Paradis' design, which is described here:
 https://emmanuelparadis.github.io/misc/BitLevelCodingScheme.html
 */
 package encoding
@@ -13,6 +13,7 @@ import (
 	"unicode"
 )
 
+// DecodeToString decodes a sequence of encoded nucleotides (see MakeDecodingArray) to a string
 func DecodeToString(bs []byte) string {
 	da := MakeDecodingArray()
 	var s strings.Builder
@@ -40,7 +41,7 @@ var codes = []struct {
 const hardGap = 4
 
 // buildEncodingArray returns an array whose indices are the byte representations
-// of IUPAC codes and whose contents are Emmanual Paradis encodings.
+// of IUPAC codes and whose contents are Emmanuel Paradis encodings.
 // Lower case nucleotides are mapped to their upper case nucleotides's encoding
 func buildEncodingArray() [256]byte {
 	var byteArray [256]byte
@@ -72,7 +73,7 @@ func MakeEncodingArrayHardGaps() [256]byte { return encodingArrayHardGapsTable }
 
 // buildScoreArray makes an array that maps (the byte value of) IUPAC nucleotide
 // characters (which are the arrays indices) to a score for how ambiguous that
-// nucleotide is. The score is caculated as:
+// nucleotide is. The score is calculated as:
 // 12 * 1/possible real nucleotides.
 // E.g. an 'A' scores 12, but an 'N' (A, C, G or T) scores 3
 func buildScoreArray() [256]int64 {
@@ -103,7 +104,7 @@ var encodedScoreArrayTable = buildEncodedScoreArray()
 // MakeEncodedScoreArray returns a copy of the table buildEncodedScoreArray builds, which is built only once
 func MakeEncodedScoreArray() [256]int64 { return encodedScoreArrayTable }
 
-// buildDecodingArray returns an array whose indices are Emmanual Paradis encodings
+// buildDecodingArray returns an array whose indices are Emmanuel Paradis encodings
 // of IUPAC codes and whose contents are IUPAC codes as strings (both gap codes decode to '-')
 func buildDecodingArray() [256]string {
 	var byteArray [256]string
