@@ -159,16 +159,19 @@ func readCSVToUDLList(in io.Reader, threads int, strict bool) ([]updownLine, err
 // ambiguous positions for one query or target sequence
 func fastaToUDLList(in io.Reader, rootSeq []byte, threads int, strict bool) ([]updownLine, error) {
 	DA := encoding.MakeDecodingArray()
-	work := func(record fasta.Record) (updownLine, error) { return lineFromRecord(rootSeq, record, DA) }
+	bufs := pipeline.NewBuffers[byte](threads)
+	work := func(record fasta.Record) (updownLine, error) { return lineFromRecord(rootSeq, record, DA, bufs) }
 	return collectQueries(fasta.NewRecordSource(in), work, threads, strict)
 }
 
-// lineFromRecord encodes a fasta record and gets its mutation and ambiguity lists
-func lineFromRecord(rootSeq []byte, record fasta.Record, DA [256]string) (updownLine, error) {
-	FR, err := record.Encode()
+// lineFromRecord encodes a fasta record and gets its mutation and ambiguity lists. The record is encoded into an
+// array from bufs, handed back afterwards (the lists do not refer to it).
+func lineFromRecord(rootSeq []byte, record fasta.Record, DA [256]string, bufs pipeline.Buffers[byte]) (updownLine, error) {
+	FR, err := record.EncodeOver(bufs.Get())
 	if err != nil {
 		return updownLine{}, pipeline.Named(record.ID, err)
 	}
+	defer bufs.Put(FR.Seq)
 	udL, err := getLine(rootSeq, FR, DA)
 	return udL, pipeline.Named(record.ID, err)
 }

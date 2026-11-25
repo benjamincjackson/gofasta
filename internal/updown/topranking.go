@@ -314,11 +314,12 @@ func TopRanking(query, target, root io.Reader, out io.Writer, sep byte, table bo
 	}
 
 	DA := encoding.MakeDecodingArray()
+	bufs := pipeline.NewBuffers[byte](threads)
 	work := func(in targetIn) (rankedTarget, error) {
 		var t updownLine
 		var err error
 		if in.record != nil {
-			t, err = lineFromRecord(rootSeq, *in.record, DA)
+			t, err = lineFromRecord(rootSeq, *in.record, DA, bufs)
 		} else {
 			t, err = parseCSVRow(in.row)
 		}

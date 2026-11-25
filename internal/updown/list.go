@@ -58,7 +58,8 @@ func List(root, alignment io.Reader, out io.Writer, sep byte, threads int, stric
 	if err := gfio.WriteRow(out, sep, strings.Split(listHeader, ",")...); err != nil {
 		return err
 	}
-	work := func(record fasta.Record) (updownLine, error) { return lineFromRecord(rootSeq, record, DA) }
+	bufs := pipeline.NewBuffers[byte](threads)
+	work := func(record fasta.Record) (updownLine, error) { return lineFromRecord(rootSeq, record, DA, bufs) }
 	h := pipeline.NewHandler(strict, gfio.Stderr, pipeline.Noun{One: "record", Many: "records"}, func(udL updownLine) error {
 		return writeLine(out, sep, udL)
 	})

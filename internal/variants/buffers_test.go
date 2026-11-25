@@ -65,42 +65,12 @@ func TestVariantsNoAnnotationOverAUsedSlice(t *testing.T) {
 	}
 }
 
-func TestVariantBuffers(t *testing.T) {
-	b := NewVariantBuffers(2)
-	if v := b.Get(); v != nil {
-		t.Errorf("Get with nothing handed back = %v, want nil", v)
-	}
-
-	// a slice handed back comes back empty, with its array
-	v := make([]Variant, 5, 10)
-	b.Put(v)
-	got := b.Get()
-	if len(got) != 0 || cap(got) != 10 {
-		t.Errorf("Get = len %d cap %d, want len 0 cap 10", len(got), cap(got))
-	}
-
-	// a slice far bigger than the query it held is dropped
-	b.Put(make([]Variant, 1, 2000))
-	if v := b.Get(); v != nil {
-		t.Errorf("Get after handing back an oversized slice = cap %d, want nil", cap(v))
-	}
-
-	// nil is ignored, and a full VariantBuffers drops what is handed back rather than block
-	b.Put(nil)
-	b.Put(make([]Variant, 1))
-	b.Put(make([]Variant, 1))
-	b.Put(make([]Variant, 1))
-	if n := len(b); n != 2 {
-		t.Errorf("holds %d slices, want 2", n)
-	}
-}
-
 func TestVariantBuffersWriting(t *testing.T) {
 	b := NewVariantBuffers(1)
 	var written AnnoStructs
 	write := b.Writing(func(AS AnnoStructs) error {
 		written = AS
-		if len(b) != 0 {
+		if len(b.Buffers) != 0 {
 			t.Error("the slice was handed back before it was written")
 		}
 		return nil

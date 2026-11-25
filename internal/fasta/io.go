@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"strings"
+	"unicode"
 )
 
 // Errors from reading fasta files.
@@ -16,13 +18,19 @@ var (
 
 // Reader reads fasta records one at a time
 type Reader struct {
-	br *bufio.Reader
+	br  *bufio.Reader
+	buf []byte // the line or sequence being read, reused for each record
 }
 
 // NewReader returns a Reader that reads from f (through a 1 MiB buffer: alignments often have one long
 // line per record)
 func NewReader(f io.Reader) *Reader {
-	return &Reader{br: bufio.NewReaderSize(f, 1<<20)}
+	return newReaderSize(f, 1<<20)
+}
+
+// newReaderSize returns a Reader that reads from f through a buffer of size bytes (at least 16)
+func newReaderSize(f io.Reader, size int) *Reader {
+	return &Reader{br: bufio.NewReaderSize(f, size)}
 }
 
 // trimNewline removes a trailing "\n" or "\r\n" from a line
@@ -39,22 +47,21 @@ func trimNewline(line []byte) []byte {
 func (r *Reader) Read() (Record, error) {
 	// the header line. One that ends the file without a newline is kept, as a record with an empty
 	// sequence, the same as one that does end in a newline.
-	line, err := r.br.ReadBytes('\n')
-	if err != nil && !(err == io.EOF && len(line) > 0) {
+	line, n, err := r.appendLine(r.buf[:0])
+	r.buf = line
+	if err != nil && !(err == io.EOF && n > 0) {
 		return Record{}, err
 	}
-	if line[0] != '>' {
+	if len(line) == 0 || line[0] != '>' {
 		return Record{}, ErrBadlyFormedFasta
 	}
-	line = trimNewline(line)
 	var FR Record
-	if fields := bytes.Fields(line[1:]); len(fields) > 0 {
-		FR.ID = string(fields[0]) // (empty if the header has nothing after the ">")
-	}
 	FR.Description = string(line[1:])
+	FR.ID = firstField(FR.Description) // (empty if the header has nothing after the ">")
 
-	// the sequence lines, up to the next header or the end of the file
-	var buffer []byte
+	// the sequence lines, up to the next header or the end of the file, joined in the reused buffer, so
+	// that the sequence is copied once, into its string
+	seq := r.buf[:0]
 	for {
 		peek, err := r.br.Peek(1)
 		if err == io.EOF || (err == nil && peek[0] == '>') {
@@ -64,14 +71,42 @@ func (r *Reader) Read() (Record, error) {
 			return Record{}, err
 		}
 		// a final line without a newline gives io.EOF, which the next Peek sees
-		line, err := r.br.ReadBytes('\n')
-		if err != nil && err != io.EOF {
+		if seq, _, err = r.appendLine(seq); err != nil && err != io.EOF {
 			return Record{}, err
 		}
-		buffer = append(buffer, trimNewline(line)...)
 	}
-	FR.Seq = string(buffer)
+	r.buf = seq
+	FR.Seq = string(seq)
 	return FR, nil
+}
+
+// appendLine appends the next line of the input to dst without its "\n" or "\r\n" and returns the result,
+// the number of bytes read (newline included) and the error from reading: io.EOF if the input ended before a
+// newline. A line longer than the buffer is read in pieces.
+func (r *Reader) appendLine(dst []byte) ([]byte, int, error) {
+	start, n := len(dst), 0
+	for {
+		piece, err := r.br.ReadSlice('\n')
+		dst = append(dst, piece...)
+		n += len(piece)
+		if err == bufio.ErrBufferFull {
+			continue
+		}
+		return dst[:start+len(trimNewline(dst[start:]))], n, err
+	}
+}
+
+// firstField is the first of the fields of s that bytes.Fields would give (runs of non-space characters,
+// as unicode.IsSpace has them), or "" if there are none
+func firstField(s string) string {
+	start := strings.IndexFunc(s, func(c rune) bool { return !unicode.IsSpace(c) })
+	if start < 0 {
+		return ""
+	}
+	if end := strings.IndexFunc(s[start:], unicode.IsSpace); end >= 0 {
+		return s[start : start+end]
+	}
+	return s[start:]
 }
 
 // NewRecordSource returns a function that reads the next record in fasta format each time it is called,
@@ -101,7 +136,7 @@ func NewRecordSource(f io.Reader) func() (Record, error) {
 // EncodeRecord encodes a record (see Record.Encode; Record.EncodeHardGaps if hardGaps), optionally
 // calculating its base content (atgc) and its completeness (score).
 func EncodeRecord(record Record, hardGaps, atgc, score bool) (EncodedRecord, error) {
-	encodedRecord, err := record.encode(hardGaps)
+	encodedRecord, err := record.encode(nil, hardGaps)
 	if err != nil {
 		return EncodedRecord{}, err
 	}

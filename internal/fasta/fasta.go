@@ -34,12 +34,18 @@ type EncodedRecord struct {
 	Count_C     int
 }
 
-func (FR Record) encode(hardGaps bool) (EncodedRecord, error) {
+// encode encodes the record's sequence (with hard gaps if hardGaps) over dst's array if it is big enough, else
+// into a new one
+func (FR Record) encode(dst []byte, hardGaps bool) (EncodedRecord, error) {
 	EA := encoding.MakeEncodingArray()
 	if hardGaps {
 		EA = encoding.MakeEncodingArrayHardGaps()
 	}
-	seq := make([]byte, len(FR.Seq))
+	seq := dst[:0]
+	if cap(seq) < len(FR.Seq) || dst == nil {
+		seq = make([]byte, len(FR.Seq))
+	}
+	seq = seq[:len(FR.Seq)]
 	for i := 0; i < len(FR.Seq); i++ {
 		if seq[i] = EA[FR.Seq[i]]; seq[i] == 0 {
 			// (every byte of a character that is not ASCII is 0 in the table)
@@ -52,12 +58,18 @@ func (FR Record) encode(hardGaps bool) (EncodedRecord, error) {
 
 // Convert a Record to an EncodedRecord
 func (FR Record) Encode() (EncodedRecord, error) {
-	return FR.encode(false)
+	return FR.encode(nil, false)
+}
+
+// EncodeOver is Encode, with the encoded sequence written over dst's array if it is big enough (nil for a new
+// one), whose contents must no longer be in use
+func (FR Record) EncodeOver(dst []byte) (EncodedRecord, error) {
+	return FR.encode(dst, false)
 }
 
 // Convert a Record to an EncodedRecord with hard gaps
 func (FR Record) EncodeHardGaps() (EncodedRecord, error) {
-	return FR.encode(true)
+	return FR.encode(nil, true)
 }
 
 // Strip the gaps from a Record's sequence, returning a new Record
