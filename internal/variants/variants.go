@@ -790,23 +790,24 @@ func RefToMSAOffsets(refseq []byte) []int {
 
 func GetVariantsPair(ref, query []byte, refID, queryID string, idx int, cdsregions []Region, intregions []int, offsetRefCoord []int) (AnnoStructs, error) {
 
-	indels := getIndelsPair(ref, query)
-	nucs := getNucsPair(ref, query, intregions, offsetRefCoord)
-	AAs := make([]Variant, 0)
+	// one slice for every change, in the order the stable sort below starts from: the indels, the nucleotide
+	// changes outside CDSs, then each CDS's in turn (never nil, even with no variants)
+	variants := getIndelsPair(make([]Variant, 0), ref, query)
+	indels := variants[:len(variants):len(variants)]
+	variants = getNucsPair(variants, ref, query, intregions, offsetRefCoord)
 	for _, r := range cdsregions {
 		var handled map[int]bool
 		if indelInSpan(indels, r.Start, r.Stop) {
-			var indelAAs []Variant
-			indelAAs, handled = getIndelAAsPair(ref, query, r, offsetRefCoord)
-			AAs = append(AAs, indelAAs...)
+			variants, handled = getIndelAAsPair(variants, ref, query, r, offsetRefCoord)
 		}
-		AAs = append(AAs, getAAsPair(ref, query, r, offsetRefCoord, handled)...)
+		variants = getAAsPair(variants, ref, query, r, offsetRefCoord, handled)
 	}
 
-	// (never nil, even with no variants)
-	variants := append(append(append(make([]Variant, 0, len(indels)+len(nucs)+len(AAs)), indels...), nucs...), AAs...)
-	sort.SliceStable(variants, func(i, j int) bool {
-		return variants[i].Position < variants[j].Position || (variants[i].Position == variants[j].Position && variants[i].Changetype < variants[j].Changetype)
+	slices.SortStableFunc(variants, func(a, b Variant) int {
+		if c := cmp.Compare(a.Position, b.Position); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Changetype, b.Changetype)
 	})
 
 	// there might be duplicates (adjacent, once sorted) if there was a snp in the region of a join()

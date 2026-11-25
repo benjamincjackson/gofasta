@@ -26,7 +26,7 @@ func TestInsertionPositionAfterEarlierInsertion(t *testing.T) {
 	ref := encodeForTest(t, "ACGTACGTAC--GTACGTACGT--ACGTACGTAC")
 	que := encodeForTest(t, "ACGTACGTACAAGTACGTACGTCCACGTACGTAC")
 
-	indels := getIndelsPair(ref, que)
+	indels := getIndelsPair(nil, ref, que)
 
 	want := []Variant{
 		{Position: 10, Changetype: "ins", Length: 2},
@@ -44,7 +44,7 @@ func TestInsertionPositionAtEndOfAlignment(t *testing.T) {
 	ref := encodeForTest(t, "ACGTACGTAC--")
 	que := encodeForTest(t, "ACGTACGTACAA")
 
-	indels := getIndelsPair(ref, que)
+	indels := getIndelsPair(nil, ref, que)
 
 	want := []Variant{{Position: 10, Changetype: "ins", Length: 2}}
 
@@ -104,7 +104,7 @@ func TestAggregateOutputOrderIsDeterministic(t *testing.T) {
 func TestDeletionPositionAfterEarlierInsertion(t *testing.T) {
 	ref := encodeForTest(t, "ACGTACGTAC--GTACGTACGTACGTACGTAC")
 	que := encodeForTest(t, "--GTACGTACAAGTACG---CGTACG-ACGTAC")[:32]
-	indels := getIndelsPair(ref, que)
+	indels := getIndelsPair(nil, ref, que)
 
 	want := []Variant{
 		{Position: 10, Changetype: "ins", Length: 2},

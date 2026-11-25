@@ -22,7 +22,7 @@ func TestGetIndelsPair(t *testing.T) {
 	}
 	queSeq := que.Seq
 
-	indels := getIndelsPair(refSeq, queSeq)
+	indels := getIndelsPair(nil, refSeq, queSeq)
 
 	desiredResultV := []Variant{
 		Variant{Position: 3, Changetype: "ins", Length: 3},
@@ -65,7 +65,7 @@ func TestGetNucsPair(t *testing.T) {
 
 	offsetRefCoord, _ := GetMSAOffsets(refSeq)
 
-	nucs := getNucsPair(refSeq, queSeq, []int{1, 2, 3, 4, 5, 6, 7, 8, 9}, offsetRefCoord)
+	nucs := getNucsPair(nil, refSeq, queSeq, []int{1, 2, 3, 4, 5, 6, 7, 8, 9}, offsetRefCoord)
 
 	desiredResultV := []Variant{
 		Variant{RefAl: "A", QueAl: "T", Position: 1, Changetype: "nuc"},
@@ -110,7 +110,7 @@ func TestGetAAsPair(t *testing.T) {
 
 	offsetRefCoord, _ := GetMSAOffsets(refSeq)
 
-	AAs := getAAsPair(refSeq, queSeq, r, offsetRefCoord, nil)
+	AAs := getAAsPair(nil, refSeq, queSeq, r, offsetRefCoord, nil)
 
 	desiredResultV := []Variant{
 		Variant{RefAl: "S", QueAl: "C", Position: 4, Codon: [3]int{4, 5, 6}, Changetype: "aa", SNPs: "nuc:C5G", Residue: 2, Feature: "nspX"},
@@ -173,7 +173,7 @@ func TestIndelsAtTheEnds(t *testing.T) {
 			t.Fatal(err)
 		}
 		var got, gotNoAnno []string
-		for _, v := range getIndelsPair(ref.Seq, que.Seq) {
+		for _, v := range getIndelsPair(nil, ref.Seq, que.Seq) {
 			s, _ := FormatVariant(v, false)
 			got = append(got, s)
 		}

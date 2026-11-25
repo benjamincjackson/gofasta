@@ -124,8 +124,9 @@ const restoreWithin = 3
 // one that does, run outside the CDS (at its ends, or
 // from one of its parts into the bases between two parts: an intron, which removes the splice site, or a
 // base skipped by a +1 frameshift), touch a missing stretch of the query (N, or uncovered ends), or touch
-// the start codon (a first residue M) or the stop codon (a last residue *).
-func getIndelAAsPair(ref, query []byte, region Region, offsetRefCoord []int) ([]Variant, map[int]bool) {
+// the start codon (a first residue M) or the stop codon (a last residue *). The changes are appended to dst,
+// which is returned with the codons.
+func getIndelAAsPair(dst []Variant, ref, query []byte, region Region, offsetRefCoord []int) ([]Variant, map[int]bool) {
 
 	buf := slotPool.Get().(*[]cdsSlot)
 	slots := cdsSlots(ref, query, region, offsetRefCoord, *buf)
@@ -135,7 +136,7 @@ func getIndelAAsPair(ref, query []byte, region Region, offsetRefCoord []int) ([]
 	}()
 	nCodons := len(slots) / 3
 	handled := make(map[int]bool)
-	variants := make([]Variant, 0)
+	variants := dst
 	if nCodons == 0 || len(region.Translation) < nCodons {
 		return variants, handled
 	}

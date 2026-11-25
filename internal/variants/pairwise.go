@@ -11,8 +11,9 @@ import (
 // insertion is reported at the reference base before it, a deletion at its first missing base; a deletion
 // at the start or end of the alignment, with no query base before or after it (the query's own leading or
 // trailing gaps), is not reported. Query bases before the reference's first base or after its last (an
-// insertion there) make a deletion next to them part of the query's alignment, so it is reported.
-func getIndelsPair(ref, query []byte) []Variant {
+// insertion there) make a deletion next to them part of the query's alignment, so it is reported. The
+// indels are appended to dst, which is returned.
+func getIndelsPair(dst []Variant, ref, query []byte) []Variant {
 	var (
 		// the number of reference bases seen so far: the 1-based reference coordinate of the last
 		// reference base before the current alignment column
@@ -22,7 +23,7 @@ func getIndelsPair(ref, query []byte) []Variant {
 		delRefPos, delLength   int
 		seenBase, delAfterBase bool // the query has had a base; it had one before the open deletion
 	)
-	variants := make([]Variant, 0)
+	variants := dst
 
 	const gaps = 0xf4f4f4f4f4f4f4f4 // a gap (244) in every byte
 	for pos := 0; pos < len(ref); pos++ {
@@ -78,8 +79,10 @@ func getIndelsPair(ref, query []byte) []Variant {
 	return variants
 }
 
-func getNucsPair(ref, query []byte, pos []int, offsetRefCoord []int) []Variant {
-	variants := make([]Variant, 0)
+// getNucsPair appends to dst the nucleotide changes in query relative to ref (an aligned pair, encoded) at
+// the reference positions pos, and returns it.
+func getNucsPair(dst []Variant, ref, query []byte, pos []int, offsetRefCoord []int) []Variant {
+	variants := dst
 	for _, p := range pos {
 		alignPos := (p - 1) + offsetRefCoord[p-1]
 		if (ref[alignPos] & query[alignPos]) < 16 { // check for SNPs
@@ -90,10 +93,11 @@ func getNucsPair(ref, query []byte, pos []int, offsetRefCoord []int) []Variant {
 }
 
 // getAAsPair reports the amino acid changes in a CDS codon by codon, and the nucleotide changes in codons
-// whose amino acid is unchanged, leaving out the codons in skip (0-based codon indices).
-func getAAsPair(ref, query []byte, region Region, offsetRefCoord []int, skip map[int]bool) []Variant {
+// whose amino acid is unchanged, leaving out the codons in skip (0-based codon indices). They are appended
+// to dst, which is returned.
+func getAAsPair(dst []Variant, ref, query []byte, region Region, offsetRefCoord []int, skip map[int]bool) []Variant {
 
-	variants := make([]Variant, 0)
+	variants := dst
 	codonSNPs := make([]Variant, 0, 3) // reused for each codon
 	var codon [3]byte                  // the query's codon, as IUPAC characters, in CDS order
 	var refCodon [3]byte               // the reference's first codon, likewise
