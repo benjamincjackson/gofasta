@@ -136,7 +136,7 @@ func NewRecordSource(f io.Reader) func() (Record, error) {
 // EncodeRecord encodes a record (see Record.Encode; Record.EncodeHardGaps if hardGaps), optionally
 // calculating its base content (atgc) and its completeness (score).
 func EncodeRecord(record Record, hardGaps, atgc, score bool) (EncodedRecord, error) {
-	encodedRecord, err := record.encode(hardGaps)
+	encodedRecord, err := record.encode(nil, hardGaps)
 	if err != nil {
 		return EncodedRecord{}, err
 	}

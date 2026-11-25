@@ -181,11 +181,14 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 
 	refBases := ungappedBases(ref.Seq) // shared by the workers, for the bases of deletions
 	bufs := NewVariantBuffers(pipeline.MaxInFlight(threads))
+	seqBufs := pipeline.NewBuffers[byte](threads) // for the encoded queries, which are used only in work
 	work := func(raw fasta.Record) (AnnoStructs, error) {
-		record, err := raw.Encode()
+		record, err := raw.EncodeOver(seqBufs.Get())
 		if err != nil {
 			return AnnoStructs{}, pipeline.Named(raw.ID, err)
 		}
+		// nothing found from the encoded query refers to it, so its array is handed back for the next one
+		defer seqBufs.Put(record.Seq)
 		if len(record.Seq) != len(ref.Seq) {
 			return AnnoStructs{}, pipeline.Named(raw.ID, errors.New("Gapped reference sequence and alignment are not the same width"))
 		}

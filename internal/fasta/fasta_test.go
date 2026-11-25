@@ -169,3 +169,38 @@ func TestScore(t *testing.T) {
 		t.Errorf("problem in TestScore() (4)")
 	}
 }
+
+func TestEncodeOver(t *testing.T) {
+	rec := Record{ID: "q", Description: "q d", Seq: "ACGTN-acgtRY", Idx: 3}
+	want, err := rec.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// over an array big enough, holding another record's bases: the same record, in that array
+	used := []byte("TTTTTTTTTTTTTTTTTTTT")
+	got, err := rec.EncodeOver(used)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("over a used array got %+v, want %+v", got, want)
+	}
+	if &got.Seq[0] != &used[0] {
+		t.Error("did not use the array it was given")
+	}
+
+	// over one too small, and over nil: a new array
+	small := make([]byte, 4)
+	if got, err = rec.EncodeOver(small); err != nil || !reflect.DeepEqual(got, want) || &got.Seq[0] == &small[0] {
+		t.Errorf("over a small array got %+v (err %v), want %+v in a new array", got, err, want)
+	}
+	if got, err = rec.EncodeOver(nil); err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("over nil got %+v (err %v), want %+v", got, err, want)
+	}
+
+	// an invalid character is still an error
+	if _, err := (Record{Seq: "ACJT"}).EncodeOver(make([]byte, 10)); err == nil {
+		t.Error("no error for an invalid character")
+	}
+}
