@@ -64,6 +64,47 @@ type Variant struct {
 	Group *Variant
 }
 
+// VariantBuffers holds the Variant slices of queries that have been written, for later queries to fill,
+// so that a slice grows to the size of a query's changes once rather than for every query. It is a channel
+// rather than a sync.Pool, which drops what it holds at every garbage collection.
+type VariantBuffers chan []Variant
+
+// NewVariantBuffers returns a VariantBuffers that holds up to n slices: as many as can be on their way to
+// being written at once.
+func NewVariantBuffers(n int) VariantBuffers { return make(chan []Variant, n) }
+
+// Get returns an empty slice to fill: one that has been handed back, if there is one, else nil.
+func (b VariantBuffers) Get() []Variant {
+	select {
+	case v := <-b:
+		return v[:0]
+	default:
+		return nil
+	}
+}
+
+// Put hands back a slice for reuse, once nothing uses its Variants any more. A slice far bigger than the
+// query it held is dropped, so that one query with very many changes does not leave a big slice in use for
+// the queries after it (a slice grown by append is at most about twice the size of its query).
+func (b VariantBuffers) Put(v []Variant) {
+	if v == nil || cap(v) > 8*len(v)+1024 {
+		return
+	}
+	select {
+	case b <- v:
+	default:
+	}
+}
+
+// Writing returns a function that passes a query's changes to write and then hands their slice back.
+func (b VariantBuffers) Writing(write func(AnnoStructs) error) func(AnnoStructs) error {
+	return func(AS AnnoStructs) error {
+		err := write(AS)
+		b.Put(AS.Vs)
+		return err
+	}
+}
+
 // AnnoStructs is for passing groups of Variant structs around with an index which is used to retain input
 // order in the output
 type AnnoStructs struct {
@@ -163,6 +204,7 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 		io.WriteString(gfio.Stderr, "warning: --type includes ins, but the reference has no gap columns in the alignment, so there are no insertions to report (gofasta sam toMultiAlign leaves them out)\n")
 	}
 
+	bufs := NewVariantBuffers(pipeline.MaxInFlight(threads))
 	work := func(raw fasta.Record) (AnnoStructs, error) {
 		record, err := raw.Encode()
 		if err != nil {
@@ -172,9 +214,9 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 			return AnnoStructs{}, pipeline.Named(raw.ID, errors.New("Gapped reference sequence and alignment are not the same width"))
 		}
 		if annoSuffix == "" {
-			return AnnoStructs{Queryname: record.ID, Vs: getVariantsNoAnnotation(ref.Seq, record.Seq), Idx: record.Idx}, nil
+			return AnnoStructs{Queryname: record.ID, Vs: getVariantsNoAnnotation(bufs.Get(), ref.Seq, record.Seq), Idx: record.Idx}, nil
 		}
-		AS, err := GetVariantsPair(ref.Seq, record.Seq, ref.ID, record.ID, record.Idx, cdsregions, intregions, refToMSA)
+		AS, err := GetVariantsPair(bufs.Get(), ref.Seq, record.Seq, ref.ID, record.ID, record.Idx, cdsregions, intregions, refToMSA)
 		return AS, pipeline.Named(raw.ID, err)
 	}
 
@@ -194,7 +236,7 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 		write = lw.Write
 	}
 
-	h := pipeline.NewHandler(strict, gfio.Stderr, pipeline.Noun{One: "record", Many: "records"}, write)
+	h := pipeline.NewHandler(strict, gfio.Stderr, pipeline.Noun{One: "record", Many: "records"}, bufs.Writing(write))
 	if err := pipeline.Run(context.Background(), threads, next, work, h.Sink); err != nil {
 		return err
 	}
@@ -788,11 +830,18 @@ func RefToMSAOffsets(refseq []byte) []int {
 	return z
 }
 
-func GetVariantsPair(ref, query []byte, refID, queryID string, idx int, cdsregions []Region, intregions []int, offsetRefCoord []int) (AnnoStructs, error) {
+// GetVariantsPair finds the changes in query relative to ref (an aligned pair, encoded, with offsetRefCoord
+// from reference positions to alignment columns): amino acid changes in cdsregions, nucleotide changes at
+// the positions intregions, and indels, sorted by position and then type. They are written over dst (nil
+// for a new slice), whose Variants must no longer be in use.
+func GetVariantsPair(dst []Variant, ref, query []byte, refID, queryID string, idx int, cdsregions []Region, intregions []int, offsetRefCoord []int) (AnnoStructs, error) {
+	if dst == nil {
+		dst = make([]Variant, 0)
+	}
 
 	// one slice for every change, in the order the stable sort below starts from: the indels, the nucleotide
 	// changes outside CDSs, then each CDS's in turn (never nil, even with no variants)
-	variants := getIndelsPair(make([]Variant, 0), ref, query)
+	variants := getIndelsPair(dst[:0], ref, query)
 	indels := variants[:len(variants):len(variants)]
 	variants = getNucsPair(variants, ref, query, intregions, offsetRefCoord)
 	for _, r := range cdsregions {

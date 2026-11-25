@@ -106,6 +106,9 @@ func (p *PanicError) Unwrap() error {
 // inFlightPerThread bounds how many records may be between reading and the sink at once, per worker.
 const inFlightPerThread = 8
 
+// MaxInFlight is the most records that Run with threads workers has between reading and the sink at once.
+func MaxInFlight(threads int) int { return max(threads, 1) * inFlightPerThread }
+
 // Run calls next until it returns io.EOF, passes each record to work on threads goroutines (at least
 // one), and passes the results to sink in input order, from the calling goroutine.
 //
@@ -146,7 +149,7 @@ func Run[In, Out any](ctx context.Context, threads int, next func() (In, error),
 	}
 	jobs := make(chan job)
 	results := make(chan Result[Out], threads)
-	tokens := make(chan struct{}, threads*inFlightPerThread)
+	tokens := make(chan struct{}, MaxInFlight(threads))
 
 	// The reader sets exhausted once it has handed on its last record (at io.EOF or a read error), and
 	// sent counts the records it handed on, so that Run can tell whether everything reached the sink.
