@@ -19,6 +19,7 @@ type variantsOptions struct {
 	strict bool
 }
 
+// newVariantsCmd builds the variants command
 func newVariantsCmd() *cobra.Command {
 	var o variantsOptions
 	c := &cobra.Command{

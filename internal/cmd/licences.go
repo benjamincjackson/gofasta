@@ -11,6 +11,7 @@ import (
 // into gofasta), set by package main, which embeds it
 var Notice string
 
+// newLicencesCmd builds the licences command
 func newLicencesCmd() *cobra.Command {
 	var long bool
 	c := &cobra.Command{

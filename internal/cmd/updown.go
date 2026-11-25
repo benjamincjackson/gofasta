@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// newUpdownCmd builds the updown command and its subcommands
 func newUpdownCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "updown",
