@@ -1,0 +1,114 @@
+package sam
+
+import (
+	"context"
+	"errors"
+	"io"
+
+	"github.com/virus-evolution/gofasta/internal/encoding"
+	"github.com/virus-evolution/gofasta/internal/fasta"
+	"github.com/virus-evolution/gofasta/internal/gfio"
+	"github.com/virus-evolution/gofasta/internal/pipeline"
+	"github.com/virus-evolution/gofasta/internal/variants"
+)
+
+// Variants annotates amino acid, insertion, deletion, and nucleotide (anything
+// outside of codons with an amino acid change) mutations relative to a reference
+// sequence from pairwise alignments in sam format. Genome annotations are
+// derived from a annotation file in genbank or gff version 3 format
+//
+// A query whose records can't be used is reported on stderr and skipped, unless strict, when it stops the run.
+// threads is the number of goroutines that process records (fewer than 1 means 1).
+func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSuffix string, out io.Writer, sep byte, start, end int, kinds variants.Kinds, aggregate bool, threshold float64, appendNuc, groupAA bool, threads int, strict bool) error {
+
+	var ref fasta.EncodedRecord
+	if refFromFile {
+		refs, err := fasta.LoadEncodeAlignment(refIn, false, false, false)
+		if err != nil {
+			return err
+		}
+		if len(refs) > 1 {
+			return errors.New("more than one record in --reference")
+		}
+		ref = refs[0]
+	}
+
+	// without an annotation (annoSuffix ""), the reference is --reference's, and the changes are nuc:, del:
+	// and ins: only, as for variants without one
+	var cdsregions []variants.Region
+	var intregions []int
+	var err error
+	if annoSuffix == "" {
+		if !refFromFile {
+			return errors.New("without an annotation, give the reference with --reference")
+		}
+	} else if ref, cdsregions, intregions, err = variants.LoadAnnotation(annoIn, annoSuffix, ref); err != nil {
+		return err
+	}
+
+	// the output header is written before the sam file is read
+	var lw *variants.LineWriter
+	var agg *variants.Aggregator
+	if aggregate {
+		agg, err = variants.NewAggregator(out, sep, start, end, kinds, appendNuc, groupAA, ref.ID)
+	} else {
+		lw, err = variants.NewLineWriter(out, sep, start, end, kinds, appendNuc, groupAA, ref.ID)
+	}
+	if err != nil {
+		return err
+	}
+
+	src, err := newSamSource(samIn)
+	if err != nil {
+		return err
+	}
+	refSeq := ref.Decode().Seq
+	if err := src.checkRefLength(len(refSeq)); err != nil {
+		return err
+	}
+
+	EA := encoding.MakeEncodingArray()
+	refBytes := []byte(refSeq) // shared by the workers, which only read it
+	work := func(group samRecords) (variants.AnnoStructs, error) {
+		group, err := src.prepareQuery(group, refBytes, len(refBytes))
+		if err != nil {
+			return variants.AnnoStructs{}, err
+		}
+		pair, err := blockToPairwiseAlignment(group, refBytes, false)
+		if err != nil {
+			return variants.AnnoStructs{}, pipeline.Named(group.records[0].Name, err)
+		}
+		for _, n := range pair.notes {
+			src.note(group.idx, n)
+		}
+		for i, nuc := range pair.query {
+			pair.query[i] = EA[nuc]
+		}
+		for i, nuc := range pair.ref {
+			pair.ref[i] = EA[nuc]
+		}
+		if annoSuffix == "" {
+			return variants.VariantsNoAnnotation(pair.ref, pair.query, pair.queryname, pair.idx), nil
+		}
+		offsetRefCoord := variants.RefToMSAOffsets(pair.ref)
+		AS, err := variants.GetVariantsPair(pair.ref, pair.query, pair.refname, pair.queryname, pair.idx, cdsregions, intregions, offsetRefCoord)
+		return AS, pipeline.Named(pair.queryname, err)
+	}
+
+	write := lw.Write
+	if aggregate {
+		write = agg.Add
+	}
+	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, write)
+	if err := pipeline.Run(context.Background(), threads, src.next, work, withNotes(src, h.Sink)); err != nil {
+		return err
+	}
+	src.writeTail()
+	if err := h.Finish(); err != nil {
+		return err
+	}
+	if aggregate {
+		return agg.Write(threshold)
+	}
+	return nil
+}
