@@ -26,13 +26,14 @@ import (
 	"github.com/virus-evolution/gofasta/internal/pipeline"
 )
 
+// A Region is one CDS of the annotation
 type Region struct {
-	Name        string // name of feature, if it has one
-	Start       int    // 1-based 5'-most position of region on the forward strand, inclusive
-	Stop        int    // 1-based 3'-most position of region on the forward strand, inclusive
-	Translation string // amino acid sequence of this region if it is CDS
-	Strand      int    // values in the set {-1, +1} only (and "0" for a mixture?!)
-	Positions   []int  // all the (1-based, unadjusted) positions in order, on the reverse strand if needs be
+	Name        string // the name changes in it are reported under ("" for a GFF CDS without one: not reported)
+	Start       int    // the lowest of Positions
+	Stop        int    // the highest of Positions
+	Translation string // the reference's residues: GenBank's /translation with '*' added, or the GFF CDS translated
+	Strand      int    // 1 (forward) or -1 (reverse)
+	Positions   []int  // the CDS's 1-based reference positions, in CDS order (3' to 5' on the forward strand if reverse)
 	// StartCodons, if set, are the codons read as M in the first codon where the reference's first codon is
 	// not ATG (a GenBank CDS that starts with a complete codon whose /translation starts with M: the start
 	// codons of its /transl_table)
@@ -45,19 +46,19 @@ type Region struct {
 	Partial5 bool
 }
 
-// A Variant is a struct that contains information about one mutation (nuc, amino acid, indel) between
-// reference and query
+// A Variant is one change between the reference and a query: a nucleotide change, an amino acid change, an
+// insertion or a deletion
 type Variant struct {
-	RefAl          string
-	QueAl          string
-	Position       int    // (1-based) genomic location (for an amino acid change, the codon's first base in CDS order)
+	RefAl          string // the reference's base or residue(s); for a deletion, the deleted bases
+	QueAl          string // the query's base or residue(s) ("-" for a deleted residue); for an insertion, the inserted bases
+	Position       int    // 1-based reference position (for an amino acid change, the codon's first base in CDS order)
 	Codon          [3]int // for an amino acid change, the reference positions of the codon, in CDS order
-	Residue        int    // (1-based) amino acid location
+	Residue        int    // for an amino acid change, the 1-based residue number in the CDS
 	Kind           Kinds  // one kind of mutation: KindAA, KindDel, KindIns or KindNuc
-	Feature        string // this should be, for example, the name of the CDS that the thing is in
-	Length         int    // for indels
-	SNPs           string // if this is an amino acid change, what are the snps
-	Representation string
+	Feature        string // for an amino acid change, the name of the CDS
+	Length         int    // for an insertion or deletion, the number of bases
+	SNPs           string // for an amino acid change, the nucleotide changes (and indels) behind it, joined with ';'
+	Representation string // the change as the output writes it: set only for --aggregate's count
 	// for an amino acid change from an indel window with several, the one entry that stands for all of
 	// them with --group-aa (shared by the window's entries)
 	Group *Variant
@@ -331,6 +332,10 @@ func findReference(msaIn io.Reader, referenceID string) (fasta.EncodedRecord, er
 	}
 }
 
+// RegionsFromGFF returns the named CDSs of a GFF3 annotation, sorted by start, and the positions of the
+// reference (refSeqDegapped) that no CDS covers, named or not. CDS and mature_protein_region_of_CDS rows are
+// CDSs; rows that share an ID are one CDS. A pseudogene's rows (pseudo=true) are left out, and a CDS that is not
+// a whole number of codons is skipped with a warning.
 func RegionsFromGFF(anno gff.GFF, refSeqDegapped string) ([]Region, []int, error) {
 
 	// rows sharing an ID are one CDS, a row without an ID is a CDS by itself; CDSs are kept in order of
@@ -551,8 +556,9 @@ func gffFeatureName(f gff.Feature) string {
 	return ""
 }
 
-// Parses a genbank flat format file of genome annotations to extract information about the
-// the positions of CDS and intergenic regions, in order to annotate mutations within each
+// RegionsFromGenbank returns the CDSs of a GenBank record, in file order, and the positions of the reference
+// (refLength bases long) that no CDS covers. A pseudogene's CDS (/pseudo or /pseudogene) is left out, a CDS that
+// is not a whole number of codons is skipped with a warning, and one outside the reference is an error.
 func RegionsFromGenbank(gb genbank.Genbank, refLength int) ([]Region, []int, error) {
 
 	if refLength < 0 {
@@ -586,6 +592,9 @@ func RegionsFromGenbank(gb genbank.Genbank, refLength int) ([]Region, []int, err
 	return cds, inter, nil
 }
 
+// CDSRegionfromGenbank makes the Region of a GenBank CDS feature: its name (/gene, else /locus_tag, else
+// /protein_id), its /translation with the stop added, its coding positions from its location and /codon_start,
+// and its genetic code and start codons from /transl_table.
 func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 
 	label := genbankCDSLabel(f)
@@ -676,9 +685,8 @@ func genbankCDSName(f genbank.GenbankFeature) string {
 	return ""
 }
 
-// get a single slice of intergenic positions after parsing genbank or gff for protein-coding regions
-// TO DO - return it in MSA coordinates?
-// TO DO - just give it the length of the reference sequence?
+// codes returns the 1-based positions of a reference refLength bases long that none of the CDSs proteincoding
+// covers: the positions whose changes are reported as nuc:
 func codes(proteincoding []Region, refLength int) []int {
 
 	// true/false this site codes for a protein:
