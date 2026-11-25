@@ -23,7 +23,8 @@ const maxLineLength = 1 << 30
 // feature.
 const qualifierIndent = 21
 
-// Genbank is a master struct containing information from a single genbank record
+// Genbank holds one GenBank record. ReadGenBank fills ACCESSION, VERSION, FEATURES and ORIGIN; the fields
+// marked NOT implemented are not read.
 type Genbank struct {
 	LOCUS struct {
 		Name     string
@@ -63,7 +64,7 @@ type GenbankFeature struct {
 	Info map[string][]string
 }
 
-// True/False a feature contains the given attribute
+// HasAttribute reports whether the feature has the qualifier tag (with or without a value)
 func (F *GenbankFeature) HasAttribute(tag string) bool {
 	_, ok := F.Info[tag]
 	return ok
