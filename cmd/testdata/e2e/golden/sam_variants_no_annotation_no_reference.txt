@@ -1,0 +1,26 @@
+args: sam variants -s aln.sam
+exit: 1
+--- stderr
+gofasta sam variants: error: without an annotation (--annotation, --genbank or --gff), give the reference with --reference
+Usage:
+  gofasta sam variants [flags]
+
+Flags:
+  -s, --samfile string      SAM file to read (default "stdin")
+  -r, --reference string    Reference fasta file used to make the --samfile alignment
+  -a, --annotation string   GenBank or GFF3 annotation file, with suffix: .gb, .gbk, .gbff, .gff or .gff3 [.gz]
+      --genbank string      GenBank annotation file, with any file extension (instead of --annotation)
+      --gff string          GFF3 annotation file, with any file extension (instead of --annotation)
+  -o, --outfile string      Where to write the variants (default "stdout")
+      --csv                 Write comma-separated values (by default tab-separated, unless --outfile ends in .csv)
+      --start int           Only report mutations with a reference base at or after this position
+      --end int             Only report mutations with a reference base at or before this position
+      --type strings        Only report these kinds of mutation: aa, nuc, ins, del (comma-separated, or the flag repeated; all by default)
+      --aggregate           Report the frequency of each mutation
+      --threshold float     If --aggregate, only report mutations with a freq greater than or equal to this value
+      --append-nuc          Report, in parentheses after each amino acid change, the nucleotide changes behind it (nuc:, del: or ins:)
+      --group-aa            Report the amino acid changes from one indel as one entry (aa:S:HV69-- instead of aa:S:H69-|aa:S:V70-)
+      --strict              Stop with an error at the first record that can't be processed, instead of warning and skipping it
+  -T, --threads int         Number of threads (and CPUs) to use (with no flag, all CPUs are used)
+  -h, --help                help for variants
+

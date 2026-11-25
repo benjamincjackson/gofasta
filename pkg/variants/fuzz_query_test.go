@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/virus-evolution/gofasta/pkg/gfio"
 )
 
 // fuzzRef is the reference of the variants fuzz targets, with fuzzGenbank and fuzzGFF its annotation: a
@@ -36,7 +38,7 @@ const fuzzGFF = "##gff-version 3\n##sequence-region r 1 45\n" +
 type fuzzOptions struct {
 	annoSuffix, anno              string
 	start, end                    int
-	aggregate, appendSNP, groupAA bool
+	aggregate, appendNuc, groupAA bool
 }
 
 func optionsFromMode(mode uint8) fuzzOptions {
@@ -47,7 +49,7 @@ func optionsFromMode(mode uint8) fuzzOptions {
 	case 1:
 		o.annoSuffix, o.anno = "gff", fuzzGFF
 	}
-	o.aggregate, o.appendSNP, o.groupAA = mode&4 != 0, mode&8 != 0, mode&16 != 0
+	o.aggregate, o.appendNuc, o.groupAA = mode&4 != 0, mode&8 != 0, mode&16 != 0
 	if mode&32 != 0 {
 		o.start, o.end = 10, 40
 	}
@@ -68,13 +70,13 @@ func runVariants(msa []byte, stdin bool, refID string, o fuzzOptions, threads in
 	var err error
 	switch {
 	case refIn == nil && annoIn == nil:
-		err = Variants(bytes.NewReader(msa), stdin, refID, nil, nil, "", &out, o.start, o.end, o.aggregate, 0, o.appendSNP, o.groupAA, threads, false)
+		err = Variants(bytes.NewReader(msa), stdin, refID, nil, nil, "", &out, ',', o.start, o.end, AllKinds, o.aggregate, 0, o.appendNuc, o.groupAA, threads, false)
 	case refIn == nil:
-		err = Variants(bytes.NewReader(msa), stdin, refID, nil, annoIn, o.annoSuffix, &out, o.start, o.end, o.aggregate, 0, o.appendSNP, o.groupAA, threads, false)
+		err = Variants(bytes.NewReader(msa), stdin, refID, nil, annoIn, o.annoSuffix, &out, ',', o.start, o.end, AllKinds, o.aggregate, 0, o.appendNuc, o.groupAA, threads, false)
 	case annoIn == nil:
-		err = Variants(bytes.NewReader(msa), stdin, refID, refIn, nil, "", &out, o.start, o.end, o.aggregate, 0, o.appendSNP, o.groupAA, threads, false)
+		err = Variants(bytes.NewReader(msa), stdin, refID, refIn, nil, "", &out, ',', o.start, o.end, AllKinds, o.aggregate, 0, o.appendNuc, o.groupAA, threads, false)
 	default:
-		err = Variants(bytes.NewReader(msa), stdin, refID, refIn, annoIn, o.annoSuffix, &out, o.start, o.end, o.aggregate, 0, o.appendSNP, o.groupAA, threads, false)
+		err = Variants(bytes.NewReader(msa), stdin, refID, refIn, annoIn, o.annoSuffix, &out, ',', o.start, o.end, AllKinds, o.aggregate, 0, o.appendNuc, o.groupAA, threads, false)
 	}
 	return out.String(), err
 }
@@ -193,5 +195,7 @@ func quietStderr(t *testing.T) {
 	}
 	old := os.Stderr
 	os.Stderr = devnull
-	t.Cleanup(func() { os.Stderr = old; devnull.Close() })
+	oldG := gfio.Stderr
+	gfio.Stderr = devnull
+	t.Cleanup(func() { os.Stderr, gfio.Stderr = old, oldG; devnull.Close() })
 }

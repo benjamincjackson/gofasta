@@ -14,6 +14,6 @@ GACAGAAGCTATGATCTCAGAAATCCGATCGGTGTGTATTGCGACTTGTTACATTCGTTGATGAATGCTTTAGTTACGAC
 >s8
 GACAGAAGCTATGATCTCAGAAATCCGATCGGTGTGTATTGCGACTTGTTACATTCGTTAATGAATGCTTTAGTTACGACGAAGCATGATCTCCAGTGAACTCGGCATACAGTGCGCCAA
 --- stderr
-skipping record mapped to a reference other than the first @SQ (other): s10
-skipping unmapped read: s5
-ignoring secondary mapping: s6
+gofasta sam toMultiAlign: warning: skipping record mapped to a reference other than the first @SQ (other): s10
+gofasta sam toMultiAlign: info: skipping unmapped read: s5
+gofasta sam toMultiAlign: info: ignoring secondary mapping: s6

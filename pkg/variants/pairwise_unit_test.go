@@ -3,6 +3,7 @@ package variants
 import (
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/virus-evolution/gofasta/pkg/fasta"
@@ -147,5 +148,46 @@ func TestGetAAsPair(t *testing.T) {
 	if !reflect.DeepEqual(desiredResultS, s) {
 		t.Errorf("Problem in TestGetAAsPair()")
 		fmt.Println(s)
+	}
+}
+
+// A deletion of the reference's first or last bases is reported when the query has bases beyond it (an
+// insertion before the reference's start or after its end), and not when it is the query's own leading or
+// trailing gap; the path without an annotation gives the same indels.
+func TestIndelsAtTheEnds(t *testing.T) {
+	for _, tc := range []struct{ ref, que, want string }{
+		{"--ACGTAC", "TT--GTAC", "ins:0:2|del:1:2"}, // bases before the reference's start, then a deletion
+		{"ACGTAC--", "ACGT--TT", "del:5:2|ins:6:2"}, // a deletion, then bases after the reference's end
+		{"--ACGTAC--", "TT--GT--GG", "ins:0:2|del:1:2|del:5:2|ins:6:2"},
+		{"ACGTAC", "--GTAC", ""},     // the query's own leading gap
+		{"ACGTAC", "ACGT--", ""},     // and trailing gap
+		{"--ACGTAC", "----GTAC", ""}, // (other queries' insertion columns are not bases)
+		{"ACGTAC--", "ACGT----", ""},
+	} {
+		ref, err := fasta.Record{Seq: tc.ref}.Encode()
+		if err != nil {
+			t.Fatal(err)
+		}
+		que, err := fasta.Record{Seq: tc.que}.Encode()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got, gotNoAnno []string
+		for _, v := range getIndelsPair(ref.Seq, que.Seq) {
+			s, _ := FormatVariant(v, false)
+			got = append(got, s)
+		}
+		scanNoAnnotation(ref.Seq, que.Seq, func(v Variant) {
+			if v.Changetype != "nuc" {
+				s, _ := FormatVariant(v, false)
+				gotNoAnno = append(gotNoAnno, s)
+			}
+		})
+		if g := strings.Join(got, "|"); g != tc.want {
+			t.Errorf("%s / %s: got %q, want %q", tc.ref, tc.que, g, tc.want)
+		}
+		if g := strings.Join(gotNoAnno, "|"); g != tc.want {
+			t.Errorf("%s / %s (no annotation): got %q, want %q", tc.ref, tc.que, g, tc.want)
+		}
 	}
 }

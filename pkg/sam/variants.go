@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"io"
-	"os"
 
 	"github.com/virus-evolution/gofasta/pkg/encoding"
 	"github.com/virus-evolution/gofasta/pkg/fasta"
+	"github.com/virus-evolution/gofasta/pkg/gfio"
 	"github.com/virus-evolution/gofasta/pkg/pipeline"
 	"github.com/virus-evolution/gofasta/pkg/variants"
 )
@@ -19,7 +19,7 @@ import (
 //
 // A query whose records can't be used is reported on stderr and skipped, unless strict, when it stops the run.
 // threads is the number of goroutines that process records (fewer than 1 means 1).
-func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSuffix string, out io.Writer, start, end int, aggregate bool, threshold float64, appendSNP, groupAA bool, threads int, strict bool) error {
+func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSuffix string, out io.Writer, sep byte, start, end int, kinds variants.Kinds, aggregate bool, threshold float64, appendNuc, groupAA bool, threads int, strict bool) error {
 
 	var ref fasta.EncodedRecord
 	if refFromFile {
@@ -33,8 +33,16 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 		ref = refs[0]
 	}
 
-	ref, cdsregions, intregions, err := variants.LoadAnnotation(annoIn, annoSuffix, ref)
-	if err != nil {
+	// without an annotation (annoSuffix ""), the reference is --reference's, and the changes are nuc:, del:
+	// and ins: only, as for variants without one
+	var cdsregions []variants.Region
+	var intregions []int
+	var err error
+	if annoSuffix == "" {
+		if !refFromFile {
+			return errors.New("without an annotation, give the reference with --reference")
+		}
+	} else if ref, cdsregions, intregions, err = variants.LoadAnnotation(annoIn, annoSuffix, ref); err != nil {
 		return err
 	}
 
@@ -42,9 +50,9 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 	var lw *variants.LineWriter
 	var agg *variants.Aggregator
 	if aggregate {
-		agg, err = variants.NewAggregator(out, start, end, appendSNP, groupAA, ref.ID)
+		agg, err = variants.NewAggregator(out, sep, start, end, kinds, appendNuc, groupAA, ref.ID)
 	} else {
-		lw, err = variants.NewLineWriter(out, start, end, appendSNP, groupAA, ref.ID)
+		lw, err = variants.NewLineWriter(out, sep, start, end, kinds, appendNuc, groupAA, ref.ID)
 	}
 	if err != nil {
 		return err
@@ -70,11 +78,17 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 		if err != nil {
 			return variants.AnnoStructs{}, pipeline.Named(group.records[0].Name, err)
 		}
+		for _, n := range pair.notes {
+			src.note(group.idx, n)
+		}
 		for i, nuc := range pair.query {
 			pair.query[i] = EA[nuc]
 		}
 		for i, nuc := range pair.ref {
 			pair.ref[i] = EA[nuc]
+		}
+		if annoSuffix == "" {
+			return variants.VariantsNoAnnotation(pair.ref, pair.query, pair.queryname, pair.idx), nil
 		}
 		offsetRefCoord := variants.RefToMSAOffsets(pair.ref)
 		AS, err := variants.GetVariantsPair(pair.ref, pair.query, pair.refname, pair.queryname, pair.idx, cdsregions, intregions, offsetRefCoord)
@@ -85,7 +99,7 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 	if aggregate {
 		write = agg.Add
 	}
-	h := pipeline.NewHandler(strict, os.Stderr, queryNoun, write)
+	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, write)
 	if err := pipeline.Run(context.Background(), threads, src.next, work, withNotes(src, h.Sink)); err != nil {
 		return err
 	}

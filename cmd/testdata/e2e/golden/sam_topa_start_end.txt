@@ -26,5 +26,5 @@ GAAATCCGATCGGTGTGTATTGCGA---CTTGTTACATTCGTTAATGAATGCTTTAGTTACGACGAAGCATGATCTCCAG
 >s8
 GAAATCCGATCGGTGTGTATTGCGAACGCTTGTTACATTCGTTAATGAATGCTTTAGTTACGACGAAGCATGATCTCCAGTGAA
 --- stderr
-skipping unmapped read: s5
-ignoring secondary mapping: s6
+gofasta sam toPairAlign: info: skipping unmapped read: s5
+gofasta sam toPairAlign: info: ignoring secondary mapping: s6

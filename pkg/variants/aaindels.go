@@ -227,7 +227,7 @@ func getIndelAAsPair(ref, query []byte, region Region, offsetRefCoord []int) ([]
 			frameshifted = true
 		}
 		if frameshifted || missing || outside(w) || crossesJunction(w) ||
-			(w.first == 0 && refAA[0] == 'M') || (w.last == nCodons-1 && refAA[nCodons-1] == '*') {
+			(w.first == 0 && refAA[0] == 'M' && !region.Partial5) || (w.last == nCodons-1 && refAA[nCodons-1] == '*') {
 			continue
 		}
 
@@ -245,8 +245,8 @@ func getIndelAAsPair(ref, query []byte, region Region, offsetRefCoord []int) ([]
 		}
 		qAA := ""
 		for i := 0; i+3 <= len(qNuc); i += 3 {
-			if aa, ok := codonDict[qNuc[i:i+3]]; ok {
-				qAA += aa
+			if aa := region.Code.TranslateCodon(qNuc[i], qNuc[i+1], qNuc[i+2]); aa != 0 {
+				qAA += string(rune(aa))
 			} else {
 				qAA += "X"
 			}
@@ -274,7 +274,7 @@ func getIndelAAsPair(ref, query []byte, region Region, offsetRefCoord []int) ([]
 			handled[j] = true
 		}
 
-		// the nucleotide indels in the window, for --append-snps
+		// the nucleotide indels in the window, for --append-nuc
 		indelNotes := windowIndels(slots, w, region.Strand)
 
 		// residue firstChanged+i of the reference: changed to qChanged[i], or deleted if i >= len(qChanged)

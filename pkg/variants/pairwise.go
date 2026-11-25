@@ -2,23 +2,25 @@ package variants
 
 import (
 	"encoding/binary"
+	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/virus-evolution/gofasta/pkg/alphabet"
 )
 
 // getIndelsPair finds the insertions and deletions in query relative to ref (an aligned pair, encoded). An
-// insertion is reported at the reference base before it, a deletion at its first missing base; deletions
-// at the start or end of the alignment are not reported.
+// insertion is reported at the reference base before it, a deletion at its first missing base; a deletion
+// at the start or end of the alignment, with no query base before or after it (the query's own leading or
+// trailing gaps), is not reported. Query bases before the reference's first base or after its last (an
+// insertion there) make a deletion next to them part of the query's alignment, so it is reported.
 func getIndelsPair(ref, query []byte) []Variant {
 	var (
 		// the number of reference bases seen so far: the 1-based reference coordinate of the last
 		// reference base before the current alignment column
-		refPos               int
-		insOpen, delOpen     bool
-		insRefPos, insLength int
-		delRefPos, delLength int
+		refPos                 int
+		insOpen, delOpen       bool
+		insRefPos, insLength   int
+		delRefPos, delLength   int
+		seenBase, delAfterBase bool // the query has had a base; it had one before the open deletion
 	)
 	variants := make([]Variant, 0)
 
@@ -29,6 +31,7 @@ func getIndelsPair(ref, query []byte) []Variant {
 			zeroBytes(binary.LittleEndian.Uint64(ref[pos:])^gaps) == 0 && zeroBytes(binary.LittleEndian.Uint64(query[pos:])^gaps) == 0 {
 			refPos += 8
 			pos += 8
+			seenBase = true
 		}
 		if pos == len(ref) {
 			break
@@ -39,6 +42,7 @@ func getIndelsPair(ref, query []byte) []Variant {
 					insRefPos, insLength, insOpen = refPos, 0, true
 				}
 				insLength++
+				seenBase = true
 			}
 			continue
 		}
@@ -48,19 +52,26 @@ func getIndelsPair(ref, query []byte) []Variant {
 		}
 		if query[pos] == 244 { // a deletion
 			if !delOpen {
-				delRefPos, delLength, delOpen = refPos, 0, true
+				delRefPos, delLength, delOpen, delAfterBase = refPos, 0, true, seenBase
 			}
 			delLength++
-		} else if delOpen {
-			if delRefPos != 0 {
-				variants = append(variants, Variant{Changetype: "del", Position: delRefPos + 1, Length: delLength})
+		} else {
+			if delOpen {
+				if delRefPos != 0 || delAfterBase {
+					variants = append(variants, Variant{Changetype: "del", Position: delRefPos + 1, Length: delLength})
+				}
+				delOpen = false
 			}
-			delOpen = false
+			seenBase = true
 		}
 		refPos++
 	}
 
-	// an insertion at the end of the alignment is reported (a deletion is not)
+	// an insertion at the end of the alignment is reported, and so is a deletion just before it (query bases
+	// follow it); a deletion at the end with no query base after it is not
+	if delOpen && insOpen && (delRefPos != 0 || delAfterBase) {
+		variants = append(variants, Variant{Changetype: "del", Position: delRefPos + 1, Length: delLength})
+	}
 	if insOpen {
 		variants = append(variants, Variant{Changetype: "ins", Position: insRefPos, Length: insLength})
 	}
@@ -85,6 +96,7 @@ func getAAsPair(ref, query []byte, region Region, offsetRefCoord []int, skip map
 	variants := make([]Variant, 0)
 	codonSNPs := make([]Variant, 0, 3) // reused for each codon
 	var codon [3]byte                  // the query's codon, as IUPAC characters, in CDS order
+	var refCodon [3]byte               // the reference's first codon, likewise
 
 	for k, refPos := range region.Positions {
 		// here is the actual position in the msa:
@@ -96,6 +108,9 @@ func getAAsPair(ref, query []byte, region Region, offsetRefCoord []int, skip map
 			codonSNPs = append(codonSNPs, Variant{Changetype: "nuc", RefAl: decodingArray[ref[alignmentPos]], QueAl: decodingArray[query[alignmentPos]], Position: refPos})
 		}
 		codon[k%3] = decodingByte[query[alignmentPos]]
+		if k < 3 {
+			refCodon[k] = decodingByte[ref[alignmentPos]]
+		}
 
 		if k%3 != 2 {
 			continue
@@ -108,9 +123,18 @@ func getAAsPair(ref, query []byte, region Region, offsetRefCoord []int, skip map
 			if region.Strand == -1 {
 				for i := range codon {
 					codon[i] = compArray[codon[i]]
+					if aaCounter == 0 {
+						refCodon[i] = compArray[refCodon[i]]
+					}
 				}
 			}
-			aa := alphabet.TranslateCodon(codon[0], codon[1], codon[2]) // (0 if it has none)
+			aa := region.Code.TranslateCodon(codon[0], codon[1], codon[2]) // (0 if it has none)
+			// where the reference's CDS starts with an alternative start codon (GTG, TTG, ... read as M), a
+			// start codon of its genetic code is M in the query too; a CDS that starts with ATG is translated
+			// as usual, so a lost ATG start is reported
+			if aaCounter == 0 && refCodon != [3]byte{'A', 'T', 'G'} && slices.Contains(region.StartCodons, codon) {
+				aa = 'M'
+			}
 			refaa := region.Translation[aaCounter : aaCounter+1]
 
 			// (no change from an unknown reference residue: an X in /translation, or an ambiguous codon)

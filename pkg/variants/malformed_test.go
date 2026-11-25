@@ -1,6 +1,7 @@
 package variants
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -82,6 +83,152 @@ func TestGFFCDSNaming(t *testing.T) {
 		}
 		if len(cds) > 1 || got != want {
 			t.Errorf("%s: got %d regions named %q, want %q", attrs, len(cds), got, want)
+		}
+	}
+}
+
+// An annotation error names the CDS: its format, its name (GenBank /gene, GFF Name or ID) and its location.
+func TestCDSErrorsNameTheCDS(t *testing.T) {
+	gbCDS := func(loc, quals string) string {
+		return "LOCUS X\nFEATURES             Location/Qualifiers\n     CDS             " + loc + "\n" + quals + "ORIGIN\n        1 atgaaataa\n//\n"
+	}
+	for _, tc := range []struct{ in, want string }{
+		{gbCDS("1..9", "                     /codon_start=1\n                     /translation=\"MK\"\n"),
+			`genbank CDS at 1..9: no /gene, /locus_tag or /protein_id qualifier`},
+		{gbCDS("1..9", "                     /locus_tag=\"T1\"\n                     /translation=\"MK\"\n"),
+			`genbank CDS "T1" at 1..9: no /codon_start qualifier`},
+		{gbCDS("complement(1..9)", "                     /gene=\"a\"\n                     /codon_start=1\n"),
+			`genbank CDS "a" at complement(1..9): no /translation qualifier`},
+		{gbCDS("1..9", "                     /gene=\"a\"\n                     /codon_start=x\n                     /translation=\"MK\"\n"),
+			`genbank CDS "a" at 1..9: invalid /codon_start "x"`},
+		{gbCDS("1..30", "                     /gene=\"a\"\n                     /codon_start=1\n                     /translation=\"MKMKMKMKMK\"\n"),
+			`genbank CDS "a" at 1..30: not within the reference sequence (length 9)`},
+	} {
+		gb, err := genbank.ReadGenBank(strings.NewReader(tc.in))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := RegionsFromGenbank(gb, 9); err == nil || err.Error() != tc.want {
+			t.Errorf("got error %v, want %s", err, tc.want)
+		}
+	}
+	for _, tc := range []struct{ rows, want string }{
+		{"s\t.\tCDS\t1\t99\t.\t+\t0\tID=c;Name=a", `gff CDS "a" at 1..99: not within the reference sequence (length 9)`},
+		{"s\t.\tCDS\t1\t9\t.\t.\t0\tID=c", `gff CDS "c" at 1..9: its strand must be + or -, got "."`},
+		{"s\t.\tCDS\t4\t9\t.\t+\t0\tID=c;Name=a\ns\t.\tCDS\t1\t3\t.\t-\t0\tID=c;Name=a", `gff CDS "a" at 4..9,1..3: its rows are on different strands`},
+	} {
+		g, err := gff.ReadGFF(strings.NewReader("##gff-version 3\n" + tc.rows + "\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := RegionsFromGFF(g, "ATGAAATAA"); err == nil || err.Error() != tc.want {
+			t.Errorf("got error %v, want %s", err, tc.want)
+		}
+	}
+}
+
+// A GenBank CDS that is not a whole number of codons (an RNA-edited CDS written as a plain range) is skipped:
+// the other CDSs are kept, and its positions that no other CDS covers are not coding.
+func TestGenbankCDSNotWholeCodonsIsSkipped(t *testing.T) {
+	in := "LOCUS X\nFEATURES             Location/Qualifiers\n" +
+		"     CDS             1..9\n                     /gene=\"a\"\n                     /codon_start=1\n                     /translation=\"MK\"\n" +
+		"     CDS             4..17\n                     /gene=\"b\"\n                     /exception=\"RNA editing\"\n                     /codon_start=1\n                     /translation=\"KMK\"\n" +
+		"ORIGIN\n        1 atgaaataaa tgaaataa\n//\n"
+	gb, err := genbank.ReadGenBank(strings.NewReader(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cds, inter, err := RegionsFromGenbank(gb, 18)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cds) != 1 || cds[0].Name != "a" {
+		t.Fatalf("got %d CDS (%v), want only a", len(cds), cds)
+	}
+	want := []int{10, 11, 12, 13, 14, 15, 16, 17, 18}
+	if !slices.Equal(inter, want) {
+		t.Errorf("got non-coding positions %v, want %v", inter, want)
+	}
+}
+
+// A GenBank CDS is reported under its /gene, or else its /locus_tag, or else its /protein_id; an empty value
+// counts as none.
+func TestGenbankCDSNaming(t *testing.T) {
+	for quals, want := range map[string]string{
+		"/gene=\"g\"\n/locus_tag=\"T1\"\n/protein_id=\"P1.1\"": "g",
+		"/locus_tag=\"T1\"\n/protein_id=\"P1.1\"":              "T1",
+		"/protein_id=\"P1.1\"":                                 "P1.1",
+		"/gene=\"\"\n/locus_tag=\"T1\"":                        "T1",
+		"/gene\n/protein_id=\"P1.1\"":                          "P1.1",
+	} {
+		lines := "                     " + strings.ReplaceAll(quals, "\n", "\n                     ") + "\n"
+		in := "LOCUS X\nFEATURES             Location/Qualifiers\n     CDS             1..9\n" + lines +
+			"                     /codon_start=1\n                     /translation=\"MK\"\nORIGIN\n        1 atgaaataa\n//\n"
+		gb, err := genbank.ReadGenBank(strings.NewReader(in))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cds, _, err := RegionsFromGenbank(gb, 9)
+		if err != nil {
+			t.Fatalf("%q: %v", quals, err)
+		}
+		if len(cds) != 1 || cds[0].Name != want {
+			t.Errorf("%q: got %v, want the name %s", quals, cds, want)
+		}
+	}
+}
+
+// A GenBank CDS marked as a pseudogene (/pseudo or /pseudogene) is skipped, without /translation and even with
+// a location gofasta cannot read (partial ends); its positions that no other CDS covers are not coding. A CDS
+// without /translation that is not a pseudogene is still an error.
+func TestGenbankPseudogeneCDSIsSkipped(t *testing.T) {
+	for _, pseudo := range []string{"/pseudo", "/pseudogene=\"unprocessed\""} {
+		in := "LOCUS X\nFEATURES             Location/Qualifiers\n" +
+			"     CDS             1..9\n                     /gene=\"a\"\n                     /codon_start=1\n                     /translation=\"MK\"\n" +
+			"     CDS             <10..>17\n                     /locus_tag=\"b\"\n                     " + pseudo + "\n                     /codon_start=1\n" +
+			"ORIGIN\n        1 atgaaataaa tgaaataa\n//\n"
+		gb, err := genbank.ReadGenBank(strings.NewReader(in))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cds, inter, err := RegionsFromGenbank(gb, 18)
+		if err != nil {
+			t.Fatalf("%s: %v", pseudo, err)
+		}
+		if len(cds) != 1 || cds[0].Name != "a" || !slices.Equal(inter, []int{10, 11, 12, 13, 14, 15, 16, 17, 18}) {
+			t.Errorf("%s: got %v and non-coding positions %v, want only a and 10..18", pseudo, cds, inter)
+		}
+		notPseudo, _ := genbank.ReadGenBank(strings.NewReader(strings.Replace(in, pseudo+"\n", "", 1)))
+		if _, _, err := RegionsFromGenbank(notPseudo, 18); err == nil {
+			t.Errorf("%s removed: want an error, got none", pseudo)
+		}
+	}
+}
+
+// A GFF CDS marked as a pseudogene (pseudo=true) is not protein-coding, so its positions are not coding; an
+// unnamed CDS that is not a pseudogene is not reported but its positions stay coding.
+func TestGFFPseudogeneCDSIsNotCoding(t *testing.T) {
+	for _, tc := range []struct {
+		attrs   string
+		nonCode int // non-coding positions of the 18
+	}{
+		{"ID=c2;Name=b;pseudo=true", 9},
+		{"ID=c2;pseudo=true", 9},
+		{"ID=c2", 0},
+		{"ID=c2;Name=b", 0},
+	} {
+		g, err := gff.ReadGFF(strings.NewReader("##gff-version 3\n" +
+			"s\t.\tCDS\t1\t9\t.\t+\t0\tID=c1;Name=a\n" +
+			"s\t.\tCDS\t10\t18\t.\t+\t0\t" + tc.attrs + "\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, inter, err := RegionsFromGFF(g, "ATGAAATAAATGAAATAA")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(inter) != tc.nonCode {
+			t.Errorf("%s: got %d non-coding positions %v, want %d", tc.attrs, len(inter), inter, tc.nonCode)
 		}
 	}
 }

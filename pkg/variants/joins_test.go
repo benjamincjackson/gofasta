@@ -3,6 +3,7 @@ package variants
 import (
 	"bytes"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -45,7 +46,7 @@ func genbankText(seq string, cds ...cdsSpec) string {
 
 // callRegions runs GetVariantsPair on one pairwise alignment (rows with '-' for gaps) with the regions
 // given, and returns the formatted variants
-func callRegions(t *testing.T, cds []Region, intergenic []int, refRow, queRow string, appendSNP bool) string {
+func callRegions(t *testing.T, cds []Region, intergenic []int, refRow, queRow string, appendNuc bool) string {
 	t.Helper()
 	EA := encoding.MakeEncodingArray()
 	ref, que := []byte(refRow), []byte(queRow)
@@ -59,7 +60,7 @@ func callRegions(t *testing.T, cds []Region, intergenic []int, refRow, queRow st
 	}
 	out := make([]string, 0, len(AS.Vs))
 	for _, v := range AS.Vs {
-		s, err := FormatVariant(v, appendSNP)
+		s, err := FormatVariant(v, appendNuc)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,7 +101,7 @@ func gffRegions(t *testing.T, rows string, seq string) ([]Region, []int) {
 type joinCase struct {
 	name     string
 	ref, que string // aligned rows ('-' for gaps)
-	want     string // with --append-snps
+	want     string // with --append-nuc
 }
 
 func runJoinCases(t *testing.T, cds []Region, intergenic []int, cases []joinCase) {
@@ -218,6 +219,24 @@ func TestSplicedCDSMinusStrand(t *testing.T) {
 	}
 }
 
+// The same minus-strand CDS in a GFF3 annotation gives the same calls whichever order its rows are in: 5'
+// first (descending coordinates, as NCBI writes them) or ascending
+func TestSplicedCDSMinusStrandGFF(t *testing.T) {
+	ref := revComp(splicedRef)
+	fivePrime := "ref\tt\tCDS\t33\t40\t.\t-\t0\tID=cds-g;Name=g\n"
+	threePrime := "ref\tt\tCDS\t12\t21\t.\t-\t1\tID=cds-g;Name=g\n"
+	for name, rows := range map[string]string{"5' row first": fivePrime + threePrime, "3' row first": threePrime + fivePrime} {
+		cds, intergenic := gffRegions(t, rows, ref)
+		for _, c := range splicedCases() {
+			c = mirror(c)
+			got := callRegions(t, cds, intergenic, c.ref, c.que, true)
+			if !sameEntries(got, c.want) {
+				t.Errorf("%s, %s (minus strand):\n got  %s\n want %s", name, c.name, got, c.want)
+			}
+		}
+	}
+}
+
 // sameEntries reports whether two |-separated lists hold the same entries, in any order
 func sameEntries(a, b string) bool {
 	x, y := strings.Split(a, "|"), strings.Split(b, "|")
@@ -325,4 +344,129 @@ func TestUnknownReferenceResidue(t *testing.T) {
 		cases[i].name = "GFF: " + cases[i].name
 	}
 	runJoinCases(t, gcds, gintergenic, cases)
+}
+
+// A CDS whose reference starts with an alternative start codon read as M (GTG in a bacterial genome,
+// /transl_table=11) reports no change for a query with any start codon of its genetic code there, and M1V
+// etc. for one without; a CDS that starts with ATG still reports a lost start (M1L for TTG), even though TTG
+// is also a start codon in the standard code.
+func TestAlternativeStartCodons(t *testing.T) {
+	const ref = "CCGTGAAATAACCATGAAATAACC" // CDS a 3..11 (GTG AAA TAA), CDS b 14..22 (ATG AAA TAA)
+	text := strings.Replace(genbankText(ref, cdsSpec{"3..11", "a", "MK"}, cdsSpec{"14..22", "b", "MK"}),
+		"/codon_start=1\n", "/codon_start=1\n                     /transl_table=11\n", 2)
+	cds, intergenic := genbankRegions(t, text, len(ref))
+	for _, tc := range []struct{ name, que, want string }{
+		{"reference GTG start kept", ref, ""},
+		{"GTG to ATG", "CCATGAAATAACCATGAAATAACC", "nuc:G3A"},
+		{"GTG to TTG (a start in table 11)", "CCTTGAAATAACCATGAAATAACC", "nuc:G3T"},
+		{"GTG to GTC (not a start)", "CCGTCAAATAACCATGAAATAACC", "aa:a:M1V(nuc:G5C)"},
+		{"ATG to TTG", "CCGTGAAATAACCTTGAAATAACC", "aa:b:M1L(nuc:A14T)"},
+	} {
+		if got := callRegions(t, cds, intergenic, ref, tc.que, true); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// On a circular sequence (Is_circular=true) a GFF CDS row that crosses the origin ends past the sequence's
+// end; it gives the same CDS as the GenBank join across the origin, on either strand. Past the end of a
+// sequence that is not circular, or more than once round a circular one, is an error.
+func TestGFFCDSAcrossTheOrigin(t *testing.T) {
+	const seq = "ATGAAACCCGGGTTTAAATAGCCATG" // 26 bases
+	circular := "ref\tt\tregion\t1\t26\t.\t+\t.\tID=ref:1..26;Is_circular=true\n"
+	for _, tc := range []struct{ row, location string }{
+		{"ref\tt\tCDS\t24\t32\t.\t+\t0\tID=c;Name=g\n", "join(24..26,1..6)"},
+		{"ref\tt\tCDS\t22\t30\t.\t-\t0\tID=c;Name=g\n", "complement(join(22..26,1..4))"},
+	} {
+		got, _ := gffRegions(t, circular+tc.row, seq)
+		want, _ := genbankRegions(t, genbankText(seq, cdsSpec{tc.location, "g", "XXX"}), len(seq))
+		if len(got) != 1 || !reflect.DeepEqual(got[0].Positions, want[0].Positions) || got[0].Strand != want[0].Strand ||
+			got[0].Start != want[0].Start || got[0].Stop != want[0].Stop {
+			t.Errorf("%s: got %+v, want the positions of %s, %+v", tc.row, got, tc.location, want)
+		}
+	}
+	for name, rows := range map[string]string{
+		"not circular":        "ref\tt\tCDS\t24\t32\t.\t+\t0\tID=c;Name=g\n",
+		"twice round":         circular + "ref\tt\tCDS\t24\t53\t.\t+\t0\tID=c;Name=g\n",
+		"starts past the end": circular + "ref\tt\tCDS\t27\t32\t.\t+\t0\tID=c;Name=g\n",
+	} {
+		text := "##gff-version 3\n##sequence-region ref 1 26\n" + rows
+		g, err := gff.ReadGFF(strings.NewReader(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := RegionsFromGFF(g, seq); err == nil {
+			t.Errorf("%s: want an error, got none", name)
+		}
+	}
+}
+
+// A GenBank CDS is translated with its /transl_table: in table 4 (Mycoplasma) TGA is W, so the reference's
+// own TGA (W in /translation) is no change and TAA is W2*; an unknown table falls back to the standard code.
+func TestTranslationTable(t *testing.T) {
+	const ref = "CCATGTGAAAATAACC" // CDS 3..14: ATG TGA AAA TAA, /translation MWK
+	for _, tc := range []struct {
+		table, que, want string
+	}{
+		{"4", ref, ""},
+		{"4", "CCATGTGGAAATAACC", "nuc:A8G"},
+		{"4", "CCATGTAAAAATAACC", "aa:a:W2*(nuc:G7A)"},
+		{"1", ref, "aa:a:W2*()"},
+		{"99", ref, "aa:a:W2*()"},
+	} {
+		text := strings.Replace(genbankText(ref, cdsSpec{"3..14", "a", "MWK"}),
+			"/codon_start=1\n", "/codon_start=1\n                     /transl_table="+tc.table+"\n", 1)
+		cds, intergenic := genbankRegions(t, text, len(ref))
+		if got := callRegions(t, cds, intergenic, ref, tc.que, true); got != tc.want {
+			t.Errorf("table %s, %s: got %q, want %q", tc.table, tc.que, got, tc.want)
+		}
+	}
+}
+
+// A CDS marked partial at its 3' end (GenBank ">" on the plus strand or "<" on the minus strand, GFF
+// end_range or start_range) is annotated over its complete codons, its incomplete last codon left out, the
+// same from either format; one not marked partial that is not a whole number of codons is still skipped.
+func TestPartialCDS3Prime(t *testing.T) {
+	const seq = "ATGAAACCCGTTAGGC" // 16 bases
+	for _, tc := range []struct{ location, rows string }{
+		{"1..>10", "ref\tt\tCDS\t1\t10\t.\t+\t0\tID=c;Name=g;partial=true;end_range=10,.\n"},
+		{"complement(<3..12)", "ref\tt\tCDS\t3\t12\t.\t-\t0\tID=c;Name=g;partial=true;start_range=.,3\n"},
+	} {
+		gb, _ := genbankRegions(t, genbankText(seq, cdsSpec{tc.location, "g", "XXX"}), len(seq))
+		gf, _ := gffRegions(t, tc.rows, seq)
+		if len(gb) != 1 || len(gf) != 1 || len(gb[0].Positions) != 9 || !reflect.DeepEqual(gb[0].Positions, gf[0].Positions) || gb[0].Partial5 || gf[0].Partial5 {
+			t.Errorf("%s: GenBank %+v, GFF %+v, want the same 9 positions, not 5'-partial", tc.location, gb, gf)
+		}
+	}
+	if cds, _ := genbankRegions(t, genbankText(seq, cdsSpec{"1..10", "g", "XXX"}), len(seq)); len(cds) != 0 {
+		t.Errorf("1..10, not marked partial: want it skipped, got %+v", cds)
+	}
+}
+
+// A CDS marked partial at its 5' end has no start codon: its first codon is translated as usual (no
+// alternative start rule, even with /translation M and a GTG there), and an in-frame deletion of it is
+// described (in a complete CDS, one touching the start codon is left alone).
+func TestPartialCDS5Prime(t *testing.T) {
+	const ref = "CCGTGAAACCCGGGTAACC" // CDS 3..17: GTG AAA CCC GGG TAA
+	for _, location := range []string{"<3..17", "3..17"} {
+		text := strings.Replace(genbankText(ref, cdsSpec{location, "g", "MKPG"}), "/codon_start=1\n", "/codon_start=1\n                     /transl_table=11\n", 1)
+		cds, intergenic := genbankRegions(t, text, len(ref))
+		partial := strings.HasPrefix(location, "<")
+		if len(cds) != 1 || cds[0].Partial5 != partial {
+			t.Fatalf("%s: got %+v", location, cds)
+		}
+		// the reference's own GTG: no change from M either way (the reference residue is M in /translation and
+		// a partial CDS reads GTG as V, a change from M; a complete one reads it as a start codon, M)
+		got := callRegions(t, cds, intergenic, ref, ref, true)
+		want := map[bool]string{true: "aa:g:M1V()", false: ""}[partial]
+		if got != want {
+			t.Errorf("%s, reference itself: got %q, want %q", location, got, want)
+		}
+		// an in-frame deletion of the first codon (GTG)
+		got = callRegions(t, cds, intergenic, ref, "CC---AAACCCGGGTAACC", true)
+		want = map[bool]string{true: "del:3:3|aa:g:M1-(del:3:3)", false: "del:3:3"}[partial]
+		if !sameEntries(got, want) {
+			t.Errorf("%s, deletion of the first codon: got %q, want %q", location, got, want)
+		}
+	}
 }

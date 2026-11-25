@@ -1,4 +1,4 @@
 args: sam toMultiAlign -s aln_badquery.sam --strict
 exit: 1
 --- stderr
-Error: s3 (query 3): bad sam record: the alignment extends beyond the end of the reference (129 > 120)
+gofasta sam toMultiAlign: error: s3 (query 3): bad sam record: the alignment extends beyond the end of the reference (129 > 120)

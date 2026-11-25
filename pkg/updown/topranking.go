@@ -12,7 +12,6 @@ import (
 	"errors"
 	"io"
 	"math"
-	"os"
 	"slices"
 	"sort"
 	"strconv"
@@ -20,6 +19,7 @@ import (
 
 	"github.com/virus-evolution/gofasta/pkg/encoding"
 	"github.com/virus-evolution/gofasta/pkg/fasta"
+	"github.com/virus-evolution/gofasta/pkg/gfio"
 	"github.com/virus-evolution/gofasta/pkg/pipeline"
 )
 
@@ -240,13 +240,13 @@ func (t targetIn) RecordName() string {
 // of which should be returned in the output. Targets are split into bins depending on whether they are likely direct ancestors of,
 // direct descendants of, polyphyletic with, or exactly the same as, the query
 // threads is the number of goroutines that process records (fewer than 1 means 1).
-func TopRanking(query, target, root io.Reader, out io.Writer, table bool,
+func TopRanking(query, target, root io.Reader, out io.Writer, sep byte, table bool,
 	q_in_type, t_in_type string, ignoreArray []string,
 	sizetotal int, sizeup int, sizedown int, sizeside int, sizesame int,
 	distall int, distup int, distdown int, distside int,
 	threshpair float32, threshtarg int, nofill bool, distpush int, threads int, strict bool) error {
 
-	sizeArray, distArray, err := checkArgs(sizetotal, sizeup, sizedown, sizeside, sizesame, distall, distup, distdown, distside, distpush, os.Stderr)
+	sizeArray, distArray, err := checkArgs(sizetotal, sizeup, sizedown, sizeside, sizesame, distall, distup, distdown, distside, distpush, gfio.Stderr)
 	if err != nil {
 		return err
 	}
@@ -336,7 +336,7 @@ func TopRanking(query, target, root io.Reader, out io.Writer, table bool,
 		return rt, nil
 	}
 
-	h := pipeline.NewHandler(strict, os.Stderr, pipeline.Noun{One: "target", Many: "targets"}, func(rt rankedTarget) error {
+	h := pipeline.NewHandler(strict, gfio.Stderr, pipeline.Noun{One: "target", Many: "targets"}, func(rt rankedTarget) error {
 		if rt.skip {
 			return nil
 		}
@@ -360,9 +360,9 @@ func TopRanking(query, target, root io.Reader, out io.Writer, table bool,
 	}
 
 	if table {
-		return writeUpdownTable(out, QResultsArray)
+		return writeUpdownTable(out, sep, QResultsArray)
 	}
-	return writeUpDownCatchment(out, QResultsArray)
+	return writeUpDownCatchment(out, sep, QResultsArray)
 }
 
 // CheckTopRankingArgs checks the --size-* and --dist-* values given to TopRanking, which also checks
@@ -747,15 +747,15 @@ func closestDistances(pC pushCatchmentSubStruct, n int) []resultsStruct {
 	return c
 }
 
-// writeUpdownTable writes the output in table format, including SNP-distances
-func writeUpdownTable(w io.Writer, results []updownCatchmentStruct) error {
-	if _, err := w.Write([]byte("query,direction,distance,target\n")); err != nil {
+// writeUpdownTable writes the output in table format, including SNP-distances, with delimiter sep
+func writeUpdownTable(w io.Writer, sep byte, results []updownCatchmentStruct) error {
+	if err := gfio.WriteRow(w, sep, "query", "direction", "distance", "target"); err != nil {
 		return err
 	}
 	for _, result := range results {
 		for direction, bin := range result.bins() {
 			for _, neighbour := range bin.catchment {
-				if _, err := w.Write([]byte(result.qname + "," + binNames[direction] + "," + strconv.Itoa(neighbour.distance) + "," + neighbour.tname + "\n")); err != nil {
+				if err := gfio.WriteRow(w, sep, result.qname, binNames[direction], strconv.Itoa(neighbour.distance), neighbour.tname); err != nil {
 					return err
 				}
 			}
@@ -764,9 +764,9 @@ func writeUpdownTable(w io.Writer, results []updownCatchmentStruct) error {
 	return nil
 }
 
-// writeUpDownCatchment writes the catchments for each query to a file/stdout
-func writeUpDownCatchment(w io.Writer, results []updownCatchmentStruct) error {
-	if _, err := w.Write([]byte("query,closestsame,closestup,closestdown,closestside\n")); err != nil {
+// writeUpDownCatchment writes the catchments for each query to a file/stdout, with delimiter sep
+func writeUpDownCatchment(w io.Writer, sep byte, results []updownCatchmentStruct) error {
+	if err := gfio.WriteRow(w, sep, "query", "closestsame", "closestup", "closestdown", "closestside"); err != nil {
 		return err
 	}
 	for _, result := range results {
@@ -778,7 +778,7 @@ func writeUpDownCatchment(w io.Writer, results []updownCatchmentStruct) error {
 			}
 			fields = append(fields, strings.Join(names, ";"))
 		}
-		if _, err := w.Write([]byte(strings.Join(fields, ",") + "\n")); err != nil {
+		if err := gfio.WriteRow(w, sep, fields...); err != nil {
 			return err
 		}
 	}

@@ -70,7 +70,7 @@ write("ref.fasta", fasta([("ref", ref)]))
 write("ref_short.fasta", fasta([("ref_short", ref[:100])]))  # every alignment record is longer than this
 
 # annotation
-def genbank():
+def genbank(extra=(), seq=None):
     lines = ["LOCUS       ref                      120 bp    RNA     linear   VRL 12-NOV-2026",
              "FEATURES             Location/Qualifiers",
              "     CDS             11..61",
@@ -80,9 +80,8 @@ def genbank():
              "     CDS             complement(70..108)",
              '                     /gene="geneB"',
              "                     /codon_start=1",
-             '                     /translation="%s"' % protB[:-1],
-             "ORIGIN"]
-    low = ref.lower()
+             '                     /translation="%s"' % protB[:-1]] + list(extra) + ["ORIGIN"]
+    low = (seq or ref).lower()
     for i in range(0, len(low), 60):
         chunk = low[i:i + 60]
         lines.append("%9d %s" % (i + 1, " ".join(chunk[j:j + 10] for j in range(0, len(chunk), 10))))
@@ -92,11 +91,29 @@ def genbank():
 
 write("ref.gb", genbank())
 write("ref_tworecords.gb", genbank() + genbank())
+write("ref_locustag.gb", genbank().replace('/gene="geneB"', '/locus_tag="REF_002"'))  # reported under its /locus_tag
 write("ref.gff", "\n".join([
     "##gff-version 3",
     "##sequence-region ref 1 120",
     "ref\tsynthetic\tgene\t11\t61\t.\t+\t.\tID=gene-A;Name=geneA",
     "ref\tsynthetic\tCDS\t11\t61\t.\t+\t0\tID=cds-A;Parent=gene-A;Name=geneA",
+    "ref\tsynthetic\tCDS\t70\t108\t.\t-\t0\tID=cds-B;Name=geneB",
+]) + "\n")
+
+# a third CDS that is not a whole number of codons (50 bases, like an RNA-edited CDS written as a plain
+# range), overlapping geneA: it is skipped with a note, and the output is as without it
+write("ref_editing.gb", genbank([
+    "     CDS             11..60",
+    '                     /gene="geneC"',
+    '                     /exception="RNA editing"',
+    "                     /codon_start=1",
+    '                     /translation="%s"' % protA[:17],
+]))
+write("ref_editing.gff", "\n".join([
+    "##gff-version 3",
+    "##sequence-region ref 1 120",
+    "ref\tsynthetic\tCDS\t11\t61\t.\t+\t0\tID=cds-A;Name=geneA",
+    "ref\tsynthetic\tCDS\t11\t60\t.\t+\t0\tID=cds-C;Name=geneC",
     "ref\tsynthetic\tCDS\t70\t108\t.\t-\t0\tID=cds-B;Name=geneB",
 ]) + "\n")
 
@@ -121,6 +138,22 @@ ins_ref = ref[:44] + "---" + ref[44:]
 ins_q1 = ref[:44] + "AAA" + ref[44:]
 ins_q2 = sub(ref, 90, other(ref[89]))[:44] + "---" + sub(ref, 90, other(ref[89]))[44:]
 write("msa_ins.fasta", fasta([("ref", ins_ref), ("i1", ins_q1), ("i2", ins_q2)]))
+
+# the genome rotated by 30 bases, as a circular one whose geneA crosses the origin: geneA is 101..151 in the
+# gff (its end past the sequence's, as GFF3 writes it) and join(101..120,1..31) in the genbank file, geneB
+# complement(40..78); the two give the same output
+rot = 30
+circ = genbank(seq=ref[rot:] + ref[:rot]).replace("11..61", "join(101..120,1..31)").replace(
+    "complement(70..108)", "complement(40..78)").replace("linear  ", "circular")
+write("ref_circular.gb", circ)
+write("ref_circular.gff", "\n".join([
+    "##gff-version 3",
+    "##sequence-region ref 1 120",
+    "ref\tsynthetic\tregion\t1\t120\t.\t+\t.\tID=ref:1..120;Is_circular=true",
+    "ref\tsynthetic\tCDS\t101\t151\t.\t+\t0\tID=cds-A;Name=geneA",
+    "ref\tsynthetic\tCDS\t40\t78\t.\t-\t0\tID=cds-B;Name=geneB",
+]) + "\n")
+write("msa_circular.fasta", fasta([(k, v[rot:] + v[:rot]) for k, v in msa]))
 
 # malformed inputs
 write("msa_badrow.fasta", fasta(msa[:3] + [("short", ref[:100])] + msa[3:]))
@@ -178,6 +211,15 @@ write("aln_badrecord.sam", header + "\n".join(bad) + "\n")
 long = "x" * 250
 clash = [rec(q, 0, 1, [(120, "M")], {14 + i: other(ref[13 + i])}) for i, q in enumerate(["a/b", "a_b", "c", "a/b", long + "1", long + "2"])]
 write("aln_clash.sam", header + "\n".join(clash) + "\n")
+# 40 queries whose primary and supplementary records overlap (41..80) and disagree at one position there, so that
+# each gives an "overlapping records disagree" message: they must come out in input order, with any number of
+# threads
+disagree = []
+for i in range(40):
+    q = "d%02d" % i
+    disagree.append(rec(q, 0, 1, [(80, "M"), (40, "S")]))
+    disagree.append(rec(q, 2048, 41, [(40, "H"), (80, "M")], {45 + i % 30: other(ref[44 + i % 30])}))
+write("aln_disagree.sam", header + "\n".join(disagree) + "\n")
 two_sq = header.replace("@SQ\tSN:ref\tLN:120\n", "@SQ\tSN:ref\tLN:120\n@SQ\tSN:other\tLN:120\n")
 write("aln_twosq.sam", two_sq + "\n".join(records[:2] + [rec("s10", 0, 1, [(120, "M")], rname="other")] + records[2:]) + "\n")
 write("aln_headeronly.sam", header)
@@ -217,6 +259,11 @@ for src, dst in (("ref.gb", "annotation_gb.txt"), ("ref.gff", "annotation_gff.tx
 for src, dst in (("query.fasta", "query_fasta.txt"), ("target.csv", "target_csv.txt")):
     with open(os.path.join(out, src)) as fh:
         write(dst, fh.read())
+
+# tab-separated copies of the updown list output, as updown list --tsv writes it (no field has a comma)
+for src, dst in (("query.csv", "query.tsv"), ("target.csv", "target.tsv")):
+    with open(os.path.join(out, src)) as fh:
+        write(dst, fh.read().replace(",", "\t"))
 
 # gzipped copies, for the cases that read gzipped input (mtime=0 so they are the same on every run)
 for name in ("msa.fasta", "ref.gb", "aln.sam", "query.fasta", "target.fasta", "query.csv", "target.csv"):

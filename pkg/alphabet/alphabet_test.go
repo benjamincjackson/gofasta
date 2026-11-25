@@ -317,3 +317,39 @@ func TestTranslateCodonMatchesCodonDict(t *testing.T) {
 		}
 	}
 }
+
+// The genetic codes translate as NCBI's tables say: spot checks of the codons that differ from the
+// standard code, ambiguity codes resolved within the code, and table 1 the same as the standard code.
+func TestGeneticCode(t *testing.T) {
+	for _, tc := range []struct {
+		id    int
+		codon string
+		want  byte
+	}{
+		{1, "TGA", '*'}, {1, "ATA", 'I'}, {1, "AGR", 'R'},
+		{4, "TGA", 'W'}, {4, "TGR", 'W'}, {4, "TAA", '*'},
+		{2, "AGA", '*'}, {2, "AGR", '*'}, {2, "ATA", 'M'}, {2, "TGA", 'W'},
+		{11, "TGA", '*'}, {11, "GTG", 'V'},
+		{6, "TAA", 'Q'}, {6, "TGA", '*'},
+		{12, "CTG", 'S'},
+	} {
+		c, ok := GeneticCode(tc.id)
+		if !ok {
+			t.Fatalf("table %d: not found", tc.id)
+		}
+		if got := c.TranslateCodon(tc.codon[0], tc.codon[1], tc.codon[2]); got != tc.want {
+			t.Errorf("table %d, %s: got %q, want %q", tc.id, tc.codon, got, tc.want)
+		}
+	}
+	one, _ := GeneticCode(1)
+	for codon := range MakeCodonDict() {
+		if one.TranslateCodon(codon[0], codon[1], codon[2]) != TranslateCodon(codon[0], codon[1], codon[2]) {
+			t.Errorf("table 1 differs from the standard code at %s", codon)
+		}
+	}
+	for _, id := range []int{0, 7, 8, 99, -1} {
+		if _, ok := GeneticCode(id); ok {
+			t.Errorf("table %d: want no such code", id)
+		}
+	}
+}

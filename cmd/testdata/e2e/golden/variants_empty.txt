@@ -1,4 +1,4 @@
 args: variants -q empty.fasta --reference-id ref -a ref.gb
 exit: 1
 --- stderr
-Error: Couldn't find --reference-id (ref) in --query
+gofasta variants: error: Couldn't find --reference-id (ref) in --query

@@ -14,7 +14,7 @@ GACAGAAGCTATGATCTCAGAAATCCGATCGGTGTGTATTGCGACTTGTTACATTCGTTGATGAATGCTTTAGTTACGAC
 >s8
 GACAGAAGCTATGATCTCAGAAATCCGATCGGTGTGTATTGCGACTTGTTACATTCGTTAATGAATGCTTTAGTTACGACGAAGCATGATCTCCAGTGAACTCGGCATACAGTGCGCCAA
 --- stderr
-warning: skipping s9 (query 4): sam: sequence/CIGAR length mismatch
-skipping unmapped read: s5
-ignoring secondary mapping: s6
-warning: skipped 1 of 7 queries
+gofasta sam toMultiAlign: warning: skipping s9 (query 4): sam: sequence/CIGAR length mismatch
+gofasta sam toMultiAlign: info: skipping unmapped read: s5
+gofasta sam toMultiAlign: info: ignoring secondary mapping: s6
+gofasta sam toMultiAlign: warning: skipped 1 of 7 queries

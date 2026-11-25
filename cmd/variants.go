@@ -28,9 +28,9 @@ func newVariantsCmd() *cobra.Command {
 
 Example usage:
 
-	gofasta variants -q alignment.fasta -a MN908947.gb -r MN908947.fasta > variants.csv
-	gofasta variants -q alignment.fasta -a MN908947.gb --reference-id MN908947.3 > variants.csv
-	gofasta variants -q alignment.fasta -r MN908947.fasta > variants.csv
+	gofasta variants -q alignment.fasta -a MN908947.gb -r MN908947.fasta -o variants.csv
+	gofasta variants -q alignment.fasta -a MN908947.gb --reference-id MN908947.3 -o variants.csv
+	gofasta variants -q alignment.fasta -r MN908947.fasta -o variants.csv
 
 The reference is a fasta file of its own, the same width as the --query alignment (--reference), or a record
 of the --query alignment (--reference-id; if --query is stdin, it must be the first record). Without either,
@@ -51,7 +51,7 @@ to filter on frequency.
 		PreRunE: func(cmd *cobra.Command, args []string) error {
 			return firstError(
 				intAtLeast(cmd, 0, "threads"),
-				checkVariantsOutputFlags(cmd),
+				checkVariantsOutputFlags(cmd, o.csv),
 				checkAnnotationFlags(cmd, false),
 				referenceFlags(cmd, o.annotationOptions.given(cmd)),
 				outputNotInput(cmd, "outfile", "query", "reference", "annotation", "genbank", "gff"),
@@ -92,7 +92,7 @@ to filter on frequency.
 			}
 			defer gfio.CloseOut(out, &err)
 
-			return variants.Variants(msa, stdin, o.referenceID, ref, anno, annoSuffix, out, o.start, o.end, o.aggregate, o.threshold, o.appendSNP, o.groupAA, resolveThreads(o.threads), o.strict)
+			return variants.Variants(msa, stdin, o.referenceID, ref, anno, annoSuffix, out, tableDelimiter(cmd, o.csv), o.start, o.end, kinds(o.types), o.aggregate, o.threshold, o.appendNuc, o.groupAA, resolveThreads(o.threads), o.strict)
 		},
 	}
 

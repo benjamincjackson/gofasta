@@ -1,0 +1,13 @@
+args: variants -q msa_circular.fasta --reference-id ref -a ref_circular.gff
+exit: 0
+--- stdout
+query	mutations
+q1	nuc:G95A|aa:geneA:I2V
+q2	aa:geneB:R10H|nuc:A70G
+q3	aa:geneA:E4V|del:111:3|aa:geneA:I5-
+q4	nuc:C120R
+q5	aa:geneA:Y14H|del:81:10
+q6	nuc:G95A|aa:geneA:I2V
+q7	nuc:T10C|nuc:C85T|aa:geneA:I2V
+q8	
+--- stderr

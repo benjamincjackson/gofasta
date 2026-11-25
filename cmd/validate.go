@@ -173,3 +173,12 @@ func annotationFormat(path string) (string, error) {
 	}
 	return "", errors.New("couldn't tell if --annotation was a GenBank (.gb, .gbk, .gbff) or a GFF3 (.gff, .gff3) file (optionally gzipped, .gz)")
 }
+
+// tableFormat checks that --csv does not contradict an --outfile ending in .tsv (an --outfile ending in .csv
+// is comma-separated anyway; see tableDelimiter)
+func tableFormat(cmd *cobra.Command, csv bool) error {
+	if out, _ := cmd.Flags().GetString("outfile"); csv && strings.HasSuffix(strings.ToLower(out), ".tsv") {
+		return errors.New("--csv was given, but --outfile " + out + " ends in .tsv (tab-separated)")
+	}
+	return nil
+}

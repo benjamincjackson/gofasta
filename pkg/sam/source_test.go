@@ -167,16 +167,16 @@ func TestSamSourceNotesOrdering(t *testing.T) {
 	}
 
 	wantNotes := map[int][]string{
-		0: {"skipping unmapped read: u0\n"},
+		0: {"info: skipping unmapped read: u0\n"},
 		1: {
-			"ignoring secondary mapping: q1\n",
-			"skipping record mapped to a reference other than the first @SQ (s): o1\n",
+			"info: ignoring secondary mapping: q1\n",
+			"warning: skipping record mapped to a reference other than the first @SQ (s): o1\n",
 		},
 	}
 	if !reflect.DeepEqual(src.notes, wantNotes) {
 		t.Errorf("notes: got %q, want %q", src.notes, wantNotes)
 	}
-	if want := []string{"skipping unmapped read: u2\n"}; !reflect.DeepEqual(src.tail, want) {
+	if want := []string{"info: skipping unmapped read: u2\n"}; !reflect.DeepEqual(src.tail, want) {
 		t.Errorf("tail: got %q, want %q", src.tail, want)
 	}
 }

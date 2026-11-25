@@ -1,4 +1,4 @@
 args: sam toMultiAlign -s empty.sam
 exit: 1
 --- stderr
-Error: the sam file is empty
+gofasta sam toMultiAlign: error: the sam file is empty

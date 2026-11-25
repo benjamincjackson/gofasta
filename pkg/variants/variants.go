@@ -7,10 +7,11 @@ package variants
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"io"
-	"os"
 	"slices"
 	"sort"
 	"strconv"
@@ -21,6 +22,7 @@ import (
 	"github.com/virus-evolution/gofasta/pkg/fasta"
 	"github.com/virus-evolution/gofasta/pkg/genbank"
 	"github.com/virus-evolution/gofasta/pkg/gff"
+	"github.com/virus-evolution/gofasta/pkg/gfio"
 	"github.com/virus-evolution/gofasta/pkg/pipeline"
 )
 
@@ -31,6 +33,16 @@ type Region struct {
 	Translation string // amino acid sequence of this region if it is CDS
 	Strand      int    // values in the set {-1, +1} only (and "0" for a mixture?!)
 	Positions   []int  // all the (1-based, unadjusted) positions in order, on the reverse strand if needs be
+	// StartCodons, if set, are the codons read as M in the first codon where the reference's first codon is
+	// not ATG (a GenBank CDS that starts with a complete codon whose /translation starts with M: the start
+	// codons of its /transl_table)
+	StartCodons [][3]byte
+	// Code is the genetic code the query's codons are translated with: a GenBank CDS's /transl_table (the
+	// zero Code, the standard one, for GFF and by default)
+	Code alphabet.Code
+	// Partial5 is true for a CDS whose 5' end is not in the annotation (GenBank "<" or ">" there, GFF
+	// start_range or end_range): its first codon is not a start codon, so the start-codon rules do not apply
+	Partial5 bool
 }
 
 // A Variant is a struct that contains information about one mutation (nuc, amino acid, indel) between
@@ -68,7 +80,7 @@ type AnnoStructs struct {
 // width from the reference) is reported on stderr and skipped, unless strict, when it stops the run with
 // an error.
 // threads is the number of goroutines that process records (fewer than 1 means 1).
-func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn io.Reader, annoSuffix string, out io.Writer, start int, end int, aggregate bool, threshold float64, appendSNP, groupAA bool, threads int, strict bool) error {
+func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn io.Reader, annoSuffix string, out io.Writer, sep byte, start int, end int, kinds Kinds, aggregate bool, threshold float64, appendNuc, groupAA bool, threads int, strict bool) error {
 
 	var (
 		ref fasta.EncodedRecord
@@ -145,6 +157,11 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 		// the offsets accounting for insertions relative to the reference
 		refToMSA, _ = GetMSAOffsets(ref.Seq)
 	}
+	// an insertion is a gap column in the reference: with none (as in toMultiAlign's output), --type ins can
+	// report nothing
+	if kinds != AllKinds && kinds&KindIns != 0 && bytes.IndexByte(ref.Seq, 244) < 0 {
+		io.WriteString(gfio.Stderr, "warning: --type includes ins, but the reference has no gap columns in the alignment, so there are no insertions to report (gofasta sam toMultiAlign leaves them out)\n")
+	}
 
 	work := func(raw fasta.Record) (AnnoStructs, error) {
 		record, err := raw.Encode()
@@ -164,20 +181,20 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 	var write func(AnnoStructs) error
 	var agg *Aggregator
 	if aggregate {
-		agg, err = NewAggregator(out, start, end, appendSNP, groupAA, refID)
+		agg, err = NewAggregator(out, sep, start, end, kinds, appendNuc, groupAA, refID)
 		if err != nil {
 			return err
 		}
 		write = agg.Add
 	} else {
-		lw, err := NewLineWriter(out, start, end, appendSNP, groupAA, refID)
+		lw, err := NewLineWriter(out, sep, start, end, kinds, appendNuc, groupAA, refID)
 		if err != nil {
 			return err
 		}
 		write = lw.Write
 	}
 
-	h := pipeline.NewHandler(strict, os.Stderr, pipeline.Noun{One: "record", Many: "records"}, write)
+	h := pipeline.NewHandler(strict, gfio.Stderr, pipeline.Noun{One: "record", Many: "records"}, write)
 	if err := pipeline.Run(context.Background(), threads, next, work, h.Sink); err != nil {
 		return err
 	}
@@ -271,7 +288,7 @@ func annotationReference(seq, format string) (fasta.EncodedRecord, error) {
 	if err != nil {
 		return ref, errors.New("the " + format + " annotation's sequence: " + err.Error())
 	}
-	os.Stderr.WriteString("using --annotation fasta as reference\n")
+	io.WriteString(gfio.Stderr, "info: using --annotation fasta as reference\n")
 	return ref, nil
 }
 
@@ -303,6 +320,11 @@ func RegionsFromGFF(anno gff.GFF, refSeqDegapped string) ([]Region, []int, error
 		if !(f.Type == "CDS" || f.Type == "mature_protein_region_of_CDS") {
 			continue
 		}
+		// a pseudogene's CDS rows (pseudo=true, as NCBI's GFF3 marks them) are not protein-coding: changes
+		// there are reported as if they were not annotated, as for a GenBank /pseudo CDS
+		if v := f.Attributes["pseudo"]; len(v) > 0 && strings.EqualFold(v[0], "true") {
+			continue
+		}
 		id := f.Attributes["ID"]
 		if len(id) == 0 {
 			groups = append(groups, []gff.Feature{f})
@@ -316,9 +338,14 @@ func RegionsFromGFF(anno gff.GFF, refSeqDegapped string) ([]Region, []int, error
 		groups = append(groups, []gff.Feature{f})
 	}
 
+	circular := gffIsCircular(anno)
 	tempcds := make([]Region, 0)
 	for _, fs := range groups {
-		r, err := CDSRegionfromGFF(fs, refSeqDegapped)
+		r, err := CDSRegionfromGFF(fs, refSeqDegapped, circular)
+		if errors.Is(err, errNotWholeCodons) {
+			skipCDS(err)
+			continue
+		}
 		if err != nil {
 			return nil, nil, err
 		}
@@ -345,27 +372,40 @@ func RegionsFromGFF(anno gff.GFF, refSeqDegapped string) ([]Region, []int, error
 	return cds, inter, nil
 }
 
-func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string) (Region, error) {
+// CDSRegionfromGFF makes the Region of the CDS whose rows are fs. On a circular sequence (circular), a row
+// that crosses the origin ends past the sequence's end (GFF3: its end plus the sequence's length), and its
+// positions after the last base continue from the first.
+func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string, circular bool) (Region, error) {
 	r := Region{}
 	r.Name = gffFeatureName(fs[0])
-	// every feature must lie within the reference
+	label := gffCDSLabel(fs)
+	n := len(refSeqDegapped)
+	maxEnd := n
+	if circular {
+		maxEnd = 2 * n
+	}
+	// every feature must lie within the reference (start on it, end at most once round a circular one)
 	for _, f := range fs {
-		if f.Start < 1 || f.End < f.Start || f.End > len(refSeqDegapped) {
-			return r, errors.New("Error parsing gff: CDS feature " + strconv.Itoa(f.Start) + ".." + strconv.Itoa(f.End) + " is not within the reference sequence (length " + strconv.Itoa(len(refSeqDegapped)) + ")")
+		if f.Start < 1 || f.End < f.Start || f.Start > n || f.End > maxEnd {
+			return r, errors.New(label + ": not within the reference sequence (length " + strconv.Itoa(n) + ")")
 		}
 	}
-	// the positions in 5' to 3' order, and the phase of the 5' segment (the first on the plus strand, the
-	// last on the minus strand); the phases of the other segments are not used
+	wrap := func(i int) int { return (i-1)%n + 1 }
+	// the segments in coordinate order, whatever their order in the file (NCBI writes a minus-strand CDS's
+	// 5' segment first); then the positions in 5' to 3' order, and the phase of the 5' segment (the first
+	// on the plus strand, the last on the minus strand); the phases of the other segments are not used
+	fs = slices.Clone(fs)
+	slices.SortStableFunc(fs, func(a, b gff.Feature) int { return cmp.Compare(a.Start, b.Start) })
 	pos := make([]int, 0)
 	var phase int
 	switch fs[0].Strand {
 	case "+":
 		for _, f := range fs {
 			if f.Strand != "+" {
-				return r, errors.New("Error parsing gff: mixed strands within a single ID")
+				return r, errors.New(label + ": its rows are on different strands")
 			}
 			for i := f.Start; i <= f.End; i++ {
-				pos = append(pos, i)
+				pos = append(pos, wrap(i))
 			}
 		}
 		r.Strand = 1
@@ -374,22 +414,38 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string) (Region, error) {
 		for j := len(fs) - 1; j >= 0; j-- {
 			f := fs[j]
 			if f.Strand != "-" {
-				return r, errors.New("Error parsing gff: mixed strands within a single ID")
+				return r, errors.New(label + ": its rows are on different strands")
 			}
 			for i := f.End; i >= f.Start; i-- {
-				pos = append(pos, i)
+				pos = append(pos, wrap(i))
 			}
 		}
 		r.Strand = -1
 		phase = fs[len(fs)-1].Phase
 	default:
-		return r, errors.New("Error parsing gff: protein coding feature needs a strand (+ or -), got \"" + fs[0].Strand + "\"")
+		return r, errors.New(label + ": its strand must be + or -, got \"" + fs[0].Strand + "\"")
 	}
 
+	// partial ends (NCBI's GFF3: start_range on the row with the lowest start, end_range on the one with the
+	// highest end): the 5' and 3' ends depend on the strand
+	highest := 0
+	for _, f := range fs {
+		highest = max(highest, f.End)
+	}
+	low, high := false, false
+	for _, f := range fs {
+		low = low || (f.Start == fs[0].Start && len(f.Attributes["start_range"]) > 0)
+		high = high || (f.End == highest && len(f.Attributes["end_range"]) > 0)
+	}
+	partial3 := high
+	r.Partial5 = low
+	if r.Strand == -1 {
+		partial3, r.Partial5 = low, high
+	}
 	var err error
-	r.Positions, err = codingPositions(pos, phase)
+	r.Positions, err = codingPositions(pos, phase, partial3)
 	if err != nil {
-		return r, err
+		return r, fmt.Errorf("%s: %w", label, err)
 	}
 	r.Start = slices.Min(r.Positions)
 	r.Stop = slices.Max(r.Positions)
@@ -405,25 +461,62 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string) (Region, error) {
 	// /translation: no amino acid change is reported from it
 	r.Translation, err = alphabet.Translate(refSeqFeat, false)
 	if err != nil {
-		return r, err
+		return r, fmt.Errorf("%s: %w", label, err)
 	}
 
 	return r, nil
 }
 
+// gffIsCircular reports whether the annotation's sequence is circular: a feature (NCBI: its region) has
+// Is_circular=true
+func gffIsCircular(anno gff.GFF) bool {
+	for _, f := range anno.Features {
+		if v := f.Attributes["Is_circular"]; len(v) > 0 && strings.EqualFold(v[0], "true") {
+			return true
+		}
+	}
+	return false
+}
+
+// gffCDSLabel names a CDS (its rows) in messages: gff CDS, its Name (or else its ID), and the coordinates
+// of its rows in file order, e.g. gff CDS "g1" at 12..21,33..40
+func gffCDSLabel(fs []gff.Feature) string {
+	label := "gff CDS"
+	if v := fs[0].Attributes["Name"]; len(v) > 0 {
+		label += " " + strconv.Quote(v[0])
+	} else if v := fs[0].Attributes["ID"]; len(v) > 0 {
+		label += " " + strconv.Quote(v[0])
+	}
+	spans := make([]string, len(fs))
+	for i, f := range fs {
+		spans[i] = strconv.Itoa(f.Start) + ".." + strconv.Itoa(f.End)
+	}
+	return label + " at " + strings.Join(spans, ",")
+}
+
+// errNotWholeCodons is the error for a CDS whose length, after its GFF phase or GenBank codon_start of 1,
+// is not a whole number of codons (RNA editing written as a plain range, or a malformed annotation). Such
+// a CDS is skipped, with a note on stderr: changes in it are reported as if it were not annotated.
+var errNotWholeCodons = errors.New("not a whole number of codons")
+
+// skipCDS writes the note for a CDS that is skipped (err names it) to stderr
+func skipCDS(err error) {
+	io.WriteString(gfio.Stderr, "warning: skipping "+err.Error()+"\n")
+}
+
 // codingPositions returns the positions of a CDS's complete codons, given all its positions in 5' to 3'
 // order and the number of bases before its first complete codon (its GFF phase, or GenBank codon_start
-// minus 1). With an offset, the CDS is partial at its 5' end, and a partial codon at its 3' end is left
-// out too; without one, its length must be a whole number of codons.
-func codingPositions(pos []int, offset int) ([]int, error) {
+// minus 1). With an offset, or if the CDS is marked partial at its 3' end (partial3), a partial codon at
+// its 3' end is left out; otherwise its length must be a whole number of codons (errNotWholeCodons).
+func codingPositions(pos []int, offset int, partial3 bool) ([]int, error) {
 	if len(pos)-offset < 3 {
 		return nil, errors.New("CDS of " + strconv.Itoa(len(pos)) + " bases has no complete codon after its first " + strconv.Itoa(offset))
 	}
 	coding := pos[offset:]
-	if offset > 0 {
+	if offset > 0 || partial3 {
 		coding = coding[:len(coding)-len(coding)%3]
 	} else if len(coding)%3 != 0 {
-		return nil, alphabet.ErrorCDSNotModThree
+		return nil, fmt.Errorf("its %d bases are %w", len(coding), errNotWholeCodons)
 	}
 	return coding, nil
 }
@@ -447,14 +540,20 @@ func RegionsFromGenbank(gb genbank.Genbank, refLength int) ([]Region, []int, err
 
 	cds := make([]Region, 0)
 	for _, f := range gb.FEATURES {
-		if f.Feature == "CDS" {
+		// a CDS marked as a pseudogene (/pseudo or /pseudogene) is not protein-coding: it has no
+		// /translation, and changes in it are reported as if it were not annotated
+		if f.Feature == "CDS" && !f.HasAttribute("pseudo") && !f.HasAttribute("pseudogene") {
 			REGION, err := CDSRegionfromGenbank(f)
+			if errors.Is(err, errNotWholeCodons) {
+				skipCDS(err)
+				continue
+			}
 			if err != nil {
 				return nil, nil, err
 			}
 			// every position must lie within the reference
 			if len(REGION.Positions) > 0 && (slices.Min(REGION.Positions) < 1 || slices.Max(REGION.Positions) > refLength) {
-				return nil, nil, errors.New("Genbank CDS feature \"" + REGION.Name + "\" is not within the reference sequence (length " + strconv.Itoa(refLength) + ")")
+				return nil, nil, errors.New(genbankCDSLabel(f) + ": not within the reference sequence (length " + strconv.Itoa(refLength) + ")")
 			}
 			cds = append(cds, REGION)
 		}
@@ -468,36 +567,56 @@ func RegionsFromGenbank(gb genbank.Genbank, refLength int) ([]Region, []int, err
 
 func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 
-	if !f.HasAttribute("gene") {
-		return Region{}, errors.New("No \"gene\" attibute in Genbank CDS feature")
+	label := genbankCDSLabel(f)
+	name := genbankCDSName(f)
+	if name == "" {
+		return Region{}, errors.New(label + ": no /gene, /locus_tag or /protein_id qualifier")
 	}
-	if !f.HasAttribute("codon_start") {
-		return Region{}, errors.New("No \"codon_start\" attibute in Genbank CDS feature")
-	}
-
-	if !f.HasAttribute("translation") {
-		return Region{}, errors.New("No \"translation\" attibute in Genbank CDS feature")
+	for _, q := range []string{"codon_start", "translation"} {
+		if !f.HasAttribute(q) {
+			return Region{}, errors.New(label + ": no /" + q + " qualifier")
+		}
 	}
 
 	r := Region{
-		Name:        f.Value("gene"),
+		Name:        name,
 		Translation: f.Value("translation") + "*",
 	}
 
 	temp, err := f.Location.GetPositions()
 	if err != nil {
-		return Region{}, err
+		return Region{}, fmt.Errorf("%s: %w", label, err)
 	}
 	codon_start, err := strconv.Atoi(f.Value("codon_start"))
 	if err != nil || codon_start < 1 || codon_start > 3 || codon_start > len(temp) {
-		return Region{}, errors.New("Genbank CDS feature has an invalid \"codon_start\" attibute: " + f.Value("codon_start"))
+		return Region{}, errors.New(label + ": invalid /codon_start " + strconv.Quote(f.Value("codon_start")))
 	}
-	r.Positions, err = codingPositions(temp, codon_start-1)
+	partial5, partial3, err := f.Location.Partial()
 	if err != nil {
-		return Region{}, err
+		return Region{}, fmt.Errorf("%s: %w", label, err)
+	}
+	r.Partial5 = partial5
+	r.Positions, err = codingPositions(temp, codon_start-1, partial3)
+	if err != nil {
+		return Region{}, fmt.Errorf("%s: %w", label, err)
 	}
 	if len(r.Translation) < len(r.Positions)/3 {
-		return Region{}, errors.New("Genbank CDS feature \"" + r.Name + "\": the translation is shorter than the CDS")
+		return Region{}, errors.New(label + ": its /translation is shorter than the CDS")
+	}
+	// the start codons of the CDS's genetic code (getAAsPair reads them as M where the reference's own
+	// first codon is not ATG, as in its /translation, so a kept GTG start in a bacterial CDS is no change);
+	// a genetic code that is not known gets none
+	table := 1
+	if f.HasAttribute("transl_table") {
+		var ok bool
+		table, err = strconv.Atoi(f.Value("transl_table"))
+		if r.Code, ok = alphabet.GeneticCode(table); err != nil || !ok {
+			io.WriteString(gfio.Stderr, "warning: "+label+": unknown /transl_table "+strconv.Quote(f.Value("transl_table"))+", translated with the standard code\n")
+			table = 0
+		}
+	}
+	if codon_start == 1 && r.Translation[0] == 'M' && !partial5 {
+		r.StartCodons = startCodons[table]
 	}
 
 	r.Start = slices.Min(r.Positions)
@@ -505,7 +624,7 @@ func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 
 	reverse, err := f.Location.IsReverse()
 	if err != nil {
-		return Region{}, err
+		return Region{}, fmt.Errorf("%s: %w", label, err)
 	}
 	r.Strand = 1
 	if reverse {
@@ -513,6 +632,27 @@ func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 	}
 
 	return r, nil
+}
+
+// genbankCDSLabel names a CDS in messages: genbank CDS, its name (genbankCDSName, if it has one) and its
+// location, e.g. genbank CDS "V/P" at 1979..3153
+func genbankCDSLabel(f genbank.GenbankFeature) string {
+	label := "genbank CDS"
+	if name := genbankCDSName(f); name != "" {
+		label += " " + strconv.Quote(name)
+	}
+	return label + " at " + strings.TrimSpace(f.Location.String())
+}
+
+// genbankCDSName is the name a CDS is reported under: its /gene, or else its /locus_tag, or else its
+// /protein_id (the first with a non-empty value), or "" if it has none of them
+func genbankCDSName(f genbank.GenbankFeature) string {
+	for _, q := range []string{"gene", "locus_tag", "protein_id"} {
+		if v := f.Value(q); v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // get a single slice of intergenic positions after parsing genbank or gff for protein-coding regions
@@ -556,6 +696,45 @@ func indelInSpan(indels []Variant, start, stop int) bool {
 	}
 	return false
 }
+
+// Kinds is a set of the kinds of mutation (aa, nuc, ins, del, as in Variant.Changetype) to report
+type Kinds uint8
+
+// The kinds of mutation, and all of them
+const (
+	KindAA Kinds = 1 << iota
+	KindNuc
+	KindIns
+	KindDel
+	AllKinds = KindAA | KindNuc | KindIns | KindDel
+)
+
+// kindNames are the names of the kinds of mutation, as --type takes them and as Variant.Changetype has them
+var kindNames = map[string]Kinds{"aa": KindAA, "nuc": KindNuc, "ins": KindIns, "del": KindDel}
+
+// ParseKinds is the set of kinds named (each "aa", "nuc", "ins" or "del", with any spaces around it), or
+// AllKinds if none are; any other name, or an empty one, is an error
+func ParseKinds(names []string) (Kinds, error) {
+	if len(names) == 0 {
+		return AllKinds, nil
+	}
+	var k Kinds
+	for _, n := range names {
+		n = strings.TrimSpace(n)
+		if n == "" {
+			return 0, errors.New("--type has an empty value (a stray comma?)")
+		}
+		kind, ok := kindNames[n]
+		if !ok {
+			return 0, errors.New("--type must be aa, nuc, ins or del (or several of them), got " + strconv.Quote(n))
+		}
+		k |= kind
+	}
+	return k, nil
+}
+
+// has reports whether the set includes the kind of mutation changetype (a Variant.Changetype)
+func (k Kinds) has(changetype string) bool { return k&kindNames[changetype] != 0 }
 
 // outsideRange reports whether a variant has no reference base in start..end: the bases of its codon for
 // an amino acid change, the deleted bases for a deletion, and its position otherwise (for an insertion,
@@ -636,13 +815,13 @@ func GetVariantsPair(ref, query []byte, refID, queryID string, idx int, cdsregio
 
 // FormatVariant returns a string representation of a single mutation, the format
 // of which varies given its type (aa/nuc/indel)
-func FormatVariant(v Variant, appendSNP bool) (string, error) {
-	b, err := appendVariant(nil, &v, appendSNP)
+func FormatVariant(v Variant, appendNuc bool) (string, error) {
+	b, err := appendVariant(nil, &v, appendNuc)
 	return string(b), err
 }
 
 // appendVariant appends FormatVariant's representation of *v to b
-func appendVariant(b []byte, v *Variant, appendSNP bool) ([]byte, error) {
+func appendVariant(b []byte, v *Variant, appendNuc bool) ([]byte, error) {
 	switch v.Changetype {
 	case "del", "ins":
 		b = append(append(b, v.Changetype...), ':')
@@ -654,7 +833,7 @@ func appendVariant(b []byte, v *Variant, appendSNP bool) ([]byte, error) {
 	case "aa":
 		b = append(append(append(append(b, "aa:"...), v.Feature...), ':'), v.RefAl...)
 		b = append(strconv.AppendInt(b, int64(v.Residue), 10), v.QueAl...)
-		if appendSNP {
+		if appendNuc {
 			b = append(append(append(b, '('), v.SNPs...), ')')
 		}
 	default:
@@ -667,23 +846,26 @@ func appendVariant(b []byte, v *Variant, appendSNP bool) ([]byte, error) {
 type LineWriter struct {
 	w          io.Writer
 	start, end int
-	appendSNP  bool
+	kinds      Kinds // the kinds of mutation written
+	appendNuc  bool
 	groupAA    bool
 	refID      string
+	sep        byte       // the delimiter (gfio.Comma or gfio.Tab)
 	buf        []byte     // the line being written, reused (Write is called from one goroutine at a time)
+	field      []byte     // the mutations field being written, reused
 	groups     []*Variant // the grouped entries to write on the line (any of their entries in range), reused
 	written    []*Variant // and those written so far, reused
 }
 
-// NewLineWriter writes the CSV header to w and returns a LineWriter that writes to w. Only mutations
-// within start..end (either may be -1 for no limit) are written, and the reference itself (the
+// NewLineWriter writes the header to w and returns a LineWriter that writes to w, with delimiter sep. Only mutations
+// of the kinds given, within start..end (either may be -1 for no limit), are written, and the reference itself (the
 // record named refID) is not. With groupAA, the amino acid changes from one indel window are written as one
 // entry (see Variant.Group).
-func NewLineWriter(w io.Writer, start, end int, appendSNP, groupAA bool, refID string) (*LineWriter, error) {
-	if _, err := w.Write([]byte("query,mutations\n")); err != nil {
+func NewLineWriter(w io.Writer, sep byte, start, end int, kinds Kinds, appendNuc, groupAA bool, refID string) (*LineWriter, error) {
+	if err := gfio.WriteRow(w, sep, "query", "mutations"); err != nil {
 		return nil, err
 	}
-	return &LineWriter{w: w, start: start, end: end, appendSNP: appendSNP, groupAA: groupAA, refID: refID}, nil
+	return &LineWriter{w: w, sep: sep, start: start, end: end, kinds: kinds, appendNuc: appendNuc, groupAA: groupAA, refID: refID}, nil
 }
 
 // Write writes one query's mutations.
@@ -691,11 +873,11 @@ func (lw *LineWriter) Write(AS AnnoStructs) error {
 	if AS.Queryname == lw.refID {
 		return nil
 	}
-	b := append(append(lw.buf[:0], AS.Queryname...), ',')
+	b := lw.field[:0]
 	first := true
 	// a grouped entry is written, at its first entry, if any of its entries is in range
 	lw.groups, lw.written = lw.groups[:0], lw.written[:0]
-	if lw.groupAA {
+	if lw.groupAA && lw.kinds.has("aa") {
 		for i := range AS.Vs {
 			if g := AS.Vs[i].Group; g != nil && !outsideRange(&AS.Vs[i], lw.start, lw.end) && !slices.Contains(lw.groups, g) {
 				lw.groups = append(lw.groups, g)
@@ -710,7 +892,7 @@ func (lw *LineWriter) Write(AS AnnoStructs) error {
 			}
 			lw.written = append(lw.written, v.Group)
 			v = v.Group
-		} else if outsideRange(v, lw.start, lw.end) {
+		} else if outsideRange(v, lw.start, lw.end) || !lw.kinds.has(v.Changetype) {
 			continue
 		}
 		if !first {
@@ -718,11 +900,14 @@ func (lw *LineWriter) Write(AS AnnoStructs) error {
 		}
 		first = false
 		var err error
-		if b, err = appendVariant(b, v, lw.appendSNP); err != nil {
+		if b, err = appendVariant(b, v, lw.appendNuc); err != nil {
 			return err
 		}
 	}
-	lw.buf = append(b, '\n')
+	lw.field = b
+	line := gfio.AppendField(lw.buf[:0], AS.Queryname, lw.sep)
+	line = gfio.AppendField(append(line, lw.sep), lw.field, lw.sep)
+	lw.buf = append(line, '\n')
 	_, err := lw.w.Write(lw.buf)
 	return err
 }
@@ -730,23 +915,25 @@ func (lw *LineWriter) Write(AS AnnoStructs) error {
 // Aggregator counts how many queries have each mutation, and writes their frequencies.
 type Aggregator struct {
 	w          io.Writer
+	sep        byte // the delimiter (gfio.Comma or gfio.Tab)
 	start, end int
-	appendSNP  bool
+	kinds      Kinds // the kinds of mutation counted
+	appendNuc  bool
 	groupAA    bool
 	refID      string
 	counts     map[Variant]float64
 	n          float64
 }
 
-// NewAggregator writes the CSV header to w and returns an Aggregator that will write to w. Only
-// mutations within start..end (either may be -1 for no limit) are counted, and the reference itself
+// NewAggregator writes the header to w and returns an Aggregator that will write to w, with delimiter sep. Only
+// mutations of the kinds given, within start..end (either may be -1 for no limit), are counted, and the reference itself
 // (the record named refID) is not counted. With groupAA, the amino acid changes from one indel window
 // are counted as one entry (see Variant.Group).
-func NewAggregator(w io.Writer, start, end int, appendSNP, groupAA bool, refID string) (*Aggregator, error) {
-	if _, err := w.Write([]byte("mutation,frequency\n")); err != nil {
+func NewAggregator(w io.Writer, sep byte, start, end int, kinds Kinds, appendNuc, groupAA bool, refID string) (*Aggregator, error) {
+	if err := gfio.WriteRow(w, sep, "mutation", "frequency"); err != nil {
 		return nil, err
 	}
-	return &Aggregator{w: w, start: start, end: end, appendSNP: appendSNP, groupAA: groupAA, refID: refID, counts: make(map[Variant]float64)}, nil
+	return &Aggregator{w: w, sep: sep, start: start, end: end, kinds: kinds, appendNuc: appendNuc, groupAA: groupAA, refID: refID, counts: make(map[Variant]float64)}, nil
 }
 
 // Add counts one query's mutations.
@@ -757,7 +944,7 @@ func (a *Aggregator) Add(AS AnnoStructs) error {
 	a.n++
 	var groups []*Variant
 	for _, v := range AS.Vs {
-		if outsideRange(&v, a.start, a.end) {
+		if outsideRange(&v, a.start, a.end) || !a.kinds.has(v.Changetype) {
 			continue
 		}
 		if a.groupAA && v.Group != nil {
@@ -767,7 +954,7 @@ func (a *Aggregator) Add(AS AnnoStructs) error {
 			groups = append(groups, v.Group)
 			v = *v.Group
 		}
-		rep, err := FormatVariant(v, a.appendSNP)
+		rep, err := FormatVariant(v, a.appendNuc)
 		if err != nil {
 			return err
 		}
@@ -812,8 +999,7 @@ func (a *Aggregator) Write(threshold float64) error {
 		if a.counts[V]/a.n < threshold {
 			continue
 		}
-		_, err := a.w.Write([]byte(V.Representation + "," + strconv.FormatFloat(a.counts[V]/a.n, 'f', 9, 64) + "\n"))
-		if err != nil {
+		if err := gfio.WriteRow(a.w, a.sep, V.Representation, strconv.FormatFloat(a.counts[V]/a.n, 'f', 9, 64)); err != nil {
 			return err
 		}
 	}

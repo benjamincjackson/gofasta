@@ -2,15 +2,15 @@ args: variants --reference-id ref -a ref.gb
 stdin: msa_badnuc.fasta
 exit: 0
 --- stdout
-query,mutations
-q1,nuc:G5A|aa:geneA:I2V
-q2,aa:geneB:R10H|nuc:A100G
-q3,aa:geneA:E4V|del:21:3|aa:geneA:I5-
-q4,nuc:C30R
-q5,aa:geneA:Y14H
-q6,nuc:G5A|aa:geneA:I2V
-q7,aa:geneA:I2V|nuc:T40C|nuc:C115T
-q8,
+query	mutations
+q1	nuc:G5A|aa:geneA:I2V
+q2	aa:geneB:R10H|nuc:A100G
+q3	aa:geneA:E4V|del:21:3|aa:geneA:I5-
+q4	nuc:C30R
+q5	aa:geneA:Y14H
+q6	nuc:G5A|aa:geneA:I2V
+q7	aa:geneA:I2V|nuc:T40C|nuc:C115T
+q8	
 --- stderr
-warning: skipping badnuc (record 4): invalid nucleotide in fasta record ("J")
-warning: skipped 1 of 10 records
+gofasta variants: warning: skipping badnuc (record 4): invalid nucleotide in fasta record ("J")
+gofasta variants: warning: skipped 1 of 10 records

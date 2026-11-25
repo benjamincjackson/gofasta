@@ -39,7 +39,7 @@ func revComp(s string) string {
 }
 
 // callPair runs GetVariantsPair on one pairwise alignment and returns the formatted variants
-func callPair(t *testing.T, refRow, queRow string, r Region, appendSNP bool) string {
+func callPair(t *testing.T, refRow, queRow string, r Region, appendNuc bool) string {
 	t.Helper()
 	EA := encoding.MakeEncodingArray()
 	ref, que := []byte(refRow), []byte(queRow)
@@ -58,7 +58,7 @@ func callPair(t *testing.T, refRow, queRow string, r Region, appendSNP bool) str
 	}
 	out := make([]string, 0)
 	for _, v := range AS.Vs {
-		s, err := FormatVariant(v, appendSNP)
+		s, err := FormatVariant(v, appendNuc)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -119,7 +119,7 @@ func TestInFrameIndelAAsPlusStrand(t *testing.T) {
 	}
 }
 
-// --append-snps gives the nucleotide indels (and SNPs) behind an amino acid change caused by an indel
+// --append-nuc gives the nucleotide indels (and SNPs) behind an amino acid change caused by an indel
 func TestInFrameIndelAAsAppendSNPs(t *testing.T) {
 	r := plusCDS()
 	ref := aaIndelRef

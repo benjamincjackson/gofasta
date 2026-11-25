@@ -25,7 +25,8 @@ type alignPair struct {
 	query     []byte
 	refname   string
 	queryname string
-	idx       int // for retaining input order in the output
+	idx       int      // for retaining input order in the output
+	notes     []string // messages for stderr from building it, written in input order (see samSource.note)
 }
 
 // insertionOccurence stores information about a single insertion from cigars in a block of SAM records,
@@ -92,13 +93,16 @@ func ToPairAlign(samIn, ref io.Reader, outpath string, wrap int, trimStart int, 
 		if err != nil {
 			return alignPair{}, pipeline.Named(group.records[0].Name, err)
 		}
+		for _, n := range pair.notes {
+			src.note(group.idx, n)
+		}
 		if trim {
 			pair = trimAlignment(pair, trimStart, trimEnd)
 		}
 		return pair, nil
 	}
 
-	h := pipeline.NewHandler(strict, os.Stderr, queryNoun, write)
+	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, write)
 	sink := h.Sink
 	if !gfio.IsStdout(outpath) {
 		sink = oneFilePerName(sink)
@@ -139,7 +143,7 @@ func wrap(seq string, width int) string {
 func writePairToFile(p string, AP alignPair, wrapWidth int, omitRef bool) (err error) {
 	name, cut := pairFileName(AP.queryname)
 	if cut {
-		fmt.Fprintf(os.Stderr, "Filename too long, truncating \"%s\" to: \"%s\"\n", strings.ReplaceAll(AP.queryname, "/", "_"), strings.TrimSuffix(name, ".fasta"))
+		fmt.Fprintf(gfio.Stderr, "warning: filename too long, truncating \"%s\" to: \"%s\"\n", strings.ReplaceAll(AP.queryname, "/", "_"), strings.TrimSuffix(name, ".fasta"))
 	}
 	f, err := os.Create(path.Join(p, name))
 	if err != nil {
@@ -180,6 +184,26 @@ func blockToPairwiseAlignment(group samRecords, ref []byte, omitIns bool) (align
 	qname := group.records[0].Name
 	refname := group.refName
 
+	// in one row where the records do not overlap (as after resolveOverlaps), so that a query split over many
+	// records of a long genome needs the memory of one row, not one per record; otherwise one row per record,
+	// merged column by column
+	row, insertions, ok, err := paintRecords(group.records, len(ref))
+	if err != nil {
+		return alignPair{}, err
+	}
+	if ok {
+		pair := pairFromPainted(ref, row, insertions, omitIns)
+		pair.refname, pair.queryname, pair.idx = refname, qname, group.idx
+		return pair, nil
+	}
+	return pairFromRows(group, ref, omitIns)
+}
+
+// pairFromRows is blockToPairwiseAlignment with one row per record (alignRecord), merged column by column,
+// which is right for any block of records, overlapping or not
+func pairFromRows(group samRecords, ref []byte, omitIns bool) (alignPair, error) {
+	qname := group.records[0].Name
+	refname := group.refName
 	if omitIns {
 		Q := make([][]byte, 0, len(group.records))
 		for _, line := range group.records {
@@ -189,8 +213,8 @@ func blockToPairwiseAlignment(group samRecords, ref []byte, omitIns bool) (align
 			}
 			Q = append(Q, seq)
 		}
-		Qflat := swapInNs(checkAndGetFlattenedSeq(Q, qname))
-		return alignPair{ref: ref, query: Qflat, refname: refname, queryname: qname, idx: group.idx}, nil
+		Qflat, notes := checkAndGetFlattenedSeq(Q, qname)
+		return alignPair{ref: ref, query: swapInNs(Qflat), refname: refname, queryname: qname, idx: group.idx, notes: notes}, nil
 	}
 
 	refRows := make([][]byte, len(group.records))
@@ -207,6 +231,34 @@ func blockToPairwiseAlignment(group samRecords, ref []byte, omitIns bool) (align
 	pair.queryname = qname
 	pair.idx = group.idx
 	return pair, nil
+}
+
+// pairFromPainted is the pairwise alignment of ref with a query row built by paintRecords and its
+// insertions: without insertions (omitIns), the row as it is; with them, each insertion's columns before the
+// reference base at its start ('-' in the reference), in order, as blockToSeqPair lays them out. Positions
+// no record covers are N. With insertions kept, the reference row is always a new slice, as callers may
+// change it (sam variants encodes it in place); without, it is ref itself.
+func pairFromPainted(ref, row []byte, insertions []insertedBases, omitIns bool) alignPair {
+	if omitIns {
+		return alignPair{ref: ref, query: swapInNs(row)}
+	}
+	total := 0
+	for _, ins := range insertions {
+		total += len(ins.bases)
+	}
+	R := make([]byte, 0, len(ref)+total)
+	Q := make([]byte, 0, len(ref)+total)
+	p := 0
+	for _, ins := range insertions {
+		R = append(R, ref[p:ins.start]...)
+		Q = append(Q, row[p:ins.start]...)
+		p = ins.start
+		R = appendGaps(R, len(ins.bases))
+		Q = append(Q, ins.bases...)
+	}
+	R = append(R, ref[p:]...)
+	Q = append(Q, row[p:]...)
+	return alignPair{ref: R, query: swapInNs(Q)}
 }
 
 // blockToSeqPair merges the aligned rows of one query's sam records (refRows[i] and queRows[i] from
@@ -227,8 +279,9 @@ func blockToSeqPair(refRows, queRows [][]byte, records []samfile.Record, ref []b
 	for _, row := range refRows {
 		width = max(width, len(row))
 	}
-	R := checkAndGetFlattenedSeq(padTo(refRows, width), "reference")
-	Q := checkAndGetFlattenedSeq(padTo(queRows, width), records[0].Name)
+	R, notes := checkAndGetFlattenedSeq(padTo(refRows, width), "reference")
+	Q, qnotes := checkAndGetFlattenedSeq(padTo(queRows, width), records[0].Name)
+	notes = append(notes, qnotes...)
 
 	// extend the alignment to the reference length plus the total length of the insertions
 	totalInsertionLength := 0
@@ -240,7 +293,7 @@ func blockToSeqPair(refRows, queRows [][]byte, records []samfile.Record, ref []b
 		R = append(R, ref[len(ref)-diff:]...)
 	}
 
-	return alignPair{ref: R, query: swapInNs(Q)}
+	return alignPair{ref: R, query: swapInNs(Q), notes: notes}
 }
 
 // blockInsertions returns every insertion in records, sorted by the reference position it follows. The

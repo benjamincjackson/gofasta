@@ -50,7 +50,7 @@ ATGCTT
 	TRnofill := false
 	TRdistpush := 0
 
-	err := TopRanking(query, target, ref, out, table,
+	err := TopRanking(query, target, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,
@@ -70,7 +70,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide2
 	ref = bytes.NewReader(refData)
 	query = bytes.NewReader(queryData)
 	queryList := new(bytes.Buffer)
-	err = List(ref, query, queryList, 1, true)
+	err = List(ref, query, queryList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -78,7 +78,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide2
 	ref = bytes.NewReader(refData)
 	target = bytes.NewReader(targetData)
 	targetList := new(bytes.Buffer)
-	err = List(ref, target, targetList, 1, true)
+	err = List(ref, target, targetList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -87,7 +87,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide2
 	ttype = "csv"
 	out = new(bytes.Buffer)
 
-	err = TopRanking(queryList, targetList, ref, out, table,
+	err = TopRanking(queryList, targetList, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,
@@ -145,7 +145,7 @@ ATGCTT
 	TRnofill := false
 	TRdistpush := 0
 
-	err := TopRanking(query, target, ref, out, table,
+	err := TopRanking(query, target, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,
@@ -165,7 +165,7 @@ Query1,TargetSame1,TargetUp2,TargetDown1,TargetSide2
 	ref = bytes.NewReader(refData)
 	query = bytes.NewReader(queryData)
 	queryList := new(bytes.Buffer)
-	err = List(ref, query, queryList, 1, true)
+	err = List(ref, query, queryList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -173,7 +173,7 @@ Query1,TargetSame1,TargetUp2,TargetDown1,TargetSide2
 	ref = bytes.NewReader(refData)
 	target = bytes.NewReader(targetData)
 	targetList := new(bytes.Buffer)
-	err = List(ref, target, targetList, 1, true)
+	err = List(ref, target, targetList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -182,7 +182,7 @@ Query1,TargetSame1,TargetUp2,TargetDown1,TargetSide2
 	ttype = "csv"
 	out = new(bytes.Buffer)
 
-	err = TopRanking(queryList, targetList, ref, out, table,
+	err = TopRanking(queryList, targetList, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,
@@ -240,7 +240,7 @@ ATGCTT
 	TRnofill := false
 	TRdistpush := 2
 
-	err := TopRanking(query, target, ref, out, table,
+	err := TopRanking(query, target, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,
@@ -260,7 +260,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide2;TargetSide1
 	ref = bytes.NewReader(refData)
 	query = bytes.NewReader(queryData)
 	queryList := new(bytes.Buffer)
-	err = List(ref, query, queryList, 1, true)
+	err = List(ref, query, queryList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -268,7 +268,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide2;TargetSide1
 	ref = bytes.NewReader(refData)
 	target = bytes.NewReader(targetData)
 	targetList := new(bytes.Buffer)
-	err = List(ref, target, targetList, 1, true)
+	err = List(ref, target, targetList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -277,7 +277,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide2;TargetSide1
 	ttype = "csv"
 	out = new(bytes.Buffer)
 
-	err = TopRanking(queryList, targetList, ref, out, table,
+	err = TopRanking(queryList, targetList, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,
@@ -337,7 +337,7 @@ ATNATC
 	TRnofill := false
 	TRdistpush := 0
 
-	err := TopRanking(query, target, ref, out, table,
+	err := TopRanking(query, target, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,
@@ -357,7 +357,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide3;TargetSide1
 	ref = bytes.NewReader(refData)
 	query = bytes.NewReader(queryData)
 	queryList := new(bytes.Buffer)
-	err = List(ref, query, queryList, 1, true)
+	err = List(ref, query, queryList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -365,7 +365,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide3;TargetSide1
 	ref = bytes.NewReader(refData)
 	target = bytes.NewReader(targetData)
 	targetList := new(bytes.Buffer)
-	err = List(ref, target, targetList, 1, true)
+	err = List(ref, target, targetList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -374,7 +374,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide3;TargetSide1
 	ttype = "csv"
 	out = new(bytes.Buffer)
 
-	err = TopRanking(queryList, targetList, ref, out, table,
+	err = TopRanking(queryList, targetList, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,
@@ -434,7 +434,7 @@ ATNATC
 	TRnofill := false
 	TRdistpush := 0
 
-	err := TopRanking(query, target, ref, out, table,
+	err := TopRanking(query, target, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,
@@ -454,7 +454,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide1
 	ref = bytes.NewReader(refData)
 	query = bytes.NewReader(queryData)
 	queryList := new(bytes.Buffer)
-	err = List(ref, query, queryList, 1, true)
+	err = List(ref, query, queryList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -462,7 +462,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide1
 	ref = bytes.NewReader(refData)
 	target = bytes.NewReader(targetData)
 	targetList := new(bytes.Buffer)
-	err = List(ref, target, targetList, 1, true)
+	err = List(ref, target, targetList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -471,7 +471,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide1
 	ttype = "csv"
 	out = new(bytes.Buffer)
 
-	err = TopRanking(queryList, targetList, ref, out, table,
+	err = TopRanking(queryList, targetList, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,
@@ -529,7 +529,7 @@ ATGCTT
 	TRnofill := false
 	TRdistpush := 0
 
-	err := TopRanking(query, target, ref, out, table,
+	err := TopRanking(query, target, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,
@@ -548,7 +548,7 @@ Query1,TargetSame1_dist0,TargetUp2_dist1,TargetDown1_dist1,
 	ref = bytes.NewReader(refData)
 	query = bytes.NewReader(queryData)
 	queryList := new(bytes.Buffer)
-	err = List(ref, query, queryList, 1, true)
+	err = List(ref, query, queryList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -556,7 +556,7 @@ Query1,TargetSame1_dist0,TargetUp2_dist1,TargetDown1_dist1,
 	ref = bytes.NewReader(refData)
 	target = bytes.NewReader(targetData)
 	targetList := new(bytes.Buffer)
-	err = List(ref, target, targetList, 1, true)
+	err = List(ref, target, targetList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -565,7 +565,7 @@ Query1,TargetSame1_dist0,TargetUp2_dist1,TargetDown1_dist1,
 	ttype = "csv"
 	out = new(bytes.Buffer)
 
-	err = TopRanking(queryList, targetList, ref, out, table,
+	err = TopRanking(queryList, targetList, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,
@@ -625,7 +625,7 @@ ATGCTT
 	TRnofill := false
 	TRdistpush := 2
 
-	err := TopRanking(query, target, ref, out, table,
+	err := TopRanking(query, target, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,
@@ -644,7 +644,7 @@ Query1,TargetSame1_dist0,TargetUp2_dist1;TargetUp1_dist2,TargetDown1_dist1,Targe
 	ref = bytes.NewReader(refData)
 	query = bytes.NewReader(queryData)
 	queryList := new(bytes.Buffer)
-	err = List(ref, query, queryList, 1, true)
+	err = List(ref, query, queryList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -652,7 +652,7 @@ Query1,TargetSame1_dist0,TargetUp2_dist1;TargetUp1_dist2,TargetDown1_dist1,Targe
 	ref = bytes.NewReader(refData)
 	target = bytes.NewReader(targetData)
 	targetList := new(bytes.Buffer)
-	err = List(ref, target, targetList, 1, true)
+	err = List(ref, target, targetList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -661,7 +661,7 @@ Query1,TargetSame1_dist0,TargetUp2_dist1;TargetUp1_dist2,TargetDown1_dist1,Targe
 	ttype = "csv"
 	out = new(bytes.Buffer)
 
-	err = TopRanking(queryList, targetList, ref, out, table,
+	err = TopRanking(queryList, targetList, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,
@@ -719,7 +719,7 @@ ATGCTT
 	TRnofill := false
 	TRdistpush := 0
 
-	err := TopRanking(query, target, ref, out, table,
+	err := TopRanking(query, target, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,
@@ -742,7 +742,7 @@ Query1,side,2,TargetSide2
 	ref = bytes.NewReader(refData)
 	query = bytes.NewReader(queryData)
 	queryList := new(bytes.Buffer)
-	err = List(ref, query, queryList, 1, true)
+	err = List(ref, query, queryList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -750,7 +750,7 @@ Query1,side,2,TargetSide2
 	ref = bytes.NewReader(refData)
 	target = bytes.NewReader(targetData)
 	targetList := new(bytes.Buffer)
-	err = List(ref, target, targetList, 1, true)
+	err = List(ref, target, targetList, ',', 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -759,7 +759,7 @@ Query1,side,2,TargetSide2
 	ttype = "csv"
 	out = new(bytes.Buffer)
 
-	err = TopRanking(queryList, targetList, ref, out, table,
+	err = TopRanking(queryList, targetList, ref, out, ',', table,
 		qtype, ttype, ignoreArray,
 		TRsizetotal, TRsizeup, TRsizedown, TRsizeside, TRsizesame,
 		TRdistall, TRdistup, TRdistdown, TRdistside,

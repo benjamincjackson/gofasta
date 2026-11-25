@@ -1,0 +1,13 @@
+args: variants -q msa.fasta --reference-id ref -a ref.gb --type aa --append-nuc
+exit: 0
+--- stdout
+query	mutations
+q1	aa:geneA:I2V(nuc:A14G)
+q2	aa:geneB:R10H(nuc:C80T)
+q3	aa:geneA:E4V(del:21:3)|aa:geneA:I5-(del:21:3)
+q4	
+q5	aa:geneA:Y14H(nuc:T50C)
+q6	aa:geneA:I2V(nuc:A14G)
+q7	aa:geneA:I2V(nuc:A14G)
+q8	
+--- stderr

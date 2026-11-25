@@ -1,7 +1,7 @@
 args: variants -q msa_ins.fasta --reference-id ref -a ref.gb
 exit: 0
 --- stdout
-query,mutations
-i1,aa:geneA:11K|ins:44:3
-i2,aa:geneB:I7V
+query	mutations
+i1	aa:geneA:11K|ins:44:3
+i2	aa:geneB:I7V
 --- stderr

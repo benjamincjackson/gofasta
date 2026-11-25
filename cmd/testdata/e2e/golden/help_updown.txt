@@ -8,7 +8,7 @@ Usage:
   gofasta updown [command]
 
 Available Commands:
-  list        Generate input CSV files for gofasta updown topranking
+  list        Generate input files for gofasta updown topranking
   topranking  Get pseudo-phylogenetic-tree-aware neighbours by genetic distance from alignments
 
 Flags:

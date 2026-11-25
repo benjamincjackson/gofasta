@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/pflag"
@@ -30,11 +31,46 @@ Jackson B (2022). gofasta: command-line utilities for genomic epidemiology resea
 https://doi.org/10.1093/bioinformatics/btac424`,
 		Version: "2.0.0pre",
 	}
-	root.AddCommand(newClosestCmd(), newSNPsCmd(), newVariantsCmd(), newSamCmd(), newUpdownCmd(), newLicencesCmd())
+	root.AddCommand(newClosestCmd(), newVariantsCmd(), newSamCmd(), newUpdownCmd(), newLicencesCmd())
 	root.CompletionOptions.DisableDefaultCmd = true
 	requiredFlagsFirst(root)
 	silenceUsageOnceRunning(root)
+	noArguments(root)
+	prefixMessages(root)
+	root.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
+		gfio.SetStderrPrefix(cmd.CommandPath() + ": ")
+		return nil
+	}
 	return root
+}
+
+// noArguments makes each command that does the work (one without subcommands) reject positional arguments:
+// every input is given with a flag, so an argument is a mistake (a forgotten flag name, or a list of values
+// written with spaces, as in "--type aa del"), which would otherwise be ignored
+func noArguments(c *cobra.Command) {
+	for _, sub := range c.Commands() {
+		noArguments(sub)
+	}
+	if c.HasSubCommands() {
+		return
+	}
+	c.Args = func(cmd *cobra.Command, args []string) error {
+		if len(args) > 0 {
+			return errors.New("unexpected argument " + strconv.Quote(args[0]) + " (every input is given with a flag)")
+		}
+		return nil
+	}
+}
+
+// prefixMessages starts each error message cobra writes with the command's name, as typed in full (the
+// canonical names, not aliases: "gofasta sam toMultiAlign: error: ..."), so that, when several commands write
+// to one terminal, as in a pipeline, each line says which wrote it. Usage text that follows an error is not
+// prefixed. The commands' other messages are prefixed likewise through gfio.Stderr (see newRootCmd).
+func prefixMessages(c *cobra.Command) {
+	c.SetErrPrefix(c.CommandPath() + ": error:")
+	for _, sub := range c.Commands() {
+		prefixMessages(sub)
+	}
 }
 
 // requiredFlagsFirst makes each command with a PreRunE check its required flags (MarkFlagRequired), and

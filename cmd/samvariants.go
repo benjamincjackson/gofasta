@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"io"
 
 	"github.com/spf13/cobra"
@@ -35,7 +36,9 @@ stdout.
 
 --reference should be the same sequence that was used to make the --samfile alignment, and should be in the
 same coordinates as the annotation (--annotation, --genbank or --gff). You don't have to provide a file to
---reference if your annotation has the fasta record in it.
+--reference if your annotation has the fasta record in it. Without an annotation, --reference is required, and
+the changes are reported as nuc:, del: and ins: only, as gofasta variants does without one:
+	gofasta sam variants -s aligned.sam -r reference.fasta -o variants.tsv
 
 gff-format annotations must be valid version 3 files. See github.com/virus-evolution/gofasta for more details
 of the format.
@@ -45,8 +48,9 @@ of the format.
 		PreRunE: func(cmd *cobra.Command, args []string) error {
 			return firstError(
 				intAtLeast(cmd, 0, "threads"),
-				checkVariantsOutputFlags(cmd),
-				checkAnnotationFlags(cmd, true),
+				checkVariantsOutputFlags(cmd, o.csv),
+				checkAnnotationFlags(cmd, false),
+				referenceWithoutAnnotation(cmd, o.annotationOptions),
 				outputNotInput(cmd, "outfile", "samfile", "reference", "annotation", "genbank", "gff"),
 			)
 		},
@@ -69,11 +73,15 @@ of the format.
 				refFromFile = true
 			}
 
-			anno, annoSuffix, err := o.annotationOptions.open(cmd)
-			if err != nil {
-				return err
+			var anno io.ReadCloser // without an annotation, the changes are nuc:, del: and ins: only
+			annoSuffix := ""
+			if o.annotationOptions.given(cmd) {
+				anno, annoSuffix, err = o.annotationOptions.open(cmd)
+				if err != nil {
+					return err
+				}
+				defer anno.Close()
 			}
-			defer anno.Close()
 
 			out, err := openOut(cmd, "outfile")
 			if err != nil {
@@ -81,13 +89,13 @@ of the format.
 			}
 			defer gfio.CloseOut(out, &err)
 
-			return sam.Variants(samIn, ref, refFromFile, anno, annoSuffix, out, o.start, o.end, o.aggregate, o.threshold, o.appendSNP, o.groupAA, resolveThreads(o.threads), o.strict)
+			return sam.Variants(samIn, ref, refFromFile, anno, annoSuffix, out, tableDelimiter(cmd, o.csv), o.start, o.end, kinds(o.types), o.aggregate, o.threshold, o.appendNuc, o.groupAA, resolveThreads(o.threads), o.strict)
 		},
 	}
 
 	addSamfileFlag(c)
 	c.Flags().StringVarP(&o.reference, "reference", "r", "", samReferenceUsage)
-	addAnnotationFlags(c, &o.annotationOptions, true)
+	addAnnotationFlags(c, &o.annotationOptions, false)
 	addOutfileFlag(c, "the variants")
 	addVariantsOutputFlags(c, &o.variantsOutputOptions)
 	addStrictFlag(c, &o.strict)
@@ -95,4 +103,13 @@ of the format.
 	c.Flags().SortFlags = false
 
 	return c
+}
+
+// referenceWithoutAnnotation checks that --reference is given if no annotation is: the annotation's own
+// sequence can be the reference, but without one there is no other
+func referenceWithoutAnnotation(cmd *cobra.Command, a annotationOptions) error {
+	if !a.given(cmd) && !cmd.Flags().Changed("reference") {
+		return errors.New("without an annotation (--annotation, --genbank or --gff), give the reference with --reference")
+	}
+	return nil
 }

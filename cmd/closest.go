@@ -13,6 +13,7 @@ import (
 
 // closestOptions holds the values of the flags of the command newClosestCmd returns
 type closestOptions struct {
+	csv     bool
 	threads int
 	n       int
 	dist    string
@@ -34,19 +35,20 @@ need to be found amongst a large number of target sequences. The --query alignme
 
 You can find the single closest neighbour like:
 
-	gofasta closest -t 2 --query query.fasta --target target.fasta -o closest.csv
+	gofasta closest -T 2 --query query.fasta --target target.fasta -o closest.csv
 
-and the output will be a CSV format file with the headers query, closest, distance, SNPs.
+and the output will be a table with the headers query, closest, distance, SNPs (comma-separated here, as the
+--outfile name ends in .csv; see --csv).
 
 Or you can find the nearest n neighbours:
 
-	gofasta closest -t 2 -n 1000 --query query.fasta --target target.fasta -o closest.n1000.csv
+	gofasta closest -T 2 -n 1000 --query query.fasta --target target.fasta -o closest.n1000.csv
 
 or you can find all the neighbours a -d distance or less away:
 
-	gofasta closest -t 2 --measure snp -d 5 --query query.fasta --target target.fasta -o closest.d5snps.csv
+	gofasta closest -T 2 --measure snp -d 5 --query query.fasta --target target.fasta -o closest.d5snps.csv
 
-and the default output will be a CSV format file with the headers query, closest.  The 'closest' column is a
+and the default output will be a table with the headers query, closest.  The 'closest' column is a
 ";"-delimited list of neighbours, closest first. Ties for distance are broken by genome completeness.
 
 You can combine -d with -n to find the nearest n neighbours less than or equal to a distance, d.
@@ -62,6 +64,7 @@ between every pair.
 				intAtLeast(cmd, 0, "threads", "number"),
 				limitAtLeast(cmd, 0, "max-dist"),
 				outputNotInput(cmd, "outfile", "query", "target"),
+				tableFormat(cmd, o.csv),
 				measureErr(o.measure),
 			)
 		},
@@ -101,15 +104,16 @@ between every pair.
 			threads := resolveThreads(o.threads)
 
 			if o.n > 0 || dist != -1.0 {
-				return closest.ClosestN(o.n, dist, queryIn, targetIn, measure, closestOut, o.table, threads, o.strict)
+				return closest.ClosestN(o.n, dist, queryIn, targetIn, measure, closestOut, tableDelimiter(cmd, o.csv), o.table, threads, o.strict)
 			}
-			return closest.Closest(queryIn, targetIn, measure, closestOut, threads, o.strict)
+			return closest.Closest(queryIn, targetIn, measure, closestOut, tableDelimiter(cmd, o.csv), threads, o.strict)
 		},
 	}
 
-	c.Flags().String("query", "", "Alignment of sequences to find neighbours for, in fasta format")
-	c.Flags().String("target", "", "Alignment of sequences to search for neighbours in, in fasta format")
+	c.Flags().StringP("query", "q", "", "Alignment of sequences to find neighbours for, in fasta format")
+	c.Flags().StringP("target", "t", "", "Alignment of sequences to search for neighbours in, in fasta format")
 	addOutfileFlag(c, "the closest targets to each query")
+	addCSVFlag(c, &o.csv)
 	c.Flags().StringVarP(&o.measure, "measure", "m", "raw", "Which distance measure to use (raw, snp or tn93)")
 	c.Flags().IntVarP(&o.n, "number", "n", 0, "Return the closest n --target sequences to each query (without --number or --max-dist, the single closest)")
 	c.Flags().StringVarP(&o.dist, "max-dist", "d", "", "Return all the --target sequences this distance or less from each query (inf for no limit)")

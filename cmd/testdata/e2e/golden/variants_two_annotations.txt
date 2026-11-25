@@ -1,7 +1,7 @@
 args: variants -q msa.fasta --reference-id ref -a ref.gb --gff ref.gff
 exit: 1
 --- stderr
-Error: give only one of --annotation, --genbank and --gff
+gofasta variants: error: give only one of --annotation, --genbank and --gff
 Usage:
   gofasta variants [flags]
 
@@ -13,13 +13,15 @@ Flags:
       --genbank string        GenBank annotation file, with any file extension (instead of --annotation)
       --gff string            GFF3 annotation file, with any file extension (instead of --annotation)
   -o, --outfile string        Where to write the variants (default "stdout")
+      --csv                   Write comma-separated values (by default tab-separated, unless --outfile ends in .csv)
       --start int             Only report mutations with a reference base at or after this position
       --end int               Only report mutations with a reference base at or before this position
+      --type strings          Only report these kinds of mutation: aa, nuc, ins, del (comma-separated, or the flag repeated; all by default)
       --aggregate             Report the frequency of each mutation
       --threshold float       If --aggregate, only report mutations with a freq greater than or equal to this value
-      --append-snps           Report the codon's SNPs in parenthesis after each amino acid change
+      --append-nuc            Report, in parentheses after each amino acid change, the nucleotide changes behind it (nuc:, del: or ins:)
       --group-aa              Report the amino acid changes from one indel as one entry (aa:S:HV69-- instead of aa:S:H69-|aa:S:V70-)
       --strict                Stop with an error at the first record that can't be processed, instead of warning and skipping it
-  -t, --threads int           Number of threads (and CPUs) to use (with no flag, all CPUs are used)
+  -T, --threads int           Number of threads (and CPUs) to use (with no flag, all CPUs are used)
   -h, --help                  help for variants
 

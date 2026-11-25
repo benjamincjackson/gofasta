@@ -1,4 +1,4 @@
 args: variants -q msa.fasta --reference-id nosuchref -a ref.gb
 exit: 1
 --- stderr
-Error: Couldn't find --reference-id (nosuchref) in --query
+gofasta variants: error: Couldn't find --reference-id (nosuchref) in --query

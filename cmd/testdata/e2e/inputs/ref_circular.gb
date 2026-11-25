@@ -1,0 +1,14 @@
+LOCUS       ref                      120 bp    RNA     circular VRL 12-NOV-2026
+FEATURES             Location/Qualifiers
+     CDS             join(101..120,1..31)
+                     /gene="geneA"
+                     /codon_start=1
+                     /translation="MISEIRSVCIATCYIR"
+     CDS             complement(40..78)
+                     /gene="geneB"
+                     /codon_start=1
+                     /translation="MPSSLEIMLRRN"
+ORIGIN
+        1 ggtgtgtatt gcgacttgtt acattcgtta atgaatgctt tagttacgac gaagcatgat
+       61 ctccagtgaa ctcggcatac agtgcgccaa gacagaagct atgatctcag aaatccgatc
+//
