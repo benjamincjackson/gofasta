@@ -37,12 +37,14 @@ type component struct {
 	text    string // the licence text, followed by the upstream notice, if any
 }
 
+// module is a module as the go command's JSON output describes it
 type module struct {
 	Path, Version, Dir string
 	Main               bool
 	Replace            *module
 }
 
+// pkg is a package as go list -json describes it: only the module it belongs to is used
 type pkg struct {
 	Module *module
 }
@@ -111,6 +113,7 @@ func listModules(dir, goos, goarch string, modules map[string]module) error {
 	}
 }
 
+// goEnv returns the value of the go environment variable name, as go env gives it when run in dir
 func goEnv(dir, name string) (string, error) {
 	c := exec.Command("go", "env", name)
 	c.Dir = dir

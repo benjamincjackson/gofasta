@@ -59,7 +59,7 @@ Table of relationships
 
 */
 
-// a resultsStruct contains information about the relationship between one query and one target.
+// resultsStruct is one target as a neighbour of one query
 type resultsStruct struct {
 	qname    string // name of the query
 	qidx     int    // query's position in the input file
@@ -68,17 +68,15 @@ type resultsStruct struct {
 	ambCount int    // number of non-ATGC characters in the target
 }
 
-// an updownCatchmentSubStruct contains an array of resultsStructs which are the current closest neighbours of one query
-// in one direction. The fields maxDist and minAmbig are used when deciding whether or not the next target should replace
-// the last item in catchment
+// updownCatchmentSubStruct holds the closest neighbours so far of one query in one direction. maxDist and minAmbig
+// (the furthest member's distance, and its ambiguities) decide whether the next target replaces the furthest member.
 type updownCatchmentSubStruct struct {
 	catchment []resultsStruct
 	maxDist   int
 	minAmbig  int
-	// nDists    int
 }
 
-// an updownCatchmentStruct contains the current lists of targets in each direction for one query sequence
+// updownCatchmentStruct holds one query's neighbours so far in each direction
 type updownCatchmentStruct struct {
 	qname string
 	qidx  int
@@ -86,13 +84,10 @@ type updownCatchmentStruct struct {
 	up    updownCatchmentSubStruct
 	down  updownCatchmentSubStruct
 	side  updownCatchmentSubStruct
-	// minDistArray [4]int
 }
 
-// a pushCatchmentSubStruct is used to keep a record of the targets at different snp distances away, in case there are no
-// targets under/at the threshold distance defined on the command line and the user wants to expand the search to encompass
-// the closest sequences in any particular direction. catchmentMap is a map with snp-distances as keys, and arrays of
-// resultsStructs as values
+// pushCatchmentSubStruct holds, for --dist-push, the targets beyond one bin's boundary at the smallest SNP distances
+// so far, by distance (catchmentMap), so that the bin can be pushed outwards to them
 type pushCatchmentSubStruct struct {
 	catchmentMap map[int][]resultsStruct
 	nDists       int // how many snp distances in total
@@ -115,7 +110,7 @@ func (nS *updownCatchmentSubStruct) consider(rs resultsStruct, size int) {
 	}
 }
 
-// a search collects the neighbours of one query, one target at a time
+// search collects the neighbours of one query, one target at a time
 type search interface {
 	// add considers a target that is in direction (0,1,2,3 = same,up,down,side) at snp distance
 	add(target updownLine, direction, distance int)
@@ -134,10 +129,12 @@ type catchmentSearch struct {
 	nofill     bool
 }
 
+// bin returns the neighbours in direction (0,1,2,3 = same,up,down,side)
 func (s *catchmentSearch) bin(direction int) *updownCatchmentSubStruct {
 	return [4]*updownCatchmentSubStruct{&s.neighbours.same, &s.neighbours.up, &s.neighbours.down, &s.neighbours.side}[direction]
 }
 
+// add considers target for its direction's bin, if distance is within that bin's limit
 func (s *catchmentSearch) add(target updownLine, direction, distance int) {
 	// if the distance is too big, skip it
 	if distance > s.distArray[direction] {
@@ -146,6 +143,7 @@ func (s *catchmentSearch) add(target updownLine, direction, distance int) {
 	s.bin(direction).consider(resultsStruct{tname: target.id, ambCount: target.ambCount, distance: distance}, s.sizetotal)
 }
 
+// finish sorts each bin and cuts the bins to the sizes balance gives them
 func (s *catchmentSearch) finish() updownCatchmentStruct {
 	var sizeObserved [4]int
 	for direction := range sizeObserved {
@@ -180,6 +178,8 @@ type pushSearch struct {
 	beyond   [4]pushCatchmentSubStruct // the targets at the pushDist smallest distances beyond each boundary
 }
 
+// add keeps target if it is on the polytomy, within its pushed bin's boundary, or among the pushDist smallest
+// distances beyond it
 func (s *pushSearch) add(target updownLine, direction, distance int) {
 	rs := resultsStruct{tname: target.id, ambCount: target.ambCount, distance: distance}
 	switch {
@@ -197,6 +197,8 @@ func (s *pushSearch) add(target updownLine, direction, distance int) {
 	}
 }
 
+// finish fills each pushed bin with the targets within its boundary and, if they are at fewer than pushDist
+// distances, those at the next smallest distances beyond it, each bin sorted by distance
 func (s *pushSearch) finish() updownCatchmentStruct {
 	neighbours := updownCatchmentStruct{qname: s.q.id, qidx: s.q.idx, same: s.same}
 	byDistance(neighbours.same.catchment)
@@ -431,7 +433,7 @@ or to --dist-push`)
 	return sizeArray, distArray, nil
 }
 
-// true false every item in s == 0
+// allZero reports whether every item of s is 0
 func allZero(s []int) bool {
 	for _, n := range s {
 		if n != 0 {
@@ -456,6 +458,7 @@ func pushBoundaries(distArray [4]int) (limit [4]int, pushed [4]bool) {
 	return limit, pushed
 }
 
+// newPushSearch returns a pushSearch for query q (see pushBoundaries for limit and pushed)
 func newPushSearch(q updownLine, pushDist int, limit [4]int, pushed [4]bool) *pushSearch {
 	s := &pushSearch{q: q, pushDist: pushDist, limit: limit, pushed: pushed}
 	for direction := range s.beyond {
@@ -464,6 +467,8 @@ func newPushSearch(q updownLine, pushDist int, limit [4]int, pushed [4]bool) *pu
 	return s
 }
 
+// newCatchmentSearch returns a catchmentSearch for query q, with the bins' sizes and distance limits (a value of
+// math.MaxInt32 is no limit)
 func newCatchmentSearch(q updownLine, sizeArray [4]int, nofill bool, distArray [4]int) *catchmentSearch {
 	s := &catchmentSearch{sizeArray: sizeArray, distArray: distArray, nofill: nofill}
 	s.neighbours = updownCatchmentStruct{qname: q.id, qidx: q.idx}
@@ -476,7 +481,7 @@ func newCatchmentSearch(q updownLine, sizeArray [4]int, nofill bool, distArray [
 	return s
 }
 
-// returns the sum of all the integers in an length-4 array of ints
+// sum4 returns the sum of the four integers of a
 func sum4(a [4]int) int {
 	var t int
 	for _, n := range a {

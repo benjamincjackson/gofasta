@@ -12,6 +12,7 @@ import (
 	"github.com/virus-evolution/gofasta/internal/fasta"
 )
 
+// GFF holds one GFF3 file as ReadGFF reads it: its directives, comments, features and any FASTA section
 type GFF struct {
 	GFF_version     string
 	HeaderLines     []string
@@ -22,6 +23,7 @@ type GFF struct {
 	FASTA           map[string]fasta.Record
 }
 
+// SequenceRegion is a ##sequence-region directive: a seqid and the range of positions it covers
 type SequenceRegion struct {
 	Seqid string
 	Start int // 1-based start position of this region
@@ -40,10 +42,12 @@ var (
 // maxLineLength is the longest line ReadGFF accepts.
 const maxLineLength = 1 << 30
 
+// errorBuilder is err with s (the line or field at fault) appended to its message
 func errorBuilder(err error, s string) error {
 	return errors.New(err.Error() + ": " + s)
 }
 
+// versionStringFromHeader sets GFF_version from the ##gff-version directive, which must be there
 func (g *GFF) versionStringFromHeader() error {
 	for _, line := range g.HeaderLines {
 		if strings.HasPrefix(line, "gff-version") {
@@ -58,6 +62,7 @@ func (g *GFF) versionStringFromHeader() error {
 	return errGFFParsingVersion
 }
 
+// setSequenceRegionsFromHeader adds each ##sequence-region directive to SequenceRegions
 func (g *GFF) setSequenceRegionsFromHeader() error {
 	for _, line := range g.HeaderLines {
 		if strings.HasPrefix(line, "sequence-region") {
@@ -80,6 +85,8 @@ func (g *GFF) setSequenceRegionsFromHeader() error {
 	return nil
 }
 
+// populateIDMap sets IDmap: for each ID attribute, the indices in Features of the lines that have it (one
+// feature can span several lines)
 func (g *GFF) populateIDMap() {
 	g.IDmap = make(map[string][]int)
 	for i, f := range g.Features {
@@ -90,6 +97,7 @@ func (g *GFF) populateIDMap() {
 	}
 }
 
+// featuresOfType returns the features whose type is t
 func (g *GFF) featuresOfType(t string) []Feature {
 	fa := make([]Feature, 0)
 	for _, f := range g.Features {
@@ -100,6 +108,7 @@ func (g *GFF) featuresOfType(t string) []Feature {
 	return fa
 }
 
+// featuresFromID returns the feature lines whose ID attribute is id
 func (g *GFF) featuresFromID(id string) []Feature {
 	fa := make([]Feature, 0)
 	for _, idx := range g.IDmap[id] {
@@ -108,6 +117,7 @@ func (g *GFF) featuresFromID(id string) []Feature {
 	return fa
 }
 
+// Feature is one feature line of a GFF3 file. The field comments are from the GFF3 specification.
 type Feature struct {
 
 	// The ID of the landmark used to establish the coordinate system for the current feature.
@@ -139,8 +149,8 @@ type Feature struct {
 	// The score of the feature, a floating point number. As in earlier versions of the format,
 	// the semantics of the score are ill-defined. It is strongly recommended that E-values be used for
 	// sequence similarity features, and that P-values be used for ab initio gene prediction features.
-	// Score float64
-	Score string // NB this should be float (above)
+	// The score is kept as written (gofasta does not use it).
+	Score string
 
 	// The strand of the feature. + for positive strand (relative to the landmark), - for minus strand,
 	// and . for features that are not stranded. In addition, ? can be used for features whose strandedness is relevant,
@@ -179,6 +189,7 @@ ID; Name; Alias; Parent; Target; Gap; Derives_from; Note; Dbxref; Ontology_term;
 see: https://github.com/The-Sequence-Ontology/Specifications/blob/fe73505276dd324bf6a55773f3413fe2bed47af4/gff3.md
 */
 
+// HasAttribute reports whether the feature has the attribute tag
 func (F *Feature) HasAttribute(tag string) bool {
 	_, ok := F.Attributes[tag]
 	return ok
@@ -254,12 +265,13 @@ func ReadGFF(f io.Reader) (GFF, error) {
 	return gff, nil
 }
 
+// featureFromLine parses a feature line: nine tab-separated columns
 func featureFromLine(l string) (Feature, error) {
 	fields := strings.Split(l, "\t")
 	if len(fields) != 9 {
 		return Feature{}, errors.New("GFF parsing error: wrong number of fields: " + l)
 	}
-	F := Feature{Source: fields[1], Type: fields[2], Score: fields[5]} // TO DO - parse the score properly
+	F := Feature{Source: fields[1], Type: fields[2], Score: fields[5]}
 	var err error
 	if F.Seqid, err = seqidFromField(fields[0]); err != nil {
 		return F, err
@@ -289,6 +301,7 @@ func seqidFromField(f string) (string, error) {
 	return unescape(f), nil
 }
 
+// strandFromField accepts a strand of "+", "-", "." or "?"; l is the line, for the error
 func strandFromField(f, l string) (string, error) {
 	if f == "+" || f == "-" || f == "." || f == "?" {
 		return f, nil

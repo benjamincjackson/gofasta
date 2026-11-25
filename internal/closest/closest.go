@@ -190,15 +190,20 @@ func rawDistance(query, target fasta.EncodedRecord) float64 {
 // zeroLanes sets the top bit of each byte of x that is 0
 func zeroLanes(x uint64) uint64 { return ^(((x & lo7) + lo7) | x) & hi1 }
 
+// disjointLanes sets the top bit of each byte (site) where the encoded bases of a and b have no base in
+// common, so certainly differ
 func disjointLanes(a, b uint64) uint64 { return zeroLanes(a & b & hiN) }
 
+// knownLanes sets the top bit of each byte (site) of a whose base is known for sure (bit 3)
 func knownLanes(a uint64) uint64 { return (a & bit3) << 4 }
 
-// isZero, disjoint and known are the single-site tests, giving 0 or 1
+// isZero is 1 if x is 0, else 0. It, disjoint and known are the single-site tests, giving 0 or 1.
 func isZero(x uint32) uint32 { return (x - 1) >> 31 }
 
+// disjoint is 1 if the encoded bases a and b have no base in common (so certainly differ), else 0
 func disjoint(a, b byte) uint32 { return isZero(uint32(a&b) >> 4) }
 
+// known is 1 if the encoded base a is known for sure, else 0
 func known(a byte) uint32 { return uint32(a>>3) & 1 }
 
 // snpDistance is the number of sites where the bases certainly differ
@@ -215,7 +220,8 @@ func snpDistance(query, target fasta.EncodedRecord) float64 {
 	return float64(n)
 }
 
-// See equation (7) in Tamura K, Nei M. Estimation of the number of nucleotide substitutions in the control region of mitochondrial DNA in humans and chimpanzees.
+// tn93Distance is the Tamura-Nei (TN93) distance between query and target, from the sites where both bases
+// are known for sure. See equation (7) in Tamura K, Nei M. Estimation of the number of nucleotide substitutions in the control region of mitochondrial DNA in humans and chimpanzees.
 // Mol Biol Evol. 1993 May;10(3):512-26. doi: 10.1093/oxfordjournals.molbev.a040023. PMID: 8336541.
 // See also ape: https://github.com/cran/ape/blob/c2fd899f66d6493a80484033772a3418e5d706a4/src/dist_dna.c
 func tn93Distance(query, target fasta.EncodedRecord) float64 {

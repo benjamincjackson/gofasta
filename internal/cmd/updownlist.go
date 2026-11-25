@@ -14,6 +14,7 @@ type updownListOptions struct {
 	strict  bool
 }
 
+// newUpdownListCmd builds the updown list command
 func newUpdownListCmd() *cobra.Command {
 	var o updownListOptions
 	c := &cobra.Command{

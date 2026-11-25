@@ -14,6 +14,7 @@ import (
 //go:embed NOTICE
 var notice string
 
+// main runs the gofasta command named by the arguments, with the licence notices for gofasta licences
 func main() {
 	cmd.Notice = notice
 	cmd.Execute()

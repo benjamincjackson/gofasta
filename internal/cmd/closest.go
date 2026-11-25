@@ -22,6 +22,7 @@ type closestOptions struct {
 	strict  bool
 }
 
+// newClosestCmd builds the closest command
 func newClosestCmd() *cobra.Command {
 	var o closestOptions
 	c := &cobra.Command{
@@ -134,6 +135,7 @@ func closestMeasureName(measure string) (string, error) {
 	return "", errors.New("Couldn't tell which distance --measure / -m to use (choose one of \"raw\", \"snp\" or \"tn93\")")
 }
 
+// measureErr is the error for a --measure that is not one of the distance measures, or nil
 func measureErr(measure string) error {
 	_, err := closestMeasureName(measure)
 	return err

@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// newSamCmd builds the sam command and its subcommands
 func newSamCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "sam",

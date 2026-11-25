@@ -7,14 +7,15 @@ import (
 	"strings"
 )
 
+// locationErr is the error for a location that cannot be parsed
 var locationErr = errors.New("Error parsing Genbank location")
 
-// Genbank location field
+// Location is a feature's location, as written in the GenBank file (for example "complement(join(1..5,9..12))")
 type Location struct {
 	Representation string
 }
 
-// Return the Location's representation as a string
+// String returns the location as written
 func (l Location) String() string {
 	return l.Representation
 }
@@ -23,10 +24,10 @@ func (l Location) String() string {
 // "1..122222222222222222" from allocating all of memory.
 const maxLocationSpan = 100_000_000
 
-// Convert a Genbank location to the list of each genomic position that it spans
-// Positions are 1-based inclusive. Supported are ranges ("5..9", with "<" before a start or ">" before a stop
-// for an end that is partial, "<5..>9"), join(...) and complement(...), nested to a bounded depth. A
-// complemented location lists its positions in reverse order (3' to 5' on the forward strand).
+// GetPositions lists every position, 1-based, that the location spans, in the feature's own direction: a
+// complemented location lists its positions in reverse order (3' to 5' on the forward strand). Supported are
+// ranges ("5..9", with "<" before a start or ">" before a stop for an end that is partial, "<5..>9"),
+// join(...) and complement(...), nested to a bounded depth.
 func (l Location) GetPositions() ([]int, error) {
 	pos, err := parseLocation(strings.TrimSpace(l.Representation), 0, nil)
 	if err != nil || len(pos) == 0 {
@@ -46,7 +47,7 @@ func (l Location) Partial() (fivePrime, threePrime bool, err error) {
 	return marked[pos[0]], marked[pos[len(pos)-1]], nil
 }
 
-// True/false this location is on the reverse strand: its first two positions descend, as they do in
+// IsReverse reports whether the location is on the reverse strand: its first two positions descend, as they do in
 // complement(...), so a forward join across the origin of a circular genome, such as
 // join(9000..9100,1..50), is forward. A single position is forward.
 func (l Location) IsReverse() (bool, error) {
@@ -132,8 +133,8 @@ func posFromRange(s string, marked map[int]bool) ([]int, error) {
 	return pos, nil
 }
 
-// Divides the inside of a join(...) into top level fields separated by commas.
-// Comma-separated fields in subfeatures remain un-split. Unbalanced brackets are an error.
+// splitOnOuterCommas divides the inside of a join(...) into its top-level fields, separated by commas; the
+// commas inside a nested join(...) or complement(...) do not split it. Unbalanced brackets are an error.
 func splitOnOuterCommas(s string) ([]string, error) {
 	fields := make([]string, 0)
 	open, start := 0, 0

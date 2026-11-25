@@ -80,7 +80,10 @@ type LineError struct {
 	Err  error
 }
 
+// Error is the message of the error with the line
 func (e *LineError) Error() string { return e.Err.Error() }
+
+// Unwrap returns the error with the line
 func (e *LineError) Unwrap() error { return e.Err }
 
 // Next returns the next alignment line, skipping blank lines, or io.EOF after the last one. A line that
@@ -149,10 +152,14 @@ func (t CigarType) Consumes() (query, reference int) {
 // CigarOp is one CIGAR operation: its length and type
 type CigarOp uint64
 
+// NewCigarOp returns the CIGAR operation of type t and length n
 func NewCigarOp(t CigarType, n int) CigarOp { return CigarOp(t) | CigarOp(n)<<4 }
 
+// Type returns the operation's type
 func (o CigarOp) Type() CigarType { return CigarType(o & 0xf) }
-func (o CigarOp) Len() int        { return int(o >> 4) }
+
+// Len returns the operation's length
+func (o CigarOp) Len() int { return int(o >> 4) }
 
 // CigarLengths returns the number of reference bases a CIGAR spans and the number of query bases it uses
 func CigarLengths(c []CigarOp) (ref, query int) {

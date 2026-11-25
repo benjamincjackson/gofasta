@@ -40,7 +40,10 @@ type ReadError struct {
 	Err error
 }
 
+// Error is the read error's message
 func (e *ReadError) Error() string { return e.Err.Error() }
+
+// Unwrap returns the read error
 func (e *ReadError) Unwrap() error { return e.Err }
 
 // RecordError is the error of one record that could not be processed, with the record's name.
@@ -49,7 +52,10 @@ type RecordError struct {
 	Err  error
 }
 
+// Error is the record's error's message, without the name (which the caller adds where it reports it)
 func (e *RecordError) Error() string { return e.Err.Error() }
+
+// Unwrap returns the record's error
 func (e *RecordError) Unwrap() error { return e.Err }
 
 // Named attaches a record's name to the error from processing it (nil stays nil).
@@ -74,6 +80,7 @@ type RecordPanicError struct {
 	Stack []byte
 }
 
+// Error is "panic: " and the panic value
 func (p *RecordPanicError) Error() string { return fmt.Sprintf("panic: %v", p.Value) }
 
 // Unwrap returns the panic value if it was an error.
@@ -91,6 +98,7 @@ type PanicError struct {
 	Stack []byte
 }
 
+// Error is the panic value followed by the stack of the goroutine that panicked
 func (p *PanicError) Error() string {
 	return fmt.Sprintf("%v\n\ngoroutine stack at the original panic:\n%s", p.Value, p.Stack)
 }

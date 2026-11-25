@@ -12,6 +12,7 @@ var (
 	compArray     = alphabet.MakeCompArray()     // IUPAC character -> its complement
 )
 
+// makeDecodingBytes returns decodingArray's table as single bytes (0 for a byte that decodes to nothing)
 func makeDecodingBytes() [256]byte {
 	var b [256]byte
 	for i, s := range decodingArray {
