@@ -48,7 +48,6 @@ type Region struct {
 // A Variant is a struct that contains information about one mutation (nuc, amino acid, indel) between
 // reference and query
 type Variant struct {
-	Queryname      string
 	RefAl          string
 	QueAl          string
 	Position       int    // (1-based) genomic location (for an amino acid change, the codon's first base in CDS order)
