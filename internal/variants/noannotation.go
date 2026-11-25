@@ -1,9 +1,9 @@
 package variants
 
 import (
+	"cmp"
 	"encoding/binary"
 	"slices"
-	"strings"
 )
 
 // VariantsNoAnnotation is the changes in query relative to ref (an aligned pair, encoded, which may have
@@ -31,15 +31,15 @@ func getVariantsNoAnnotation(dst []Variant, ref, query []byte) []Variant {
 
 	// the order GetVariantsPair gives: by position, then type. The variants are found in that order except
 	// that an insertion after a SNP's position is found after the SNP, so they are rarely out of order.
-	cmp := func(a, b Variant) int {
+	byPosition := func(a, b Variant) int {
 		if a.Position != b.Position {
 			return a.Position - b.Position
 		}
-		return strings.Compare(a.Changetype, b.Changetype)
+		return cmp.Compare(a.Kind, b.Kind)
 	}
 	for i := 1; i < len(variants); i++ {
-		if a, b := &variants[i-1], &variants[i]; b.Position < a.Position || (b.Position == a.Position && b.Changetype < a.Changetype) {
-			slices.SortStableFunc(variants, cmp)
+		if a, b := &variants[i-1], &variants[i]; b.Position < a.Position || (b.Position == a.Position && b.Kind < a.Kind) {
+			slices.SortStableFunc(variants, byPosition)
 			break
 		}
 	}
@@ -77,7 +77,7 @@ func scanNoAnnotation(ref, query []byte, add func(Variant)) {
 			continue
 		}
 		if insLen > 0 {
-			add(Variant{Changetype: "ins", Position: insAt, Length: insLen})
+			add(Variant{Kind: KindIns, Position: insAt, Length: insLen})
 			insLen = 0
 		}
 		refPos++
@@ -93,20 +93,20 @@ func scanNoAnnotation(ref, query []byte, add func(Variant)) {
 			// a deletion at the start of the alignment with no query base before it is not reported (nor one
 			// at the end with none after it, which is never closed)
 			if delStart > 1 || delAfterBase {
-				add(Variant{Changetype: "del", Position: delStart, Length: delLen})
+				add(Variant{Kind: KindDel, Position: delStart, Length: delLen})
 			}
 			delLen = 0
 		}
 		if (q & r) < 16 {
-			add(Variant{Changetype: "nuc", RefAl: decodingArray[r], QueAl: decodingArray[q], Position: refPos})
+			add(Variant{Kind: KindNuc, RefAl: decodingArray[r], QueAl: decodingArray[q], Position: refPos})
 		}
 	}
 	// a deletion just before an insertion at the end of the alignment is reported (query bases follow it)
 	if delLen > 0 && insLen > 0 && (delStart > 1 || delAfterBase) {
-		add(Variant{Changetype: "del", Position: delStart, Length: delLen})
+		add(Variant{Kind: KindDel, Position: delStart, Length: delLen})
 	}
 	if insLen > 0 {
-		add(Variant{Changetype: "ins", Position: insAt, Length: insLen})
+		add(Variant{Kind: KindIns, Position: insAt, Length: insLen})
 	}
 }
 

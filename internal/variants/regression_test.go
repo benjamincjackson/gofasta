@@ -29,8 +29,8 @@ func TestInsertionPositionAfterEarlierInsertion(t *testing.T) {
 	indels := getIndelsPair(nil, ref, que)
 
 	want := []Variant{
-		{Position: 10, Changetype: "ins", Length: 2},
-		{Position: 20, Changetype: "ins", Length: 2},
+		{Position: 10, Kind: KindIns, Length: 2},
+		{Position: 20, Kind: KindIns, Length: 2},
 	}
 
 	if !reflect.DeepEqual(want, indels) {
@@ -46,7 +46,7 @@ func TestInsertionPositionAtEndOfAlignment(t *testing.T) {
 
 	indels := getIndelsPair(nil, ref, que)
 
-	want := []Variant{{Position: 10, Changetype: "ins", Length: 2}}
+	want := []Variant{{Position: 10, Kind: KindIns, Length: 2}}
 
 	if !reflect.DeepEqual(want, indels) {
 		t.Errorf("end-of-alignment insertion should follow the same convention as mid-sequence insertions\nwant: %+v\ngot:  %+v", want, indels)
@@ -58,15 +58,15 @@ func TestInsertionPositionAtEndOfAlignment(t *testing.T) {
 // remaining fields.
 func TestAggregateOutputOrderIsDeterministic(t *testing.T) {
 	vs := []Variant{
-		{Changetype: "del", Position: 100, Length: 12},
-		{Changetype: "del", Position: 100, Length: 9},
-		{Changetype: "del", Position: 100, Length: 3},
-		{Changetype: "ins", Position: 100, Length: 6},
-		{Changetype: "ins", Position: 100, Length: 3},
-		{Changetype: "aa", Position: 100, Feature: "S", RefAl: "A", QueAl: "G", Residue: 5},
-		{Changetype: "aa", Position: 100, Feature: "N", RefAl: "A", QueAl: "G", Residue: 9},
-		{Changetype: "aa", Position: 100, Feature: "N", RefAl: "A", QueAl: "G", Residue: 3},
-		{Changetype: "aa", Position: 100, Feature: "N", RefAl: "C", QueAl: "G", Residue: 3},
+		{Kind: KindDel, Position: 100, Length: 12},
+		{Kind: KindDel, Position: 100, Length: 9},
+		{Kind: KindDel, Position: 100, Length: 3},
+		{Kind: KindIns, Position: 100, Length: 6},
+		{Kind: KindIns, Position: 100, Length: 3},
+		{Kind: KindAA, Position: 100, Feature: "S", RefAl: "A", QueAl: "G", Residue: 5},
+		{Kind: KindAA, Position: 100, Feature: "N", RefAl: "A", QueAl: "G", Residue: 9},
+		{Kind: KindAA, Position: 100, Feature: "N", RefAl: "A", QueAl: "G", Residue: 3},
+		{Kind: KindAA, Position: 100, Feature: "N", RefAl: "C", QueAl: "G", Residue: 3},
 	}
 
 	want := "mutation,frequency\n" +
@@ -107,9 +107,9 @@ func TestDeletionPositionAfterEarlierInsertion(t *testing.T) {
 	indels := getIndelsPair(nil, ref, que)
 
 	want := []Variant{
-		{Position: 10, Changetype: "ins", Length: 2},
-		{Position: 16, Changetype: "del", Length: 3},
-		{Position: 25, Changetype: "del", Length: 1},
+		{Position: 10, Kind: KindIns, Length: 2},
+		{Position: 16, Kind: KindDel, Length: 3},
+		{Position: 25, Kind: KindDel, Length: 1},
 	}
 	if !reflect.DeepEqual(want, indels) {
 		t.Errorf("want: %+v\ngot:  %+v", want, indels)

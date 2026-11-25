@@ -48,7 +48,7 @@ func getIndelsPair(dst []Variant, ref, query []byte) []Variant {
 			continue
 		}
 		if insOpen {
-			variants = append(variants, Variant{Changetype: "ins", Position: insRefPos, Length: insLength})
+			variants = append(variants, Variant{Kind: KindIns, Position: insRefPos, Length: insLength})
 			insOpen = false
 		}
 		if query[pos] == 244 { // a deletion
@@ -59,7 +59,7 @@ func getIndelsPair(dst []Variant, ref, query []byte) []Variant {
 		} else {
 			if delOpen {
 				if delRefPos != 0 || delAfterBase {
-					variants = append(variants, Variant{Changetype: "del", Position: delRefPos + 1, Length: delLength})
+					variants = append(variants, Variant{Kind: KindDel, Position: delRefPos + 1, Length: delLength})
 				}
 				delOpen = false
 			}
@@ -71,10 +71,10 @@ func getIndelsPair(dst []Variant, ref, query []byte) []Variant {
 	// an insertion at the end of the alignment is reported, and so is a deletion just before it (query bases
 	// follow it); a deletion at the end with no query base after it is not
 	if delOpen && insOpen && (delRefPos != 0 || delAfterBase) {
-		variants = append(variants, Variant{Changetype: "del", Position: delRefPos + 1, Length: delLength})
+		variants = append(variants, Variant{Kind: KindDel, Position: delRefPos + 1, Length: delLength})
 	}
 	if insOpen {
-		variants = append(variants, Variant{Changetype: "ins", Position: insRefPos, Length: insLength})
+		variants = append(variants, Variant{Kind: KindIns, Position: insRefPos, Length: insLength})
 	}
 	return variants
 }
@@ -86,7 +86,7 @@ func getNucsPair(dst []Variant, ref, query []byte, pos []int, offsetRefCoord []i
 	for _, p := range pos {
 		alignPos := (p - 1) + offsetRefCoord[p-1]
 		if (ref[alignPos] & query[alignPos]) < 16 { // check for SNPs
-			variants = append(variants, Variant{Changetype: "nuc", RefAl: decodingArray[ref[alignPos]], QueAl: decodingArray[query[alignPos]], Position: p})
+			variants = append(variants, Variant{Kind: KindNuc, RefAl: decodingArray[ref[alignPos]], QueAl: decodingArray[query[alignPos]], Position: p})
 		}
 	}
 	return variants
@@ -109,7 +109,7 @@ func getAAsPair(dst []Variant, ref, query []byte, region Region, offsetRefCoord 
 		// alignmentPos is the column of a reference base, so the reference is never a gap here: insertions
 		// relative to the reference are not visited.
 		if (query[alignmentPos] & ref[alignmentPos]) < 16 {
-			codonSNPs = append(codonSNPs, Variant{Changetype: "nuc", RefAl: decodingArray[ref[alignmentPos]], QueAl: decodingArray[query[alignmentPos]], Position: refPos})
+			codonSNPs = append(codonSNPs, Variant{Kind: KindNuc, RefAl: decodingArray[ref[alignmentPos]], QueAl: decodingArray[query[alignmentPos]], Position: refPos})
 		}
 		codon[k%3] = decodingByte[query[alignmentPos]]
 		if k < 3 {
@@ -147,7 +147,7 @@ func getAAsPair(dst []Variant, ref, query []byte, region Region, offsetRefCoord 
 				for _, v := range codonSNPs {
 					temp = append(temp, "nuc:"+v.RefAl+strconv.Itoa(v.Position)+v.QueAl)
 				}
-				variants = append(variants, Variant{Changetype: "aa", Feature: region.Name, RefAl: refaa, QueAl: string(rune(aa)), Position: region.Positions[3*aaCounter], Codon: codonPositions(region, aaCounter), Residue: aaCounter + 1, SNPs: strings.Join(temp, ";")})
+				variants = append(variants, Variant{Kind: KindAA, Feature: region.Name, RefAl: refaa, QueAl: string(rune(aa)), Position: region.Positions[3*aaCounter], Codon: codonPositions(region, aaCounter), Residue: aaCounter + 1, SNPs: strings.Join(temp, ";")})
 			} else {
 				variants = append(variants, codonSNPs...)
 			}

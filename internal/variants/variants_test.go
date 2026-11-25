@@ -1507,7 +1507,7 @@ GTGATTTTAATAGCTTCTTAGGAGAATGACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 // A field that contains the delimiter or a double quote is quoted (RFC 4180), with a comma or a tab as the
 // delimiter; other fields are written as they are
 func TestLineWriterQuotesFields(t *testing.T) {
-	vs := []Variant{{Changetype: "nuc", RefAl: "A", QueAl: "T", Position: 5}}
+	vs := []Variant{{Kind: KindNuc, RefAl: "A", QueAl: "T", Position: 5}}
 	for _, tc := range []struct {
 		sep  byte
 		name string
@@ -1551,12 +1551,12 @@ func TestKinds(t *testing.T) {
 	if _, err := ParseKinds([]string{"aa", ""}); err == nil || !strings.Contains(err.Error(), "empty") {
 		t.Errorf("an empty name: got %v, want the empty-value error", err)
 	}
-	del := Variant{Changetype: "del", Position: 21, Length: 3}
+	del := Variant{Kind: KindDel, Position: 21, Length: 3}
 	vs := []Variant{
-		{Changetype: "nuc", RefAl: "G", QueAl: "A", Position: 5},
-		{Changetype: "aa", Feature: "geneA", RefAl: "E", QueAl: "V", Position: 20, Codon: [3]int{20, 21, 22}, Residue: 4, SNPs: "del:21:3"},
+		{Kind: KindNuc, RefAl: "G", QueAl: "A", Position: 5},
+		{Kind: KindAA, Feature: "geneA", RefAl: "E", QueAl: "V", Position: 20, Codon: [3]int{20, 21, 22}, Residue: 4, SNPs: "del:21:3"},
 		del,
-		{Changetype: "ins", Position: 40, Length: 3},
+		{Kind: KindIns, Position: 40, Length: 3},
 	}
 	for _, tc := range []struct {
 		kinds Kinds

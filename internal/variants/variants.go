@@ -54,7 +54,7 @@ type Variant struct {
 	Position       int    // (1-based) genomic location (for an amino acid change, the codon's first base in CDS order)
 	Codon          [3]int // for an amino acid change, the reference positions of the codon, in CDS order
 	Residue        int    // (1-based) amino acid location
-	Changetype     string // one of {nuc,aa,ins,del}
+	Kind           Kinds  // one kind of mutation: KindAA, KindDel, KindIns or KindNuc
 	Feature        string // this should be, for example, the name of the CDS that the thing is in
 	Length         int    // for indels
 	SNPs           string // if this is an amino acid change, what are the snps
@@ -725,12 +725,12 @@ func codes(proteincoding []Region, refLength int) []int {
 // something in a CDS for which this is true, so it is skipped for the others.
 func indelInSpan(indels []Variant, start, stop int) bool {
 	for _, v := range indels {
-		switch v.Changetype {
-		case "del":
+		switch v.Kind {
+		case KindDel:
 			if v.Position <= stop && v.Position+v.Length-1 >= start {
 				return true
 			}
-		case "ins":
+		case KindIns:
 			if v.Position >= start && v.Position <= stop {
 				return true
 			}
@@ -739,19 +739,20 @@ func indelInSpan(indels []Variant, start, stop int) bool {
 	return false
 }
 
-// Kinds is a set of the kinds of mutation (aa, nuc, ins, del, as in Variant.Changetype) to report
+// Kinds is a set of the kinds of mutation (aa, del, ins, nuc); a Variant's Kind has one of them
 type Kinds uint8
 
-// The kinds of mutation, and all of them
+// The kinds of mutation, and all of them. They are in the alphabetical order of their names, so that
+// sorting by Kind sorts by name.
 const (
 	KindAA Kinds = 1 << iota
-	KindNuc
-	KindIns
 	KindDel
-	AllKinds = KindAA | KindNuc | KindIns | KindDel
+	KindIns
+	KindNuc
+	AllKinds = KindAA | KindDel | KindIns | KindNuc
 )
 
-// kindNames are the names of the kinds of mutation, as --type takes them and as Variant.Changetype has them
+// kindNames are the names of the kinds of mutation, as --type takes them and as the output writes them
 var kindNames = map[string]Kinds{"aa": KindAA, "nuc": KindNuc, "ins": KindIns, "del": KindDel}
 
 // ParseKinds is the set of kinds named (each "aa", "nuc", "ins" or "del", with any spaces around it), or
@@ -775,18 +776,18 @@ func ParseKinds(names []string) (Kinds, error) {
 	return k, nil
 }
 
-// has reports whether the set includes the kind of mutation changetype (a Variant.Changetype)
-func (k Kinds) has(changetype string) bool { return k&kindNames[changetype] != 0 }
+// has reports whether the set includes kind
+func (k Kinds) has(kind Kinds) bool { return k&kind != 0 }
 
 // outsideRange reports whether a variant has no reference base in start..end: the bases of its codon for
 // an amino acid change, the deleted bases for a deletion, and its position otherwise (for an insertion,
 // the base it follows). A bound that is not > 0 is not applied, so either bound can be used on its own.
 func outsideRange(v *Variant, start, end int) bool {
 	out := func(pos int) bool { return (start > 0 && pos < start) || (end > 0 && pos > end) }
-	switch v.Changetype {
-	case "aa":
+	switch v.Kind {
+	case KindAA:
 		return out(v.Codon[0]) && out(v.Codon[1]) && out(v.Codon[2])
-	case "del":
+	case KindDel:
 		return (start > 0 && v.Position+v.Length-1 < start) || (end > 0 && v.Position > end)
 	}
 	return out(v.Position)
@@ -856,7 +857,7 @@ func GetVariantsPair(dst []Variant, ref, query []byte, refID, queryID string, id
 		if c := cmp.Compare(a.Position, b.Position); c != 0 {
 			return c
 		}
-		return strings.Compare(a.Changetype, b.Changetype)
+		return cmp.Compare(a.Kind, b.Kind)
 	})
 
 	// there might be duplicates (adjacent, once sorted) if there was a snp in the region of a join()
@@ -872,15 +873,19 @@ func FormatVariant(v Variant, appendNuc bool) (string, error) {
 
 // appendVariant appends FormatVariant's representation of *v to b
 func appendVariant(b []byte, v *Variant, appendNuc bool) ([]byte, error) {
-	switch v.Changetype {
-	case "del", "ins":
-		b = append(append(b, v.Changetype...), ':')
+	switch v.Kind {
+	case KindDel, KindIns:
+		if v.Kind == KindDel {
+			b = append(b, "del:"...)
+		} else {
+			b = append(b, "ins:"...)
+		}
 		b = append(strconv.AppendInt(b, int64(v.Position), 10), ':')
 		b = strconv.AppendInt(b, int64(v.Length), 10)
-	case "nuc":
+	case KindNuc:
 		b = append(append(b, "nuc:"...), v.RefAl...)
 		b = append(strconv.AppendInt(b, int64(v.Position), 10), v.QueAl...)
-	case "aa":
+	case KindAA:
 		b = append(append(append(append(b, "aa:"...), v.Feature...), ':'), v.RefAl...)
 		b = append(strconv.AppendInt(b, int64(v.Residue), 10), v.QueAl...)
 		if appendNuc {
@@ -927,7 +932,7 @@ func (lw *LineWriter) Write(AS AnnoStructs) error {
 	first := true
 	// a grouped entry is written, at its first entry, if any of its entries is in range
 	lw.groups, lw.written = lw.groups[:0], lw.written[:0]
-	if lw.groupAA && lw.kinds.has("aa") {
+	if lw.groupAA && lw.kinds.has(KindAA) {
 		for i := range AS.Vs {
 			if g := AS.Vs[i].Group; g != nil && !outsideRange(&AS.Vs[i], lw.start, lw.end) && !slices.Contains(lw.groups, g) {
 				lw.groups = append(lw.groups, g)
@@ -942,7 +947,7 @@ func (lw *LineWriter) Write(AS AnnoStructs) error {
 			}
 			lw.written = append(lw.written, v.Group)
 			v = v.Group
-		} else if outsideRange(v, lw.start, lw.end) || !lw.kinds.has(v.Changetype) {
+		} else if outsideRange(v, lw.start, lw.end) || !lw.kinds.has(v.Kind) {
 			continue
 		}
 		if !first {
@@ -994,7 +999,7 @@ func (a *Aggregator) Add(AS AnnoStructs) error {
 	a.n++
 	var groups []*Variant
 	for _, v := range AS.Vs {
-		if outsideRange(&v, a.start, a.end) || !a.kinds.has(v.Changetype) {
+		if outsideRange(&v, a.start, a.end) || !a.kinds.has(v.Kind) {
 			continue
 		}
 		if a.groupAA && v.Group != nil {
@@ -1008,7 +1013,7 @@ func (a *Aggregator) Add(AS AnnoStructs) error {
 		if err != nil {
 			return err
 		}
-		Vskinny := Variant{RefAl: v.RefAl, QueAl: v.QueAl, Position: v.Position, Residue: v.Residue, Changetype: v.Changetype, Feature: v.Feature, Length: v.Length, Representation: rep}
+		Vskinny := Variant{RefAl: v.RefAl, QueAl: v.QueAl, Position: v.Position, Residue: v.Residue, Kind: v.Kind, Feature: v.Feature, Length: v.Length, Representation: rep}
 		a.counts[Vskinny]++
 	}
 	return nil
@@ -1029,8 +1034,8 @@ func (a *Aggregator) Write(threshold float64) error {
 		switch {
 		case a.Position != b.Position:
 			return a.Position < b.Position
-		case a.Changetype != b.Changetype:
-			return a.Changetype < b.Changetype
+		case a.Kind != b.Kind:
+			return a.Kind < b.Kind
 		case a.QueAl != b.QueAl:
 			return a.QueAl < b.QueAl
 		case a.Length != b.Length:

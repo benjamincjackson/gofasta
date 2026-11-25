@@ -197,7 +197,7 @@ func TestAAChangeCodonPositions(t *testing.T) {
 		}
 		aas := 0
 		for _, v := range AS.Vs {
-			if v.Changetype != "aa" {
+			if v.Kind != KindAA {
 				continue
 			}
 			aas++

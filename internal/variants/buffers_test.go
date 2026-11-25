@@ -18,7 +18,7 @@ var reuseQueries = []string{
 func junk() []Variant {
 	v := make([]Variant, 40)
 	for i := range v {
-		v[i] = Variant{Changetype: "nuc", RefAl: "X", QueAl: "Y", Position: 99, Feature: "old", SNPs: "nuc:X99Y", Group: &Variant{}}
+		v[i] = Variant{Kind: KindNuc, RefAl: "X", QueAl: "Y", Position: 99, Feature: "old", SNPs: "nuc:X99Y", Group: &Variant{}}
 	}
 	return v
 }
