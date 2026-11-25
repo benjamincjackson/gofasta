@@ -63,37 +63,13 @@ type Variant struct {
 	Group *Variant
 }
 
-// VariantBuffers holds the Variant slices of queries that have been written, for later queries to fill,
-// so that a slice grows to the size of a query's changes once rather than for every query. It is a channel
-// rather than a sync.Pool, which drops what it holds at every garbage collection.
-type VariantBuffers chan []Variant
+// VariantBuffers holds the Variant slices of queries that have been written, for later queries to fill (see
+// pipeline.Buffers).
+type VariantBuffers struct{ pipeline.Buffers[Variant] }
 
 // NewVariantBuffers returns a VariantBuffers that holds up to n slices: as many as can be on their way to
 // being written at once.
-func NewVariantBuffers(n int) VariantBuffers { return make(chan []Variant, n) }
-
-// Get returns an empty slice to fill: one that has been handed back, if there is one, else nil.
-func (b VariantBuffers) Get() []Variant {
-	select {
-	case v := <-b:
-		return v[:0]
-	default:
-		return nil
-	}
-}
-
-// Put hands back a slice for reuse, once nothing uses its Variants any more. A slice far bigger than the
-// query it held is dropped, so that one query with very many changes does not leave a big slice in use for
-// the queries after it (a slice grown by append is at most about twice the size of its query).
-func (b VariantBuffers) Put(v []Variant) {
-	if v == nil || cap(v) > 8*len(v)+1024 {
-		return
-	}
-	select {
-	case b <- v:
-	default:
-	}
-}
+func NewVariantBuffers(n int) VariantBuffers { return VariantBuffers{pipeline.NewBuffers[Variant](n)} }
 
 // Writing returns a function that passes a query's changes to write and then hands their slice back.
 func (b VariantBuffers) Writing(write func(AnnoStructs) error) func(AnnoStructs) error {
