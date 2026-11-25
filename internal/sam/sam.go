@@ -245,6 +245,8 @@ type samSource struct {
 	otherSeq atomic.Int64
 }
 
+// note keeps msg, a message about a line skipped while reading the query at index idx, for withNotes to write
+// before that query's result
 func (s *samSource) note(idx int, msg string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

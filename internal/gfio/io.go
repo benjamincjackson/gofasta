@@ -88,8 +88,10 @@ type gzipFile struct {
 	zr *gzip.Reader
 }
 
+// Read reads decompressed data
 func (g *gzipFile) Read(p []byte) (int, error) { return g.zr.Read(p) }
 
+// Close closes the file
 func (g *gzipFile) Close() error { return g.f.Close() }
 
 // Seek supports only moving back to the start of the decompressed data (offset 0, io.SeekStart)

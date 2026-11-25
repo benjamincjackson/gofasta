@@ -42,6 +42,7 @@ func recordSpan(r samfile.Record) interval {
 	return interval{r.Pos, r.Pos + ref}
 }
 
+// anyContains reports whether one of the intervals (start inclusive, end exclusive) contains c
 func anyContains(ivs []interval, c int) bool {
 	for _, iv := range ivs {
 		if iv.start <= c && c < iv.end {
