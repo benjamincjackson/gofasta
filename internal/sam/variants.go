@@ -69,6 +69,7 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 
 	EA := encoding.MakeEncodingArray()
 	refBytes := []byte(refSeq) // shared by the workers, which only read it
+	bufs := variants.NewVariantBuffers(pipeline.MaxInFlight(threads))
 	work := func(group samRecords) (variants.AnnoStructs, error) {
 		group, err := src.prepareQuery(group, refBytes, len(refBytes))
 		if err != nil {
@@ -88,10 +89,10 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 			pair.ref[i] = EA[nuc]
 		}
 		if annoSuffix == "" {
-			return variants.VariantsNoAnnotation(pair.ref, pair.query, pair.queryname, pair.idx), nil
+			return variants.VariantsNoAnnotation(bufs.Get(), pair.ref, pair.query, pair.queryname, pair.idx), nil
 		}
 		offsetRefCoord := variants.RefToMSAOffsets(pair.ref)
-		AS, err := variants.GetVariantsPair(pair.ref, pair.query, pair.refname, pair.queryname, pair.idx, cdsregions, intregions, offsetRefCoord)
+		AS, err := variants.GetVariantsPair(bufs.Get(), pair.ref, pair.query, pair.refname, pair.queryname, pair.idx, cdsregions, intregions, offsetRefCoord)
 		return AS, pipeline.Named(pair.queryname, err)
 	}
 
@@ -99,7 +100,7 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 	if aggregate {
 		write = agg.Add
 	}
-	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, write)
+	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, bufs.Writing(write))
 	if err := pipeline.Run(context.Background(), threads, src.next, work, withNotes(src, h.Sink)); err != nil {
 		return err
 	}
