@@ -89,10 +89,10 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 			pair.ref[i] = EA[nuc]
 		}
 		if annoSuffix == "" {
-			return variants.VariantsNoAnnotation(bufs.Get(), pair.ref, pair.query, pair.queryname, pair.idx), nil
+			return variants.VariantsNoAnnotation(bufs.Get(), pair.ref, pair.query, refSeq, pair.queryname, pair.idx), nil
 		}
 		offsetRefCoord := variants.RefToMSAOffsets(pair.ref)
-		AS, err := variants.GetVariantsPair(bufs.Get(), pair.ref, pair.query, pair.refname, pair.queryname, pair.idx, cdsregions, intregions, offsetRefCoord)
+		AS, err := variants.GetVariantsPair(bufs.Get(), pair.ref, pair.query, refSeq, pair.queryname, pair.idx, cdsregions, intregions, offsetRefCoord)
 		return AS, pipeline.Named(pair.queryname, err)
 	}
 

@@ -8,9 +8,10 @@ import (
 
 // VariantsNoAnnotation is the changes in query relative to ref (an aligned pair, encoded, which may have
 // gap columns in ref for insertions) without an annotation, as getVariantsNoAnnotation finds them, for the
-// query named queryID at index idx of its input, written over dst (nil for a new slice)
-func VariantsNoAnnotation(dst []Variant, ref, query []byte, queryID string, idx int) AnnoStructs {
-	return AnnoStructs{Queryname: queryID, Vs: getVariantsNoAnnotation(dst, ref, query), Idx: idx}
+// query named queryID at index idx of its input, written over dst (nil for a new slice). refBases is the
+// reference's bases, as ungappedBases gives them.
+func VariantsNoAnnotation(dst []Variant, ref, query []byte, refBases, queryID string, idx int) AnnoStructs {
+	return AnnoStructs{Queryname: queryID, Vs: getVariantsNoAnnotation(dst, ref, query, refBases), Idx: idx}
 }
 
 // getVariantsNoAnnotation finds the changes in query relative to ref (an aligned pair, encoded) when
@@ -18,16 +19,16 @@ func VariantsNoAnnotation(dst []Variant, ref, query []byte, queryID string, idx 
 // del:, ins:), in one pass over the columns. Runs where the query equals the reference, with no gap in
 // the reference, are skipped eight columns at a time, which makes this about as fast as comparing the
 // two sequences. They are written over dst (nil for a new slice), whose Variants must no longer be in use.
-func getVariantsNoAnnotation(dst []Variant, ref, query []byte) []Variant {
+func getVariantsNoAnnotation(dst []Variant, ref, query []byte, refBases string) []Variant {
 	// counted first, so that the slice is made once at its final size (a query far from the reference
 	// can have thousands of changes)
 	n := 0
-	scanNoAnnotation(ref, query, func(Variant) { n++ })
+	scanNoAnnotation(ref, query, refBases, false, func(Variant) { n++ })
 	variants := dst[:0]
 	if cap(variants) < n || dst == nil {
 		variants = make([]Variant, 0, n)
 	}
-	scanNoAnnotation(ref, query, func(v Variant) { variants = append(variants, v) })
+	scanNoAnnotation(ref, query, refBases, true, func(v Variant) { variants = append(variants, v) })
 
 	// the order GetVariantsPair gives: by position, then type. The variants are found in that order except
 	// that an insertion after a SNP's position is found after the SNP, so they are rarely out of order.
@@ -47,11 +48,12 @@ func getVariantsNoAnnotation(dst []Variant, ref, query []byte) []Variant {
 }
 
 // scanNoAnnotation passes each change in query relative to ref to add, in the order found (see
-// getVariantsNoAnnotation)
-func scanNoAnnotation(ref, query []byte, add func(Variant)) {
-	const gaps = 0xf4f4f4f4f4f4f4f4 // a gap (244) in every byte
-	refPos := 0                     // the number of reference bases so far: the reference coordinate of the last one
-	insLen, insAt := 0, 0
+// getVariantsNoAnnotation), with the indels' bases as getIndelsPair gives them, except that an insertion's
+// bases (which take an allocation) are left out unless withInserted
+func scanNoAnnotation(ref, query []byte, refBases string, withInserted bool, add func(Variant)) {
+	const gaps = 0xf4f4f4f4f4f4f4f4  // a gap (244) in every byte
+	refPos := 0                      // the number of reference bases so far: the reference coordinate of the last one
+	insLen, insAt, insCol := 0, 0, 0 // insCol: the alignment column of the open insertion's first base
 	delLen, delStart := 0, 0
 	seenBase, delAfterBase := false, false // the query has had a base; it had one before the open deletion
 	for i := 0; i < len(query); {
@@ -69,7 +71,7 @@ func scanNoAnnotation(ref, query []byte, add func(Variant)) {
 		if r == 244 { // a column with a gap in the reference: an insertion, if the query has a base
 			if q != 244 {
 				if insLen == 0 {
-					insAt = refPos
+					insAt, insCol = refPos, i-1
 				}
 				insLen++
 				seenBase = true
@@ -77,7 +79,7 @@ func scanNoAnnotation(ref, query []byte, add func(Variant)) {
 			continue
 		}
 		if insLen > 0 {
-			add(Variant{Kind: KindIns, Position: insAt, Length: insLen})
+			add(insertion(ref, query, insAt, insCol, i-1, insLen, withInserted))
 			insLen = 0
 		}
 		refPos++
@@ -93,7 +95,7 @@ func scanNoAnnotation(ref, query []byte, add func(Variant)) {
 			// a deletion at the start of the alignment with no query base before it is not reported (nor one
 			// at the end with none after it, which is never closed)
 			if delStart > 1 || delAfterBase {
-				add(Variant{Kind: KindDel, Position: delStart, Length: delLen})
+				add(Variant{Kind: KindDel, RefAl: refBases[delStart-1 : delStart-1+delLen], Position: delStart, Length: delLen})
 			}
 			delLen = 0
 		}
@@ -103,11 +105,21 @@ func scanNoAnnotation(ref, query []byte, add func(Variant)) {
 	}
 	// a deletion just before an insertion at the end of the alignment is reported (query bases follow it)
 	if delLen > 0 && insLen > 0 && (delStart > 1 || delAfterBase) {
-		add(Variant{Kind: KindDel, Position: delStart, Length: delLen})
+		add(Variant{Kind: KindDel, RefAl: refBases[delStart-1 : delStart-1+delLen], Position: delStart, Length: delLen})
 	}
 	if insLen > 0 {
-		add(Variant{Kind: KindIns, Position: insAt, Length: insLen})
+		add(insertion(ref, query, insAt, insCol, len(query), insLen, withInserted))
 	}
+}
+
+// insertion is the insertion of n bases after reference position at, in the columns from..to-1, with its
+// bases if withBases
+func insertion(ref, query []byte, at, from, to, n int, withBases bool) Variant {
+	v := Variant{Kind: KindIns, Position: at, Length: n}
+	if withBases {
+		v.QueAl = insertedBases(ref, query, from, to, n)
+	}
+	return v
 }
 
 // zeroBytes sets the top bit of each byte of x that is 0

@@ -22,11 +22,11 @@ func TestGetIndelsPair(t *testing.T) {
 	}
 	queSeq := que.Seq
 
-	indels := getIndelsPair(nil, refSeq, queSeq)
+	indels := getIndelsPair(nil, refSeq, queSeq, ungappedBases(refSeq))
 
 	desiredResultV := []Variant{
-		Variant{Position: 3, Kind: KindIns, Length: 3},
-		Variant{Position: 6, Kind: KindDel, Length: 2},
+		Variant{Position: 3, Kind: KindIns, Length: 3, QueAl: "ATG"},
+		Variant{Position: 6, Kind: KindDel, Length: 2, RefAl: "GA"},
 	}
 
 	if !reflect.DeepEqual(desiredResultV, indels) {
@@ -173,11 +173,11 @@ func TestIndelsAtTheEnds(t *testing.T) {
 			t.Fatal(err)
 		}
 		var got, gotNoAnno []string
-		for _, v := range getIndelsPair(nil, ref.Seq, que.Seq) {
+		for _, v := range getIndelsPair(nil, ref.Seq, que.Seq, ungappedBases(ref.Seq)) {
 			s, _ := FormatVariant(v, false)
 			got = append(got, s)
 		}
-		scanNoAnnotation(ref.Seq, que.Seq, func(v Variant) {
+		scanNoAnnotation(ref.Seq, que.Seq, ungappedBases(ref.Seq), true, func(v Variant) {
 			if v.Kind != KindNuc {
 				s, _ := FormatVariant(v, false)
 				gotNoAnno = append(gotNoAnno, s)

@@ -67,11 +67,11 @@ func TestNoAnnotationMatchesGetVariantsPair(t *testing.T) {
 			inter[i] = i + 1
 		}
 		off, _ := GetMSAOffsets(ref)
-		AS, err := GetVariantsPair(nil, ref, que, "ref", "q", 0, nil, inter, off)
+		AS, err := GetVariantsPair(nil, ref, que, ungappedBases(ref), "q", 0, nil, inter, off)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := getVariantsNoAnnotation(nil, ref, que); !reflect.DeepEqual(got, AS.Vs) {
+		if got := getVariantsNoAnnotation(nil, ref, que, ungappedBases(ref)); !reflect.DeepEqual(got, AS.Vs) {
 			t.Fatalf("ref %s\nque %s\ngot  %v\nwant %v", refRow, queRow, got, AS.Vs)
 		}
 	}
@@ -90,7 +90,7 @@ func TestNoAnnotationByHand(t *testing.T) {
 		{"ACGTACGTACGTACGTACGT", "ACGTACGTACGTNCGTACGT", ""},
 	} {
 		got := make([]string, 0)
-		for _, v := range getVariantsNoAnnotation(nil, encodeString(tc.ref), encodeString(tc.que)) {
+		for _, v := range getVariantsNoAnnotation(nil, encodeString(tc.ref), encodeString(tc.que), ungappedBases(encodeString(tc.ref))) {
 			s, _ := FormatVariant(v, false)
 			got = append(got, s)
 		}

@@ -26,11 +26,11 @@ func TestInsertionPositionAfterEarlierInsertion(t *testing.T) {
 	ref := encodeForTest(t, "ACGTACGTAC--GTACGTACGT--ACGTACGTAC")
 	que := encodeForTest(t, "ACGTACGTACAAGTACGTACGTCCACGTACGTAC")
 
-	indels := getIndelsPair(nil, ref, que)
+	indels := getIndelsPair(nil, ref, que, ungappedBases(ref))
 
 	want := []Variant{
-		{Position: 10, Kind: KindIns, Length: 2},
-		{Position: 20, Kind: KindIns, Length: 2},
+		{Position: 10, Kind: KindIns, Length: 2, QueAl: "AA"},
+		{Position: 20, Kind: KindIns, Length: 2, QueAl: "CC"},
 	}
 
 	if !reflect.DeepEqual(want, indels) {
@@ -44,9 +44,9 @@ func TestInsertionPositionAtEndOfAlignment(t *testing.T) {
 	ref := encodeForTest(t, "ACGTACGTAC--")
 	que := encodeForTest(t, "ACGTACGTACAA")
 
-	indels := getIndelsPair(nil, ref, que)
+	indels := getIndelsPair(nil, ref, que, ungappedBases(ref))
 
-	want := []Variant{{Position: 10, Kind: KindIns, Length: 2}}
+	want := []Variant{{Position: 10, Kind: KindIns, Length: 2, QueAl: "AA"}}
 
 	if !reflect.DeepEqual(want, indels) {
 		t.Errorf("end-of-alignment insertion should follow the same convention as mid-sequence insertions\nwant: %+v\ngot:  %+v", want, indels)
@@ -104,12 +104,12 @@ func TestAggregateOutputOrderIsDeterministic(t *testing.T) {
 func TestDeletionPositionAfterEarlierInsertion(t *testing.T) {
 	ref := encodeForTest(t, "ACGTACGTAC--GTACGTACGTACGTACGTAC")
 	que := encodeForTest(t, "--GTACGTACAAGTACG---CGTACG-ACGTAC")[:32]
-	indels := getIndelsPair(nil, ref, que)
+	indels := getIndelsPair(nil, ref, que, ungappedBases(ref))
 
 	want := []Variant{
-		{Position: 10, Kind: KindIns, Length: 2},
-		{Position: 16, Kind: KindDel, Length: 3},
-		{Position: 25, Kind: KindDel, Length: 1},
+		{Position: 10, Kind: KindIns, Length: 2, QueAl: "AA"},
+		{Position: 16, Kind: KindDel, Length: 3, RefAl: "TAC"},
+		{Position: 25, Kind: KindDel, Length: 1, RefAl: "A"},
 	}
 	if !reflect.DeepEqual(want, indels) {
 		t.Errorf("want: %+v\ngot:  %+v", want, indels)

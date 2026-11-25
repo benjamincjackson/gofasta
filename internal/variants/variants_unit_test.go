@@ -207,7 +207,7 @@ ACGTAATGATGAG-TAG-TAAA-T
 		t.Error(err)
 	}
 
-	mutations, err := GetVariantsPair(nil, ref.Seq, queries[1].Seq, "reference", queries[1].ID, 1, cdsregions, intregions, refToMSA)
+	mutations, err := GetVariantsPair(nil, ref.Seq, queries[1].Seq, ungappedBases(ref.Seq), queries[1].ID, 1, cdsregions, intregions, refToMSA)
 	if err != nil {
 		t.Error(err)
 	}
@@ -222,40 +222,40 @@ ACGTAATGATGAG-TAG-TAAA-T
 		fmt.Println(mutations)
 	}
 
-	mutations, err = GetVariantsPair(nil, ref.Seq, queries[2].Seq, "reference", queries[2].ID, 2, cdsregions, intregions, refToMSA)
+	mutations, err = GetVariantsPair(nil, ref.Seq, queries[2].Seq, ungappedBases(ref.Seq), queries[2].ID, 2, cdsregions, intregions, refToMSA)
 	if err != nil {
 		t.Error(err)
 	}
 
 	desiredResult = AnnoStructs{Queryname: "seq2", Vs: []Variant{
-		{Position: 6, Length: 3, Kind: KindDel},
+		{Position: 6, Length: 3, Kind: KindDel, RefAl: "ATG"},
 	}, Idx: 2}
 	if !reflect.DeepEqual(mutations, desiredResult) {
 		t.Errorf("problem in TestGetVariantsPair (seq2)")
 	}
 
-	mutations, err = GetVariantsPair(nil, ref.Seq, queries[3].Seq, "reference", queries[3].ID, 3, cdsregions, intregions, refToMSA)
+	mutations, err = GetVariantsPair(nil, ref.Seq, queries[3].Seq, ungappedBases(ref.Seq), queries[3].ID, 3, cdsregions, intregions, refToMSA)
 	if err != nil {
 		t.Error(err)
 	}
 
 	desiredResult = AnnoStructs{Queryname: "seq3", Vs: []Variant{
-		{Position: 17, Length: 1, Kind: KindIns},
+		{Position: 17, Length: 1, Kind: KindIns, QueAl: "A"},
 	}, Idx: 3}
 	if !reflect.DeepEqual(mutations, desiredResult) {
 		t.Errorf("problem in TestGetVariantsPair (seq3)")
 	}
 
-	mutations, err = GetVariantsPair(nil, ref.Seq, queries[4].Seq, "reference", queries[4].ID, 4, cdsregions, intregions, refToMSA)
+	mutations, err = GetVariantsPair(nil, ref.Seq, queries[4].Seq, ungappedBases(ref.Seq), queries[4].ID, 4, cdsregions, intregions, refToMSA)
 	if err != nil {
 		t.Error(err)
 	}
 
 	desiredResult = AnnoStructs{Queryname: "seq4", Vs: []Variant{
 		{Position: 13, RefAl: "T", QueAl: "G", Kind: KindNuc},
-		{Position: 14, Length: 1, Kind: KindDel},
+		{Position: 14, Length: 1, Kind: KindDel, RefAl: "G"},
 		{Position: 18, RefAl: "A", QueAl: "T", Kind: KindNuc},
-		{Position: 22, Length: 1, Kind: KindDel},
+		{Position: 22, Length: 1, Kind: KindDel, RefAl: "A"},
 		{Position: 23, RefAl: "A", QueAl: "T", Kind: KindNuc},
 	}, Idx: 4}
 	if !reflect.DeepEqual(mutations, desiredResult) {
@@ -302,7 +302,7 @@ ACGTAATGATGAG-TAG-TAAA-T
 		t.Error(err)
 	}
 
-	mutations, err := GetVariantsPair(nil, ref.Seq, queries[1].Seq, "reference", queries[1].ID, 1, cdsregions, intregions, refToMSA)
+	mutations, err := GetVariantsPair(nil, ref.Seq, queries[1].Seq, ungappedBases(ref.Seq), queries[1].ID, 1, cdsregions, intregions, refToMSA)
 	if err != nil {
 		t.Error(err)
 	}
@@ -339,7 +339,7 @@ ACGTAATGATGAG-TAG-TAAA-T
 		}
 	}
 
-	mutations, err = GetVariantsPair(nil, ref.Seq, queries[4].Seq, "reference", queries[4].ID, 4, cdsregions, intregions, refToMSA)
+	mutations, err = GetVariantsPair(nil, ref.Seq, queries[4].Seq, ungappedBases(ref.Seq), queries[4].ID, 4, cdsregions, intregions, refToMSA)
 	if err != nil {
 		t.Error(err)
 	}

@@ -203,6 +203,7 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 		io.WriteString(gfio.Stderr, "warning: --type includes ins, but the reference has no gap columns in the alignment, so there are no insertions to report (gofasta sam toMultiAlign leaves them out)\n")
 	}
 
+	refBases := ungappedBases(ref.Seq) // shared by the workers, for the bases of deletions
 	bufs := NewVariantBuffers(pipeline.MaxInFlight(threads))
 	work := func(raw fasta.Record) (AnnoStructs, error) {
 		record, err := raw.Encode()
@@ -213,9 +214,9 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 			return AnnoStructs{}, pipeline.Named(raw.ID, errors.New("Gapped reference sequence and alignment are not the same width"))
 		}
 		if annoSuffix == "" {
-			return AnnoStructs{Queryname: record.ID, Vs: getVariantsNoAnnotation(bufs.Get(), ref.Seq, record.Seq), Idx: record.Idx}, nil
+			return AnnoStructs{Queryname: record.ID, Vs: getVariantsNoAnnotation(bufs.Get(), ref.Seq, record.Seq, refBases), Idx: record.Idx}, nil
 		}
-		AS, err := GetVariantsPair(bufs.Get(), ref.Seq, record.Seq, ref.ID, record.ID, record.Idx, cdsregions, intregions, refToMSA)
+		AS, err := GetVariantsPair(bufs.Get(), ref.Seq, record.Seq, refBases, record.ID, record.Idx, cdsregions, intregions, refToMSA)
 		return AS, pipeline.Named(raw.ID, err)
 	}
 
@@ -831,17 +832,18 @@ func RefToMSAOffsets(refseq []byte) []int {
 }
 
 // GetVariantsPair finds the changes in query relative to ref (an aligned pair, encoded, with offsetRefCoord
-// from reference positions to alignment columns): amino acid changes in cdsregions, nucleotide changes at
-// the positions intregions, and indels, sorted by position and then type. They are written over dst (nil
-// for a new slice), whose Variants must no longer be in use.
-func GetVariantsPair(dst []Variant, ref, query []byte, refID, queryID string, idx int, cdsregions []Region, intregions []int, offsetRefCoord []int) (AnnoStructs, error) {
+// from reference positions to alignment columns, and refBases the reference's bases, as ungappedBases gives
+// them): amino acid changes in cdsregions, nucleotide changes at the positions intregions, and indels,
+// sorted by position and then type. They are written over dst (nil for a new slice), whose Variants must
+// no longer be in use.
+func GetVariantsPair(dst []Variant, ref, query []byte, refBases, queryID string, idx int, cdsregions []Region, intregions []int, offsetRefCoord []int) (AnnoStructs, error) {
 	if dst == nil {
 		dst = make([]Variant, 0)
 	}
 
 	// one slice for every change, in the order the stable sort below starts from: the indels, the nucleotide
 	// changes outside CDSs, then each CDS's in turn (never nil, even with no variants)
-	variants := getIndelsPair(dst[:0], ref, query)
+	variants := getIndelsPair(dst[:0], ref, query, refBases)
 	indels := variants[:len(variants):len(variants)]
 	variants = getNucsPair(variants, ref, query, intregions, offsetRefCoord)
 	for _, r := range cdsregions {
@@ -1013,6 +1015,11 @@ func (a *Aggregator) Add(AS AnnoStructs) error {
 			return err
 		}
 		Vskinny := Variant{RefAl: v.RefAl, QueAl: v.QueAl, Position: v.Position, Residue: v.Residue, Kind: v.Kind, Feature: v.Feature, Length: v.Length, Representation: rep}
+		// counted as written: an indel's bases are not in the output, so indels that differ only in their
+		// bases are one entry
+		if v.Kind == KindDel || v.Kind == KindIns {
+			Vskinny.RefAl, Vskinny.QueAl = "", ""
+		}
 		a.counts[Vskinny]++
 	}
 	return nil
