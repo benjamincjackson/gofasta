@@ -129,6 +129,7 @@ q["q7"] = sub(sub(sub(ref, 14, other(ref[13])), 40, other(ref[39])), 115, other(
 q["q8"] = ref
 msa = [("ref", ref)] + [(k, q[k]) for k in sorted(q)]
 write("msa.fasta", fasta(msa))
+write("aligned.fasta", fasta(msa[1:]))  # msa.fasta without the reference, for a separate --reference/--root
 write("query.fasta", fasta([(k, q[k]) for k in ("q1", "q2", "q5")]))
 write("target.fasta", fasta([(k, q[k]) for k in ("q3", "q4", "q6", "q7", "q8")], wrap=50))
 write("target.FNA", fasta([(k, q[k]) for k in ("q3", "q4", "q6", "q7", "q8")], wrap=50))

@@ -14,7 +14,7 @@ import (
 
 // Spliced CDSs, joins that skip or reuse a base (ribosomal frameshifts, as in influenza PA-X, HIV-1 vpr
 // and gag-pol) and a /translation that differs from the genome (HIV-1 HXB2 nef), read from small GenBank
-// records. The expected calls are worked out by hand from the rules in the README.
+// records. The expected calls are worked out by hand from the rules in docs/variants.md.
 
 // splicedRef has a spliced CDS g, join(1..8,20..29), coding ATG AAA GC|T TTT GGG TAA (M K A F G *): codon
 // 3 is split across the junction (positions 7, 8 and 20). Positions 9-19 are the intron, 30-40 non-coding.

@@ -1,0 +1,96 @@
+# Conventions shared by every command
+
+The examples in these documents run on the small test inputs in
+[`internal/cmd/testdata/e2e/inputs`](../internal/cmd/testdata/e2e/inputs), and their output is what gofasta
+writes for them. Tables are shown formatted; gofasta writes them tab-separated (see [Tables](#tables)).
+
+## Files, stdin and stdout
+
+Every file is named by its path. `stdin` or `-` reads an input from stdin, and `stdout` or `-` writes an output to
+stdout.
+
+A command's main input (`--samfile` for the `sam` commands, `--query` for `variants` and `updown list`) is read
+from stdin if it is not given, and outputs go to stdout unless `--outfile` says otherwise.
+
+Only one input can be read from stdin at a time, and an output file can't also be one of the inputs.
+
+`--annotation` can't be stdin, because its format comes from the file name's suffix: use `--genbank -` or
+`--gff -` instead.
+
+Any input, stdin included, can be gzipped: gofasta recognises gzip by its content, so the file can be called
+anything, and decompresses it as it reads it. Output is not compressed.
+
+## Tables
+
+Every command that writes a table (`variants`, `sam variants`, `closest`, `updown list` and
+`updown topranking`) writes it tab-separated, unless `--outfile` ends in `.csv` (comma-separated) or you give
+`--csv`. An `--outfile` ending in `.tsv` is always tab-separated (`--csv` with one is an error).
+
+A field that contains the delimiter, a double quote or a newline (a sequence name with a comma in it, say), or
+that begins with white space, is put in double quotes, as is standard for CSV.
+
+Lists inside a field are separated with `|` (mutations, ambiguity tracts) or `;` (the neighbours in `closest`
+and `updown topranking`), and mutations use `:`, so a sequence name that contains one of these characters can't
+be read back unambiguously from such a list.
+
+## Sequences
+
+Sequences are made of IUPAC nucleotide codes (`ACGT`, the ambiguity codes `RYSWKMBDHVN`), `-` for a gap and
+`?`, in upper or lower case.
+
+Wherever two bases are compared, an ambiguity code stands for the set of bases it can be: `R` (A or G) and `A`
+may be the same, while `R` and `C` are certainly different.
+
+Commands that take an alignment need every record to be the same width.
+
+## Coordinates
+
+Positions are 1-based. Mutations and `--start`/`--end` are in *reference coordinates*: the position along the
+reference sequence, whatever insertions or deletions the query has.
+
+## Threads
+
+`-T`/`--threads` sets how many threads (and CPUs) a command uses; without it, all CPUs are used. The output is
+the same whatever the number of threads, in the order of the input.
+
+## Records that can't be processed
+
+A problem with an input as a whole (a file that can't be read as FASTA or SAM, a bad reference, annotation or
+SAM header) or with a flag stops the command with an error.
+
+A single record that can't be processed (an invalid character, a different width from the rest of the
+alignment, a SAM record that doesn't follow the specification) is skipped with a warning that names it and gives
+its place in the input, and a summary at the end:
+
+```
+gofasta variants -q msa_badnuc.fasta --reference-id ref -a ref.gb
+```
+
+```
+gofasta variants: warning: skipping badnuc (record 4): invalid nucleotide in fasta record ("J")
+gofasta variants: warning: skipped 1 of 10 records
+```
+
+A skipped record has no row in the output and is left out of `--aggregate`'s frequencies. For the `sam`
+commands, a query is skipped as a whole (all its SAM records), and the counts are of queries.
+
+With `--strict`, the first record that can't be processed stops the command instead:
+
+```
+gofasta variants -q msa_badnuc.fasta --reference-id ref -a ref.gb --strict
+```
+
+```
+gofasta variants: error: badnuc (record 4): invalid nucleotide in fasta record ("J")
+```
+
+## Messages and exit codes
+
+Every line gofasta writes to stderr starts with the command and a level: `error:`, `warning:` or `info:`, for
+example `gofasta closest: info: number of sequences in target alignment: 5`. Results only go to the output.
+
+The exit code is 0 if the command finished and at least one record was processed (an input with no records is not
+an error), and 1 if it stopped with an error, or if every record had to be skipped.
+
+An error in how the command was called (an unknown flag, a missing required flag, a bad flag value) is followed by
+the command's usage.
