@@ -309,12 +309,13 @@ func lessDistance(a, b float64) bool {
 	return a < b
 }
 
-// snpsBetween lists the sites at which query and target certainly differ, as position, query base, target base
+// snpsBetween lists the sites at which query and target certainly differ, as target base, position, query base
+// (C80T: C in the target, T in the query, at alignment position 80), as updown list and variants write them
 func snpsBetween(query, target fasta.EncodedRecord, decoding [256]string) []string {
 	snps := make([]string, 0)
 	for i, tNuc := range target.Seq {
 		if (query.Seq[i] & tNuc) < 16 {
-			snps = append(snps, strconv.Itoa(i+1)+decoding[query.Seq[i]]+decoding[tNuc])
+			snps = append(snps, decoding[tNuc]+strconv.Itoa(i+1)+decoding[query.Seq[i]])
 		}
 	}
 	return snps
