@@ -1,9 +1,20 @@
 package pipeline
 
+import "testing"
+
 // Buffers is a free list of slices, reused from record to record so that each grows to the size the records
 // need once rather than for every record. It is a channel rather than a sync.Pool, which drops what it holds
 // at every garbage collection.
+//
+// A slice handed back with Put is filled again for a later record, so nothing may keep a reference into it
+// (a subslice, a pointer to an element, or a string made without copying) once it has been handed back. In a
+// test binary, Put clears each slice it is handed, to its capacity, so that a reference kept by mistake reads
+// zero values and shows up as wrong output, rather than as output that is only wrong when the slice happens
+// to be reused.
 type Buffers[T any] chan []T
+
+// clearOnPut is true in a test binary (see Buffers)
+var clearOnPut = testing.Testing()
 
 // NewBuffers returns a Buffers that holds up to n slices: as many as can be in use at once (the number of
 // workers, for a slice used only within work; MaxInFlight, for one that goes on to the sink).
@@ -23,7 +34,13 @@ func (b Buffers[T]) Get() []T {
 // held is dropped, so that one record that needed a very big slice does not leave it in use for the records
 // after it (a slice grown by append is at most about twice the size of what it holds).
 func (b Buffers[T]) Put(s []T) {
-	if s == nil || cap(s) > 8*len(s)+1024 {
+	if s == nil {
+		return
+	}
+	if clearOnPut {
+		clear(s[:cap(s)])
+	}
+	if cap(s) > 8*len(s)+1024 {
 		return
 	}
 	select {
