@@ -97,26 +97,6 @@ func (g *GFF) populateIDMap() {
 	}
 }
 
-// featuresOfType returns the features whose type is t
-func (g *GFF) featuresOfType(t string) []Feature {
-	fa := make([]Feature, 0)
-	for _, f := range g.Features {
-		if f.Type == t {
-			fa = append(fa, f)
-		}
-	}
-	return fa
-}
-
-// featuresFromID returns the feature lines whose ID attribute is id
-func (g *GFF) featuresFromID(id string) []Feature {
-	fa := make([]Feature, 0)
-	for _, idx := range g.IDmap[id] {
-		fa = append(fa, g.Features[idx])
-	}
-	return fa
-}
-
 // Feature is one feature line of a GFF3 file. The field comments are from the GFF3 specification.
 type Feature struct {
 

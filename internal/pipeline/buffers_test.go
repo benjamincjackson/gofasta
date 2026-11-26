@@ -34,3 +34,23 @@ func TestBuffers(t *testing.T) {
 		t.Errorf("NewBuffers(0) holds up to %d, want 1", n)
 	}
 }
+
+// In a test binary Put clears what it is handed, to its capacity, including a slice it does not keep
+func TestBuffersPutClearsInTests(t *testing.T) {
+	if !clearOnPut {
+		t.Fatal("clearOnPut is false in a test binary")
+	}
+	b := NewBuffers[int](1)
+	kept := []int{1, 2, 3, 4}
+	b.Put(kept[:2])
+	if kept[0] != 0 || kept[3] != 0 {
+		t.Errorf("after Put the array holds %v, want it cleared", kept)
+	}
+	big := make([]int, 1, 2000)
+	big[0], big = 7, big[:2000]
+	big[1999] = 7
+	b.Put(big[:1])
+	if big[0] != 0 || big[1999] != 0 {
+		t.Error("an oversized slice that is dropped was not cleared")
+	}
+}
