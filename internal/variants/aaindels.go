@@ -294,10 +294,13 @@ func (c *indelCDS) queryResidues(w indelWindow) string {
 // shiftRight moves a pure deletion or insertion of the residues x, whose first residue would otherwise be
 // followed by codon next, towards the C-terminus while the next residue is x's first, so is the same residue
 // again (a run of a residue, or of a motif), and its codon is exactly as in the reference and not a stop
-// codon; x rotates by one each step. It returns the rotated x and the number of steps.
-func (c *indelCDS) shiftRight(x string, next int) (string, int) {
+// codon; x rotates by one each step. A deletion also stops before a codon with bases inserted just before it
+// (another window's insertion): moving across them would put them on the wrong side of the deleted residues.
+// It returns the rotated x and the number of steps.
+func (c *indelCDS) shiftRight(x string, next int, deletion bool) (string, int) {
 	steps := 0
-	for next < len(c.refAA) && c.refAA[next] != '*' && x[0] == c.refAA[next] && c.clean(next) {
+	for next < len(c.refAA) && c.refAA[next] != '*' && x[0] == c.refAA[next] && c.clean(next) &&
+		!(deletion && c.slots[3*next-1].inserted != "") {
 		x = x[1:] + x[:1]
 		next++
 		steps++
@@ -356,14 +359,14 @@ func (c *indelCDS) report(variants []Variant, w indelWindow) []Variant {
 		ins, after := qChanged[paired:], firstChanged+paired-1
 		if len(rChanged) == 0 {
 			var steps int
-			ins, steps = c.shiftRight(ins, after+1)
+			ins, steps = c.shiftRight(ins, after+1, false)
 			after += steps
 		}
 		if after >= 0 { // (an insertion before the first residue can't be numbered)
 			newVariants = append(newVariants, entry(after, "", ins))
 		}
 	case len(qChanged) == 0 && len(rChanged) > 0: // deleted residues only
-		if _, steps := c.shiftRight(rChanged, firstChanged+len(rChanged)); steps > 0 {
+		if _, steps := c.shiftRight(rChanged, firstChanged+len(rChanged), true); steps > 0 {
 			newVariants = newVariants[:0]
 			for j := firstChanged + steps; j < firstChanged+steps+len(rChanged); j++ {
 				newVariants = append(newVariants, entry(j, string(refAA[j]), "-"))
