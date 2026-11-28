@@ -162,7 +162,8 @@ ORIGIN`, 1)
 	}
 }
 
-// A GenBank peptide that lies in no CDS in frame is skipped with a warning; a GFF3 one is a CDS of its own
+// A peptide that lies in no CDS in frame is skipped with a warning, in GenBank and GFF3 alike (with
+// --protein-level cds, peptides are not used, so there is no warning)
 func TestPeptideInNoCDS(t *testing.T) {
 	gbText := strings.Replace(peptidesGenBank, "ORIGIN", `     mat_peptide     14..25
                      /product="off"
@@ -185,16 +186,76 @@ ORIGIN`, 1)
 	if len(cds) != 1 {
 		t.Errorf("got %d CDSs, want 1", len(cds))
 	}
-	g, err := gff.ReadGFF(strings.NewReader("##gff-version 3\ns\t.\tmature_protein_region_of_CDS\t1\t12\t.\t+\t.\tID=a;product=pepA\n"))
+	stderr.Reset()
+	gfio.Stderr = &stderr
+	g, err := gff.ReadGFF(strings.NewReader(strings.Replace(peptidesGFF, "##FASTA", "s\t.\tmature_protein_region_of_CDS\t14\t25\t.\t+\t.\tID=off;product=off\n##FASTA", 1)))
 	if err != nil {
+		gfio.Stderr = old
 		t.Fatal(err)
 	}
 	cds, _, err = RegionsFromGFF(g, peptidesRef, ProteinOptions{})
+	if err == nil {
+		_, _, err = RegionsFromGFF(g, peptidesRef, ProteinOptions{Level: LevelCDS})
+	}
+	gfio.Stderr = old
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cds) != 1 || cds[0].Name != "pepA" {
-		t.Errorf("got %+v, want one CDS, pepA", cds)
+	if want := "warning: skipping gff mature_protein_region_of_CDS \"off\" at 14..25: it does not lie in frame within a CDS\n"; stderr.String() != want {
+		t.Errorf("got stderr %q, want %q", stderr.String(), want)
+	}
+	if len(cds) != 1 {
+		t.Errorf("got %d CDSs, want 1", len(cds))
+	}
+}
+
+// A peptide is named by its product, else its protein ID, else (GFF3) its Name, else its CDS's name; with
+// --protein-names id, by its protein ID, else its product, else (GFF3) its Name
+func TestPeptideNames(t *testing.T) {
+	for _, tc := range []struct {
+		gb, gff string // pepA's qualifiers and attributes
+		names   ProteinNames
+		want    string // the name codon 2's change is reported under
+		gffWant string // if the GFF3 name differs (Name)
+	}{
+		{`/product="pepA"` + "\n" + `                     /protein_id="P_A.1"`, "product=pepA;protein_id=P_A.1;Name=nsp", NamesAnnotation, "pepA", ""},
+		{`/protein_id="P_A.1"`, "protein_id=P_A.1;Name=nsp", NamesAnnotation, "P_A.1", ""},
+		{`/note="x"`, "Name=nsp", NamesAnnotation, "g", "nsp"},
+		{`/note="x"`, "note=x", NamesAnnotation, "g", ""},
+		{`/product="pepA"` + "\n" + `                     /protein_id="P_A.1"`, "product=pepA;protein_id=P_A.1;Name=nsp", NamesID, "P_A.1", ""},
+		{`/product="pepA"`, "product=pepA;Name=nsp", NamesID, "pepA", ""},
+	} {
+		gbText := strings.Replace(peptidesGenBank, `/product="pepA"`+"\n"+`                     /protein_id="P_A.1"`, tc.gb, 1)
+		gb, err := genbank.ReadGenBank(strings.NewReader(gbText))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cds, _, err := RegionsFromGenbank(gb, len(peptidesRef), ProteinOptions{Names: tc.names})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "aa:" + tc.want + ":P2T"
+		if tc.names == NamesID && tc.want == "g" {
+			want = "aa:P_G.1:P2T"
+		}
+		if got := strings.Split(writeLine(t, annotateRegions(t, peptidesRef, peptidesQuery, cds), false), "|")[0]; got != want {
+			t.Errorf("genbank %q: got %q, want %q", tc.gb, got, want)
+		}
+		gffText := strings.Replace(peptidesGFF, "product=pepA;protein_id=P_A.1", tc.gff, 1)
+		g, err := gff.ReadGFF(strings.NewReader(gffText))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cds, _, err = RegionsFromGFF(g, peptidesRef, ProteinOptions{Names: tc.names})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tc.gffWant != "" {
+			want = "aa:" + tc.gffWant + ":P2T"
+		}
+		if got := strings.Split(writeLine(t, annotateRegions(t, peptidesRef, peptidesQuery, cds), false), "|")[0]; got != want {
+			t.Errorf("gff %q: got %q, want %q", tc.gff, got, want)
+		}
 	}
 }
 

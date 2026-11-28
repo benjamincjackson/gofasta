@@ -61,9 +61,8 @@ func TestMalformedGFFCDSGivesError(t *testing.T) {
 	}
 }
 
-// A CDS row is reported under its gene, or else its locus_tag, or else its Name, as a GenBank CDS is; a
-// mature_protein_region_of_CDS row that lies in no CDS (a CDS of its own) under its product, else its
-// protein_id, else its Name. A CDS with none of them is not reported.
+// A CDS row is reported under its gene, or else its locus_tag, or else its Name, as a GenBank CDS is. A CDS
+// with none of them is not reported.
 func TestGFFCDSNaming(t *testing.T) {
 	for _, tc := range []struct{ typ, attrs, want string }{
 		{"CDS", "ID=cds-YP_1.1;Name=YP_1.1;gene=OPG001;locus_tag=MPXV-1", "OPG001"},
@@ -72,12 +71,6 @@ func TestGFFCDSNaming(t *testing.T) {
 		{"CDS", "ID=x;gene=N", "N"},
 		{"CDS", "ID=x;gene=;Name=S", "S"},
 		{"CDS", "ID=x", ""},
-		{"mature_protein_region_of_CDS", "ID=x;Name=nsp1;gene=ORF1ab", "nsp1"},
-		{"mature_protein_region_of_CDS", "ID=x;Name=nsp12;product=RNA-dependent RNA polymerase", "RNA-dependent RNA polymerase"},
-		{"mature_protein_region_of_CDS", "ID=x;Name=nsp12;protein_id=YP_2.1", "YP_2.1"},
-		{"mature_protein_region_of_CDS", "ID=x;gene=ORF1ab;product=nsp1;protein_id=YP_2.1", "nsp1"},
-		{"mature_protein_region_of_CDS", "ID=x;gene=ORF1ab;protein_id=YP_2.1", "YP_2.1"},
-		{"mature_protein_region_of_CDS", "ID=x;gene=ORF1ab", ""},
 	} {
 		attrs, want := tc.attrs, tc.want
 		g, err := gff.ReadGFF(strings.NewReader("##gff-version 3\ns\t.\t" + tc.typ + "\t1\t9\t.\t+\t0\t" + attrs + "\n"))

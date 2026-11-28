@@ -70,12 +70,11 @@ func ParseProteinOptions(level, names string) (ProteinOptions, error) {
 // (GenBank mat_peptide, sig_peptide, proprotein; GFF3 mature_protein_region_of_CDS,
 // signal_peptide_region_of_CDS, propeptide_region_of_CDS)
 type peptide struct {
-	name    string // its own name for the options in use ("": none, so the CDS's)
-	id      string // its protein ID
-	pos     []int  // its 1-based reference positions, 5' to 3'
-	strand  int
-	gffRows []gff.Feature // its rows, for a GFF3 peptide
-	label   string        // for messages
+	name   string // its own name for the options in use ("": none, so the CDS's)
+	id     string // its protein ID
+	pos    []int  // its 1-based reference positions, 5' to 3'
+	strand int
+	label  string // for messages
 }
 
 // peptideTypes are the feature types of peptides, in GenBank and in GFF3
@@ -137,7 +136,7 @@ func gffPeptides(groups [][]gff.Feature, refSeqDegapped string, circular bool, n
 			}
 			return ""
 		}
-		p := peptide{id: attr("protein_id"), pos: pos, strand: strand, gffRows: fs, label: label}
+		p := peptide{id: attr("protein_id"), pos: pos, strand: strand, label: label}
 		p.name = peptideName(names, attr("Name"), attr("product"), p.id)
 		peps = append(peps, p)
 	}
@@ -251,36 +250,25 @@ func cdsNameForOptions(r *Region, names ProteinNames) {
 }
 
 // finishRegions completes the CDSs of an annotation for the options: names them, tells apart proteins that
-// share a name (nameApart), and, for LevelLowest, gives each CDS its peptides. Peptides that lie in no CDS
-// are made CDSs by asCDS (GFF3, as such rows always have been), or skipped with a warning if asCDS is nil
-// (GenBank). It returns the CDSs that are reported (the unnamed ones that have peptides included, for
-// LevelLowest) and all of them, named or not, for the positions that are not coding.
-func finishRegions(cds []Region, peps []peptide, opts ProteinOptions, asCDS func(peptide) (Region, error)) ([]Region, []Region, error) {
+// share a name (nameApart), and, for LevelLowest, gives each CDS its peptides; a peptide that lies in no CDS
+// in frame is skipped, with a warning (an annotation made by hand, or one with an error; NCBI's always lie in
+// one). It returns the CDSs that are reported (the unnamed ones that have peptides included, for LevelLowest)
+// and all of them, named or not, for the positions that are not coding.
+func finishRegions(cds []Region, peps []peptide, opts ProteinOptions) ([]Region, []Region) {
 	for k := range cds {
 		cdsNameForOptions(&cds[k], opts.Names)
 	}
-	peps = withoutRepeats(peps)
-	// the peptides that lie in no CDS, found as for LevelLowest whatever the level
-	probe := slices.Clone(cds)
-	unused := attachProteins(probe, peps)
-	for _, p := range unused {
-		if asCDS == nil {
+	var inPeptides []peptide
+	if opts.Level == LevelLowest {
+		peps = withoutRepeats(peps)
+		unused := attachProteins(slices.Clone(cds), peps)
+		for _, p := range unused {
 			io.WriteString(gfio.Stderr, "warning: skipping "+p.label+": it does not lie in frame within a CDS\n")
-			continue
 		}
-		r, err := asCDS(p)
-		if errors.Is(err, errNotWholeCodons) {
-			skipCDS(err)
-			continue
-		}
-		if err != nil {
-			return nil, nil, err
-		}
-		cds = append(cds, r)
+		inPeptides = slices.DeleteFunc(slices.Clone(peps), func(p peptide) bool {
+			return slices.ContainsFunc(unused, func(u peptide) bool { return slices.Equal(u.pos, p.pos) })
+		})
 	}
-	inPeptides := slices.DeleteFunc(slices.Clone(peps), func(p peptide) bool {
-		return slices.ContainsFunc(unused, func(u peptide) bool { return slices.Equal(u.pos, p.pos) })
-	})
 
 	// names shared by proteins that start at different codons are told apart: the CDSs that are reported
 	// and, for LevelLowest, the peptides with names of their own
@@ -290,16 +278,13 @@ func finishRegions(cds []Region, peps []peptide, opts ProteinOptions, asCDS func
 			items = append(items, nameItem{&cds[k].Name, cds[k].ID, cds[k].Positions[0], cds[k].Strand})
 		}
 	}
-	if opts.Level == LevelLowest {
-		for k := range inPeptides {
-			if inPeptides[k].name != "" {
-				items = append(items, nameItem{&inPeptides[k].name, inPeptides[k].id, inPeptides[k].pos[0], inPeptides[k].strand})
-			}
+	for k := range inPeptides {
+		if inPeptides[k].name != "" {
+			items = append(items, nameItem{&inPeptides[k].name, inPeptides[k].id, inPeptides[k].pos[0], inPeptides[k].strand})
 		}
 	}
 	nameApart(items)
 
-	all := cds
 	if opts.Level == LevelLowest {
 		attachProteins(cds, inPeptides)
 	}
@@ -309,7 +294,7 @@ func finishRegions(cds []Region, peps []peptide, opts ProteinOptions, asCDS func
 			reported = append(reported, r)
 		}
 	}
-	return reported, all, nil
+	return reported, cds
 }
 
 // remap reports the amino acid changes vs[from:] that CDS r gave under its proteins (see attachProteins):

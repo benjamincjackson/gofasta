@@ -342,7 +342,7 @@ func findReference(msaIn io.Reader, referenceID string) (fasta.EncodedRecord, er
 // RegionsFromGFF returns the reported CDSs of a GFF3 annotation, sorted by start, and the positions of the
 // reference (refSeqDegapped) that no CDS covers, reported or not. CDS rows are CDSs; rows that share an ID are
 // one CDS. Peptide rows (mature_protein_region_of_CDS, signal_peptide_region_of_CDS, propeptide_region_of_CDS)
-// are reported as the options say (see ProteinOptions); one that lies in no CDS is a CDS of its own. A
+// are reported as the options say (see ProteinOptions); one that lies in no CDS is skipped with a warning. A
 // pseudogene's rows (pseudo=true) are left out, and a CDS that is not a whole number of codons is skipped with
 // a warning.
 func RegionsFromGFF(anno gff.GFF, refSeqDegapped string, opts ProteinOptions) ([]Region, []int, error) {
@@ -366,16 +366,7 @@ func RegionsFromGFF(anno gff.GFF, refSeqDegapped string, opts ProteinOptions) ([
 	if err != nil {
 		return nil, nil, err
 	}
-	// a peptide that lies in no CDS is a CDS of its own, under its own name
-	asCDS := func(p peptide) (Region, error) {
-		r, err := CDSRegionfromGFF(p.gffRows, refSeqDegapped, circular)
-		r.Name, r.ID = p.name, p.id
-		return r, err
-	}
-	cds, all, err := finishRegions(tempcds, peps, opts, asCDS)
-	if err != nil {
-		return nil, nil, err
-	}
+	cds, all := finishRegions(tempcds, peps, opts)
 
 	// the positions that are not coding: those that no CDS covers, named or not
 	inter := codes(all, len(refSeqDegapped))
@@ -648,10 +639,7 @@ func RegionsFromGenbank(gb genbank.Genbank, refLength int, opts ProteinOptions) 
 	if err != nil {
 		return nil, nil, err
 	}
-	cds, all, err := finishRegions(cds, peps, opts, nil)
-	if err != nil {
-		return nil, nil, err
-	}
+	cds, all := finishRegions(cds, peps, opts)
 
 	// Get a slice of the intergenic regions
 	inter := codes(all, refLength)

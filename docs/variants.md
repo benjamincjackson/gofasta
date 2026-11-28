@@ -400,8 +400,8 @@ gofasta variants -q msa.fasta --reference-id ref -a ref_peptides.gb --protein-na
 Peptides at the same positions are one: NCBI's SARS-CoV-2 annotation (NC_045512.2) lists nsp1 to nsp10 under
 both polyproteins, with different protein IDs, and their changes are reported once, under the first.
 
-A peptide that lies in no CDS is skipped, with a warning, in a GenBank file; in a GFF3 file it is a CDS of its
-own.
+A peptide that does not lie in frame within a CDS is skipped, with a warning (NCBI's annotations have none; one
+made by hand needs a `CDS` line around its peptides).
 
 ## Proteins that share a name
 
