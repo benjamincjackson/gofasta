@@ -122,66 +122,70 @@ func getNucsPair(dst []Variant, ref, query []byte, pos []int, offsetRefCoord []i
 }
 
 // getAAsPair reports the amino acid changes in a CDS codon by codon, and the nucleotide changes in codons
-// whose amino acid is unchanged, leaving out the codons in skip (0-based codon indices). They are appended
-// to dst, which is returned.
-func getAAsPair(dst []Variant, ref, query []byte, region Region, offsetRefCoord []int, skip map[int]bool) []Variant {
+// whose amino acid is unchanged, leaving out the codons in skip (0-based codon indices) and those another CDS
+// works out for it (Region.skipsShared). They are appended to dst, which is returned. The amino acid changes it
+// finds in codons it owns are recorded in share (nil: none are shared).
+func getAAsPair(dst []Variant, ref, query []byte, region Region, offsetRefCoord []int, skip map[int]bool, share *codonShare) []Variant {
 
 	variants := dst
 	codonSNPs := make([]Variant, 0, 3) // reused for each codon
 	var codon [3]byte                  // the query's codon, as IUPAC characters, in CDS order
 	var refCodon [3]byte               // the reference's first codon, likewise
 
-	for k, refPos := range region.Positions {
-		// here is the actual position in the msa:
-		alignmentPos := (refPos - 1) + offsetRefCoord[refPos-1]
-
-		// alignmentPos is the column of a reference base, so the reference is never a gap here: insertions
-		// relative to the reference are not visited.
-		if (query[alignmentPos] & ref[alignmentPos]) < 16 {
-			codonSNPs = append(codonSNPs, Variant{Kind: KindNuc, RefAl: decodingArray[ref[alignmentPos]], QueAl: decodingArray[query[alignmentPos]], Position: refPos})
-		}
-		codon[k%3] = decodingByte[query[alignmentPos]]
-		if k < 3 {
-			refCodon[k] = decodingByte[ref[alignmentPos]]
-		}
-
-		if k%3 != 2 {
+	for aaCounter := range len(region.Positions) / 3 {
+		if skip[aaCounter] || region.skipsShared(aaCounter, share) {
 			continue
 		}
-		aaCounter := k / 3
+		codonSNPs = codonSNPs[:0]
+		for i := range 3 {
+			refPos := region.Positions[3*aaCounter+i]
+			// here is the actual position in the msa:
+			alignmentPos := (refPos - 1) + offsetRefCoord[refPos-1]
 
-		if !skip[aaCounter] {
-			// on the reverse strand the positions already run 3' to 5' on the forward strand, so the
-			// complement (not the reverse complement) gives the codon
-			if region.Strand == -1 {
-				for i := range codon {
-					codon[i] = compArray[codon[i]]
-					if aaCounter == 0 {
-						refCodon[i] = compArray[refCodon[i]]
-					}
-				}
+			// alignmentPos is the column of a reference base, so the reference is never a gap here: insertions
+			// relative to the reference are not visited.
+			if (query[alignmentPos] & ref[alignmentPos]) < 16 {
+				codonSNPs = append(codonSNPs, Variant{Kind: KindNuc, RefAl: decodingArray[ref[alignmentPos]], QueAl: decodingArray[query[alignmentPos]], Position: refPos})
 			}
-			aa := region.Code.TranslateCodon(codon[0], codon[1], codon[2]) // (0 if it has none)
-			// where the reference's CDS starts with an alternative start codon (GTG, TTG, ... read as M), a
-			// start codon of its genetic code is M in the query too; a CDS that starts with ATG is translated
-			// as usual, so a lost ATG start is reported
-			if aaCounter == 0 && refCodon != [3]byte{'A', 'T', 'G'} && slices.Contains(region.StartCodons, codon) {
-				aa = 'M'
-			}
-			refaa := region.Translation[aaCounter : aaCounter+1]
-
-			// (no change from an unknown reference residue: an X in /translation, or an ambiguous codon)
-			if aa != 0 && aa != refaa[0] && refaa[0] != 'X' {
-				temp := make([]string, 0, len(codonSNPs))
-				for _, v := range codonSNPs {
-					temp = append(temp, "nuc:"+v.RefAl+strconv.Itoa(v.Position)+v.QueAl)
-				}
-				variants = append(variants, Variant{Kind: KindAA, Feature: region.Name, RefAl: refaa, QueAl: string(rune(aa)), Position: region.Positions[3*aaCounter], Codon: codonPositions(region, aaCounter), Residue: aaCounter + 1, SNPs: strings.Join(temp, ";")})
-			} else {
-				variants = append(variants, codonSNPs...)
+			codon[i] = decodingByte[query[alignmentPos]]
+			if aaCounter == 0 {
+				refCodon[i] = decodingByte[ref[alignmentPos]]
 			}
 		}
-		codonSNPs = codonSNPs[:0]
+
+		// on the reverse strand the positions already run 3' to 5' on the forward strand, so the
+		// complement (not the reverse complement) gives the codon
+		if region.Strand == -1 {
+			for i := range codon {
+				codon[i] = compArray[codon[i]]
+				if aaCounter == 0 {
+					refCodon[i] = compArray[refCodon[i]]
+				}
+			}
+		}
+		aa := region.Code.TranslateCodon(codon[0], codon[1], codon[2]) // (0 if it has none)
+		// where the reference's CDS starts with an alternative start codon (GTG, TTG, ... read as M), a
+		// start codon of its genetic code is M in the query too; a CDS that starts with ATG is translated
+		// as usual, so a lost ATG start is reported
+		if aaCounter == 0 && refCodon != [3]byte{'A', 'T', 'G'} && slices.Contains(region.StartCodons, codon) {
+			aa = 'M'
+		}
+		refaa := region.Translation[aaCounter : aaCounter+1]
+
+		// (no change from an unknown reference residue: an X in /translation, or an ambiguous codon)
+		if aa != 0 && aa != refaa[0] && refaa[0] != 'X' {
+			temp := make([]string, 0, len(codonSNPs))
+			for _, v := range codonSNPs {
+				temp = append(temp, "nuc:"+v.RefAl+strconv.Itoa(v.Position)+v.QueAl)
+			}
+			v := Variant{Kind: KindAA, Feature: region.Name, RefAl: refaa, QueAl: string(rune(aa)), Position: region.Positions[3*aaCounter], Codon: codonPositions(region, aaCounter), Residue: aaCounter + 1, SNPs: strings.Join(temp, ";")}
+			variants = append(variants, v)
+			if region.shared != nil && region.shared[aaCounter].owner && share != nil {
+				share.found = append(share.found, ownedChange{region.shared[aaCounter].slot, v})
+			}
+		} else {
+			variants = append(variants, codonSNPs...)
+		}
 	}
 
 	return variants

@@ -237,7 +237,7 @@ func attachProteins(cds []Region, peps []peptide) []peptide {
 }
 
 // cdsNameForOptions renames a CDS for NamesID: its protein ID, else its product, else its own name; a CDS
-// without a name (a GFF3 CDS that is not reported) keeps none
+// without a name (a GFF3 CDS whose amino acid changes are not reported) keeps none
 func cdsNameForOptions(r *Region, names ProteinNames) {
 	if names != NamesID || r.Name == "" {
 		return
@@ -252,9 +252,9 @@ func cdsNameForOptions(r *Region, names ProteinNames) {
 // finishRegions completes the CDSs of an annotation for the options: names them, tells apart proteins that
 // share a name (nameApart), and, for LevelLowest, gives each CDS its peptides; a peptide that lies in no CDS
 // in frame is skipped, with a warning (an annotation made by hand, or one with an error; NCBI's always lie in
-// one). It returns the CDSs that are reported (the unnamed ones that have peptides included, for LevelLowest)
-// and all of them, named or not, for the positions that are not coding.
-func finishRegions(cds []Region, peps []peptide, opts ProteinOptions) ([]Region, []Region) {
+// one). The CDSs are all worked out: one with no name and no peptides is unreported, its amino acid changes left
+// out, but its changes that leave the amino acid unchanged are nuc:, as for any CDS.
+func finishRegions(cds []Region, peps []peptide, opts ProteinOptions) {
 	for k := range cds {
 		cdsNameForOptions(&cds[k], opts.Names)
 	}
@@ -288,13 +288,6 @@ func finishRegions(cds []Region, peps []peptide, opts ProteinOptions) ([]Region,
 	if opts.Level == LevelLowest {
 		attachProteins(cds, inPeptides)
 	}
-	reported := make([]Region, 0, len(cds))
-	for _, r := range cds {
-		if r.Name != "" || r.codonProteins != nil {
-			reported = append(reported, r)
-		}
-	}
-	return reported, cds
 }
 
 // remap reports the amino acid changes vs[from:] that CDS r gave under its proteins (see attachProteins):
@@ -304,7 +297,18 @@ func finishRegions(cds []Region, peps []peptide, opts ProteinOptions) ([]Region,
 // each protein its changes are under (splitGroup).
 func (r *Region) remap(vs []Variant, from int) []Variant {
 	if r.codonProteins == nil {
-		return vs
+		if !r.unreported() {
+			return vs
+		}
+		// an unreported CDS keeps only its changes that leave the amino acid unchanged
+		w := from
+		for i := from; i < len(vs); i++ {
+			if vs[i].Kind != KindAA {
+				vs[w] = vs[i]
+				w++
+			}
+		}
+		return vs[:w]
 	}
 	// the proteins (indices in r.proteins, or self for r itself) a change is reported under
 	self := []int32{-1}

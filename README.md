@@ -52,7 +52,9 @@ GFF3 format (either will do), such as NCBI's for your pathogen's RefSeq genome. 
 SARS-CoV-2 annotations as examples: NCBI's GenBank and GFF3 files of the RefSeq genome,
 [NC_045512.2](https://www.ncbi.nlm.nih.gov/nuccore/NC_045512.2), which include its mature peptides (nsp1 to nsp16),
 and the GenBank file of [MN908947.3](https://www.ncbi.nlm.nih.gov/nuccore/MN908947.3), the same sequence without
-them. Every command and subcommand describes itself with `-h`: `gofasta -h`, `gofasta sam variants -h`, and so on.
+them. It also has two hand-written GFF3 files of SARS-CoV-2 that report ORF1ab as ORF1a and ORF1b, or as nsp1 to
+nsp16, under short names (see [Your own annotation](docs/variants.md#your-own-annotation)). Every command and
+subcommand describes itself with `-h`: `gofasta -h`, `gofasta sam variants -h`, and so on.
 
 ## Commands
 

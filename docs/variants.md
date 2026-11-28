@@ -299,11 +299,12 @@ Feature lines whose type (column 3) is `CDS` are CDSs; lines that share an `ID` 
 A `CDS` line is reported under its `gene=`, or, if it has none, its `locus_tag=`, or else its `Name=` (in NCBI's
 GFF3, the protein accession), as for GenBank, so NCBI's GenBank and GFF3 files for a genome give the same output.
 
-A CDS without any of these still counts as protein-coding, but its changes are not reported under it, neither as
-`aa` nor as `nuc`. So a `CDS` line can define a region as protein-coding while the amino acid changes are reported
-in its products, its `mature_protein_region_of_CDS` lines (see [Proteins](#proteins)); a change in a base that
-only the unnamed line covers (the stop codon of a polyprotein whose products do not include it, for example) is
-then not reported at all.
+A CDS without any of these still counts as protein-coding, but its amino acid changes are not reported; a change
+in it that leaves the amino acid unchanged is reported as `nuc`, as in any CDS. So a `CDS` line can define a
+region as protein-coding while the amino acid changes are reported in its products, its
+`mature_protein_region_of_CDS` lines (see [Proteins](#proteins)); a change in a base that only the unnamed line
+covers (the stop codon of a polyprotein whose products do not include it, for example) is then reported only if
+it leaves the amino acid unchanged.
 
 A `CDS` line marked as a pseudogene (`pseudo=true`, as in NCBI's files) is not protein-coding, as in GenBank.
 
@@ -423,6 +424,37 @@ If they don't all have different accessions, they keep the name, with a warning.
 Proteins that share a name and start at the same codon number their residues alike (ORF1a and ORF1ab of
 SARS-CoV-2, both `ORF1ab` in some GenBank files), so they keep the name, and a change that both give is reported
 once.
+
+# Your own annotation
+
+To report changes under proteins of your choosing, with names of your choosing, write a GFF3 file in which each
+protein is a `CDS` line, named by its `Name=`:
+
+- a protein in several parts (across a frameshift, or spliced) is several `CDS` lines with the same `ID`;
+- leave out what you don't want reported: only `CDS` lines are proteins of their own, and a peptide line is only
+  used inside one (see [Proteins](#proteins));
+- to have bases count as protein-coding without reporting their amino acid changes, give them a `CDS` line with
+  no name (no `Name=`, `gene=` or `locus_tag=`): a change in a base that only such a line covers is reported only
+  if it leaves the amino acid unchanged, as `nuc:`, as in any CDS. This keeps a polyprotein's bases coding while
+  only its mature proteins are reported;
+- add the reference sequence in a `##FASTA` section so that `--reference` is not needed.
+
+Such a file is read like any other annotation: changes are reported at the lowest level it describes, which, if it
+has only `CDS` lines, is those lines. Each protein is numbered from its own first codon, so a protein can start
+anywhere, not only where the annotation you started from has a CDS. `resources/` has two examples for SARS-CoV-2,
+written from NCBI's NC_045512.2:
+
+- `NC_045512.2_ORF1a_ORF1b.gff3` has ORF1ab as ORF1a and ORF1b, ORF1b numbered from the ribosomal slip site, as in
+  Nextclade's SARS-CoV-2 dataset: nsp12's P323L is `aa:ORF1b:P314L` (and `aa:ORF1ab:P4715L` with NCBI's annotation
+  at `--protein-level cds`);
+- `NC_045512.2_nsps.gff3` has ORF1ab as its mature proteins, each a `CDS` line named nsp1 to nsp16, with nsp12 in
+  two lines across the slip site: P323L is `aa:nsp12:P323L`. It has the same proteins that NCBI's annotation is
+  reported under by default, under short names instead of NCBI's products (`RNA-dependent RNA polymerase`).
+
+Bases that no `CDS` line covers, named or not, are not coding, so changes there are reported as `nuc:`.
+`NC_045512.2_nsps.gff3` gives the two polyproteins, pp1ab and pp1a, `CDS` lines with no name, so that their stop
+codons, which no nsp covers, are coding: a change from TAA to TGA there is `nuc:A21554G`, as with NCBI's
+annotation, and one to an amino acid is not reported.
 
 # How coding sequences are read
 
