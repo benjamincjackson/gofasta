@@ -158,15 +158,11 @@ func getIndelAAsPair(dst []Variant, ref, query []byte, region Region, offsetRefC
 // at the first whose frame is not restored: its indels, and all those after it, are left alone (no amino acid
 // change is reported for them, and their codons are left to getAAsPair).
 func (c *indelCDS) windows() []indelWindow {
-	nCodons := len(c.refAA)
 	all := indelWindows(c.slots)
 	out := make([]indelWindow, 0, len(all))
 	for i := 0; i < len(all); i++ {
 		w := all[i]
-		if w.last >= nCodons {
-			continue
-		}
-		for c.shiftsFrame(w) && i+1 < len(all) && all[i+1].first-w.last <= restoreWithin && all[i+1].last < nCodons {
+		for c.shiftsFrame(w) && i+1 < len(all) && all[i+1].first-w.last <= restoreWithin {
 			i++
 			w.last = all[i].last
 		}
@@ -251,8 +247,12 @@ func (c *indelCDS) crossesJunction(w indelWindow) bool {
 	return false
 }
 
-// clean reports whether codon j is exactly as in the reference (so an indel may be shifted across it)
+// clean reports whether codon j is exactly as in the reference, with no bases inserted inside it or just before
+// it (so an indel may be shifted across it: across inserted bases, it would be put on the wrong side of them)
 func (c *indelCDS) clean(j int) bool {
+	if j > 0 && c.slots[3*j-1].inserted != "" {
+		return false
+	}
 	for k := 3 * j; k < 3*j+3; k++ {
 		s := c.slots[k]
 		if s.queBase == "" || s.missing || s.snp || (k < 3*j+2 && s.inserted != "") {
@@ -293,7 +293,7 @@ func (c *indelCDS) queryResidues(w indelWindow) string {
 
 // shiftRight moves a pure deletion or insertion of the residues x, whose first residue would otherwise be
 // followed by codon next, towards the C-terminus while the next residue is x's first, so is the same residue
-// again (a run of a residue, or of a motif), and its codon is exactly as in the reference and not a stop
+// again (a run of a residue, or of a motif), and its codon is exactly as in the reference (clean) and not a stop
 // codon; x rotates by one each step. It returns the rotated x and the number of steps.
 func (c *indelCDS) shiftRight(x string, next int) (string, int) {
 	steps := 0
@@ -334,9 +334,14 @@ func (c *indelCDS) report(variants []Variant, w indelWindow) []Variant {
 	entry := func(j int, refAl, queAl string) Variant {
 		return Variant{Kind: KindAA, Feature: r.Name, RefAl: refAl, QueAl: queAl, Position: r.Positions[3*j], Codon: codonPositions(r, j), Residue: j + 1}
 	}
-	// residue firstChanged+i of the reference: changed to qChanged[i], or deleted if i >= len(qChanged)
-	reported := make(map[int]bool) // codon indices with a reported change (before any shift: the SNP notes)
 	paired := min(len(rChanged), len(qChanged))
+	shift := 0 // the codons a pure deletion moves by
+	if len(qChanged) == 0 && len(rChanged) > 0 {
+		_, shift = c.shiftRight(rChanged, firstChanged+len(rChanged))
+	}
+	// residue firstChanged+i of the reference: changed to qChanged[i], or deleted if i >= len(qChanged); reported
+	// marks the window's codons with a reported change, as placed before any shift (for the SNP notes)
+	reported := make([]bool, w.last-w.first+1)
 	newVariants := make([]Variant, 0)
 	for i := 0; i < len(rChanged); i++ {
 		j := firstChanged + i
@@ -348,11 +353,10 @@ func (c *indelCDS) report(variants []Variant, w indelWindow) []Variant {
 				continue
 			}
 		}
-		reported[j] = true
-		newVariants = append(newVariants, entry(j, string(rChanged[i]), que))
+		reported[j-w.first] = true
+		newVariants = append(newVariants, entry(j+shift, string(refAA[j+shift]), que))
 	}
-	switch {
-	case len(qChanged) > paired: // inserted residues, after residue after (a codon index)
+	if len(qChanged) > paired { // inserted residues, after residue after (a codon index)
 		ins, after := qChanged[paired:], firstChanged+paired-1
 		if len(rChanged) == 0 {
 			var steps int
@@ -362,13 +366,6 @@ func (c *indelCDS) report(variants []Variant, w indelWindow) []Variant {
 		if after >= 0 { // (an insertion before the first residue can't be numbered)
 			newVariants = append(newVariants, entry(after, "", ins))
 		}
-	case len(qChanged) == 0 && len(rChanged) > 0: // deleted residues only
-		if _, steps := c.shiftRight(rChanged, firstChanged+len(rChanged)); steps > 0 {
-			newVariants = newVariants[:0]
-			for j := firstChanged + steps; j < firstChanged+steps+len(rChanged); j++ {
-				newVariants = append(newVariants, entry(j, string(refAA[j]), "-"))
-			}
-		}
 	}
 
 	notes := windowIndels(slots, w, r.Strand) // the nucleotide indels in the window, for --append-nuc
@@ -377,7 +374,7 @@ func (c *indelCDS) report(variants []Variant, w indelWindow) []Variant {
 		if !s.snp {
 			continue
 		}
-		if reported[k/3] {
+		if reported[k/3-w.first] {
 			notes = append(notes, "nuc:"+s.refBase+strconv.Itoa(s.refPos)+s.queBase)
 		} else {
 			variants = append(variants, Variant{Kind: KindNuc, RefAl: s.refBase, QueAl: s.queBase, Position: s.refPos})
@@ -447,7 +444,9 @@ func codonPositions(region Region, j int) [3]int {
 }
 
 // windowIndels describes the nucleotide deletions and insertions in a window, as they are reported
-// (del:POS:LEN, ins:POS:LEN), in order of reference position
+// (del:POS:LEN, ins:POS:LEN), in order of reference position: a deletion is a run of deleted bases that are
+// next to each other in the reference (or the same base, read twice at a -1 frameshift), its length counted in
+// reference bases, so one on both sides of a junction between two parts of a CDS is two
 func windowIndels(slots []cdsSlot, w indelWindow, strand int) []string {
 	type note struct {
 		pos  int
@@ -458,11 +457,11 @@ func windowIndels(slots []cdsSlot, w indelWindow, strand int) []string {
 	for k := 3 * w.first; k < end; k++ {
 		if slots[k].queBase == "" {
 			start := k
-			for k+1 < end && slots[k+1].queBase == "" {
+			for k+1 < end && slots[k+1].queBase == "" && (slots[k+1].refPos == slots[k].refPos+strand || slots[k+1].refPos == slots[k].refPos) {
 				k++
 			}
-			lo := min(slots[start].refPos, slots[k].refPos)
-			notes = append(notes, note{lo, "del:" + strconv.Itoa(lo) + ":" + strconv.Itoa(k-start+1)})
+			lo, hi := min(slots[start].refPos, slots[k].refPos), max(slots[start].refPos, slots[k].refPos)
+			notes = append(notes, note{lo, "del:" + strconv.Itoa(lo) + ":" + strconv.Itoa(hi-lo+1)})
 		}
 		if k < end-1 && slots[k].inserted != "" {
 			pos := slots[k].refPos

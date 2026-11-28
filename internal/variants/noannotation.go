@@ -71,6 +71,13 @@ func scanNoAnnotation(ref, query []byte, refBases string, withInserted bool, add
 		if r == 244 { // a column with a gap in the reference: an insertion, if the query has a base
 			if q != 244 {
 				if insLen == 0 {
+					// the inserted bases end an open deletion: the query has a base after it
+					if delLen > 0 {
+						if delStart > 1 || delAfterBase {
+							add(Variant{Kind: KindDel, RefAl: refBases[delStart-1 : delStart-1+delLen], Position: delStart, Length: delLen})
+						}
+						delLen = 0
+					}
 					insAt, insCol = refPos, i-1
 				}
 				insLen++
@@ -102,10 +109,6 @@ func scanNoAnnotation(ref, query []byte, refBases string, withInserted bool, add
 		if (q & r) < 16 {
 			add(Variant{Kind: KindNuc, RefAl: decodingArray[r], QueAl: decodingArray[q], Position: refPos})
 		}
-	}
-	// a deletion just before an insertion at the end of the alignment is reported (query bases follow it)
-	if delLen > 0 && insLen > 0 && (delStart > 1 || delAfterBase) {
-		add(Variant{Kind: KindDel, RefAl: refBases[delStart-1 : delStart-1+delLen], Position: delStart, Length: delLen})
 	}
 	if insLen > 0 {
 		add(insertion(ref, query, insAt, insCol, len(query), insLen, withInserted))

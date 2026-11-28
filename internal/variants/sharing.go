@@ -132,15 +132,16 @@ func (r *Region) noteSkipped(handled map[int]bool, share *codonShare) {
 
 // useShared appends, for each codon of CDS r that it skipped as a follower (skipsShared), the amino acid change
 // its owner found there, under r's name and numbered in r; handled are the codons of r that an in-frame indel's
-// window took, which r did not skip. A codon whose owner found no amino acid change needs nothing: any nucleotide
-// change there is the owner's nuc:, the same entry r would give.
+// window took, which r did not skip. (A slot in share.found was worked out codon by codon by its owner, so it is
+// never in share.skipped.) A codon whose owner found no amino acid change needs nothing: any nucleotide change
+// there is the owner's nuc:, the same entry r would give.
 func (r *Region) useShared(vs []Variant, handled map[int]bool, share *codonShare) []Variant {
 	if r.followers == nil {
 		return vs
 	}
 	for _, o := range share.found {
 		c, ok := r.followers[o.slot]
-		if !ok || handled[int(c)] || slices.Contains(share.skipped, o.slot) {
+		if !ok || handled[int(c)] {
 			continue
 		}
 		v := o.v

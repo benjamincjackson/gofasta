@@ -380,11 +380,8 @@ func (r *Region) remap(vs []Variant, from int) []Variant {
 // included, followed by the window's inserted residues if its insertion is under t. It is nil if no change
 // under t is of a residue (only the insertion, which is then written as without --group-aa).
 func (r *Region) splitGroup(g *Variant, window []Variant, t int32, name string, first int, targets func(*Variant) []int32) *Variant {
-	lo := g.Residue
-	if len(g.QueAl) < len(g.RefAl) {
-		return nil
-	}
-	x, y := 0, 0 // the residues (in r) of the part
+	lo := g.Residue // (g.QueAl has a residue for each of g.RefAl's, then the inserted ones: see Variant.Group)
+	x, y := 0, 0    // the residues (in r) of the part
 	inserted := false
 	for k := range window {
 		e := &window[k]

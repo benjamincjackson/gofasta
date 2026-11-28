@@ -83,6 +83,11 @@ func TestInFrameIndelAAsPlusStrand(t *testing.T) {
 	repRef, repQue := ins(ref, 12, "CAT")
 	stopRef, stopQue := ins(ref, 11, "CTG")
 	stopCodonRef, stopCodonQue := ins(ref, 12, "TAA")
+	// GGC (G) inserted after 18, between two Hs of the run
+	laterRef, laterQue := ins(ref, 18, "GGC")
+	// ATC inside the first H's codon (C|ATC|AT: CAT CAT, an H inserted) and GGC (G) between the second and third Hs
+	twoRef, twoQue := ins(ref, 13, "ATC")
+	twoRef, twoQue = twoRef[:21]+"---"+twoRef[21:], twoQue[:21]+"GGC"+twoQue[21:]
 	// a 1-base deletion at 7 and a 1-base insertion after 11 (the row is unchanged in length by del)
 	restoreRef, _ := ins(ref, 11, "G")
 	_, restoreQue := ins(del(ref, 7, 7), 11, "G")
@@ -113,6 +118,8 @@ func TestInFrameIndelAAsPlusStrand(t *testing.T) {
 		{"deletion next to an uncovered start", ref, del(del(ref, 1, 6), 13, 15), "del:13:3|aa:g:H7-"},
 		{"N in the window: no amino acid call", ref, snp(del(ref, 5, 10), 11, "N"), "del:5:6"},
 		{"deletion is not shifted across an N", ref, snp(del(ref, 13, 15), 20, "N"), "del:13:3|aa:g:H6-"},
+		{"deletion is not shifted across a later insertion", laterRef, del(laterQue, 13, 15), "del:13:3|aa:g:H6-|aa:g:6G|ins:18:3"},
+		{"insertion is not shifted across a later insertion", twoRef, twoQue, "ins:13:3|aa:g:6H|aa:g:6G|ins:18:3"},
 	} {
 		if got := callPair(t, tc.refRow, tc.queRow, r, false); got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
