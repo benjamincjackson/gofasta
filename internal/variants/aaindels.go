@@ -450,7 +450,9 @@ func codonPositions(region Region, j int) [3]int {
 }
 
 // windowIndels describes the nucleotide deletions and insertions in a window, as they are reported
-// (del:POS:LEN, ins:POS:LEN), in order of reference position
+// (del:POS:LEN, ins:POS:LEN), in order of reference position: a deletion is a run of deleted bases that are
+// next to each other in the reference (or the same base, read twice at a -1 frameshift), its length counted in
+// reference bases, so one on both sides of a junction between two parts of a CDS is two
 func windowIndels(slots []cdsSlot, w indelWindow, strand int) []string {
 	type note struct {
 		pos  int
@@ -461,11 +463,11 @@ func windowIndels(slots []cdsSlot, w indelWindow, strand int) []string {
 	for k := 3 * w.first; k < end; k++ {
 		if slots[k].queBase == "" {
 			start := k
-			for k+1 < end && slots[k+1].queBase == "" {
+			for k+1 < end && slots[k+1].queBase == "" && (slots[k+1].refPos == slots[k].refPos+strand || slots[k+1].refPos == slots[k].refPos) {
 				k++
 			}
-			lo := min(slots[start].refPos, slots[k].refPos)
-			notes = append(notes, note{lo, "del:" + strconv.Itoa(lo) + ":" + strconv.Itoa(k-start+1)})
+			lo, hi := min(slots[start].refPos, slots[k].refPos), max(slots[start].refPos, slots[k].refPos)
+			notes = append(notes, note{lo, "del:" + strconv.Itoa(lo) + ":" + strconv.Itoa(hi-lo+1)})
 		}
 		if k < end-1 && slots[k].inserted != "" {
 			pos := slots[k].refPos

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -135,6 +136,8 @@ func splicedCases() []joinCase {
 		{"deletion from the intron into exon 2, three coding bases", r, del(r, 17, 22), "del:17:6"},
 		// one that ends at the end of exon 1, leaving the splice site, does: ATG AA(T) TTT ... is M N F ...
 		{"deletion ending at the end of exon 1", r, del(r, 6, 8), "aa:g:K2N(del:6:3)|del:6:3|aa:g:A3-(del:6:3)"},
+		// the split codon deleted on both sides of the junction: two deletions, noted as two
+		{"deletion of the split codon on both sides", r, del(del(r, 7, 8), 20, 20), "aa:g:A3-(del:7:2;del:20:1)|del:7:2|del:20:1"},
 		{"insertion inside the split codon's exon-2 side", insRef, insQue, "aa:g:3K(ins:20:3)|ins:20:3"},
 		{"insertion between two codons of exon 2", insRef2, insQue2, "aa:g:4K(ins:23:3)|ins:23:3"},
 		{"insertion at the junction (in the intron)", insRefIntron, insQueIntron, "ins:8:3"},
@@ -195,7 +198,14 @@ func mirrorEntry(e string, n int, comp map[byte]byte) string {
 	if !hasNotes {
 		return f(head)
 	}
+	// the indels come first in the notes, in order of reference position, which mirroring reverses; the SNPs
+	// after them are in CDS order, the same on both strands
 	ns := strings.Split(notes, ";")
+	indels := 0
+	for indels < len(ns) && !strings.HasPrefix(ns[indels], "nuc:") {
+		indels++
+	}
+	slices.Reverse(ns[:indels])
 	for i := range ns {
 		ns[i] = f(ns[i])
 	}
@@ -287,6 +297,8 @@ func TestJoinReusingABase(t *testing.T) {
 		// CCG -> CCC is synonymous, GTT -> CTT is V4L
 		{"another SNP at the reused base", ref, snp(ref, 9, "C"), "aa:g:V4L(nuc:G9C)|nuc:G9C"},
 		{"SNP after the reused base", ref, snp(ref, 10, "C"), "aa:g:V4A(nuc:T10C)"},
+		// 7..11 is six bases of the CDS (base 9 twice): P and V deleted, noted as the one deletion reported
+		{"in-frame deletion across the reused base", ref, del(ref, 7, 11), "aa:g:P3-(del:7:5)|del:7:5|aa:g:V4-(del:7:5)"},
 	})
 }
 
