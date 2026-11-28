@@ -95,13 +95,14 @@ Each mutation is one of:
 | `nuc:C3037T` | the base at position 3037 is C in the reference and T in the query |
 | `del:11288:9` | a 9-base deletion whose first missing base is at position 11288 |
 | `ins:2028:3` | a 3-base insertion immediately after position 2028 |
-| `aa:S:D614G` | residue 614 of the CDS S is D in the reference and G in the query |
+| `aa:S:D614G` | residue 614 of the protein S is D in the reference and G in the query |
 | `aa:S:H69-` | residue 69 of S is H in the reference and is deleted in the query |
 | `aa:S:214EPE` | the residues EPE are inserted immediately after residue 214 of S |
 
-Positions are 1-based, in reference coordinates, and residues are numbered within their CDS. `aa` entries need an
-annotation. With one, `nuc` is a change that is not part of an amino acid change: in intergenic sequence, or
-synonymous in a CDS (see [Annotations](#annotations)).
+Positions are 1-based, in reference coordinates, and residues are numbered within their protein: the CDS, or the
+mature or signal peptide that the codon is in (see [Proteins](#proteins)). `aa` entries need an annotation. With
+one, `nuc` is a change that is not part of an amino acid change: in intergenic sequence, or synonymous in a CDS
+(see [Annotations](#annotations)).
 
 Only changes that are certain are reported: an ambiguity code in the query is the set of bases it can be, so
 `nuc:A101S` (S is C or G) is possible, but `nuc:A101W` (W is A or T) is not.
@@ -180,7 +181,8 @@ With an annotation, a SNP can be an `aa` entry, a `nuc` entry or both, so `--typ
   join reads twice) is both an `aa` and a `nuc` entry;
 - a change to an ambiguity code that excludes the reference base (C to R, say) in a CDS makes a codon that can't
   be translated, so it gives no amino acid change and is a `nuc` entry (`q4`'s `nuc:C30R`);
-- a change in bases that only an unnamed GFF CDS covers is in no entry at all (see [GFF3](#gff3)).
+- a change to an amino acid in a codon that only an unnamed GFF CDS covers is in no entry at all (see
+  [GFF3](#gff3)).
 
 To have every SNP as an entry of its own, run without an annotation.
 
@@ -281,10 +283,10 @@ has no sequence, so give the reference with `--reference`), and the GenBank file
 without its mature peptides.
 
 The genome is split into coding sequences (CDSs) and everything else. A change in a CDS is reported as an `aa`
-entry for the CDS if it changes an amino acid, and as `nuc` if it doesn't. Where CDSs overlap, a change is reported
-as an `aa` entry for each CDS in which it changes the amino acid, and also as `nuc` if it is synonymous in any of
-them: a change that alters an amino acid in gene A but not in an overlapping gene B is reported both as `aa:A:...`
-and as `nuc:...`.
+entry for the CDS (or for the protein in it that the codon is in, see [Proteins](#proteins)) if it changes an amino
+acid, and as `nuc` if it doesn't. Where CDSs overlap, a change is reported as an `aa` entry for each CDS in which it
+changes the amino acid, and also as `nuc` if it is synonymous in any of them: a change that alters an amino acid
+in gene A but not in an overlapping gene B is reported both as `aa:A:...` and as `nuc:...`.
 
 ## GenBank
 

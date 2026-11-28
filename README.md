@@ -78,11 +78,12 @@ input, tables, coordinates, threads, and what happens to records that can't be p
 Version 2 changes some flags and output formats, so command lines and scripts written for v1.2.3 may need
 updating:
 
-- Flags are the same across commands: `-r, --reference` is always a reference fasta file (`variants`' reference
-  record in the alignment is `--reference-id`), `-q, --query` is the input alignment (`variants --msa` is now
-  `--query`), `-t, --target` is `closest`'s and `updown topranking`'s targets, and `-T, --threads` sets the
-  threads, which default to all CPUs. `updown`'s `--reference` is now `--root`, `sam toMultiAlign` no longer takes
-  `--reference`, and `--append-snps` is now `--append-nuc`.
+- Flags are the same across commands: `-r` is always a fasta file, of the reference (`--reference`) or, for
+  `updown`, of the root (`--root`; `variants`' reference record in the alignment is `--reference-id`),
+  `-q, --query` is the input alignment (`variants --msa` is now `--query`), `-t, --target` is `closest`'s and
+  `updown topranking`'s targets, and `-T, --threads` sets the threads, which default to all CPUs. `updown`'s
+  `--reference` is now `--root`, `sam toMultiAlign` no longer takes `--reference`, and `--append-snps` is now
+  `--append-nuc`.
 - Output tables are tab-separated, unless `--outfile` ends in `.csv` or `--csv` is given.
 - `closest`'s `SNPs` column writes each site as `C80T` (the target's base, the position, the query's base), as
   `updown list` and `variants` do, instead of `80TC`.

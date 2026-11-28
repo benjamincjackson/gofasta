@@ -10,7 +10,8 @@ Every file is named by its path. `stdin` or `-` reads an input from stdin, and `
 stdout.
 
 A command's main input (`--samfile` for the `sam` commands, `--query` for `variants` and `updown list`) is read
-from stdin if it is not given, and outputs go to stdout unless `--outfile` says otherwise.
+from stdin if it is not given, and outputs go to stdout unless `--outfile` says otherwise. `sam toPairAlign` is
+the exception: its `-o, --outpath` is required, a directory to write a file per query to, or `stdout`.
 
 Only one input can be read from stdin at a time, and an output file can't also be one of the inputs.
 
@@ -104,8 +105,9 @@ gofasta variants: error: badnuc (record 4): invalid nucleotide in fasta record (
 Every line gofasta writes to stderr starts with the command and a level: `error:`, `warning:` or `info:`, for
 example `gofasta closest: info: number of sequences in target alignment: 5`. Results only go to the output.
 
-The exit code is 0 if the command finished and at least one record was processed (an input with no records is not
-an error), and 1 if it stopped with an error, or if every record had to be skipped.
+The exit code is 0 if the command finished and at least one record was processed (an input with no records, such
+as a SAM file with a header and nothing else, is not an error, but an empty file is), and 1 if it stopped with an
+error, or if every record had to be skipped.
 
 An error in how the command was called (an unknown flag, a missing required flag, a bad flag value) is followed by
 the command's usage.
