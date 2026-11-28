@@ -275,7 +275,9 @@ The annotation is given with `--annotation`, which takes its format from the fil
 `.gbff` for [GenBank](https://www.ncbi.nlm.nih.gov/Sitemap/samplerecord.html), `.gff` or `.gff3` for
 [GFF3](https://github.com/The-Sequence-Ontology/Specifications/blob/master/gff3.md), optionally followed by `.gz`),
 or with `--genbank` or `--gff`, which state the format whatever the file is called (and can read it from stdin).
-Examples of both for SARS-CoV-2 are in `resources/`.
+`resources/` has NCBI's annotation of the SARS-CoV-2 RefSeq genome, NC_045512.2, in both formats (the GFF3 file
+has no sequence, so give the reference with `--reference`), and the GenBank file of MN908947.3, the same sequence
+without its mature peptides.
 
 The genome is split into coding sequences (CDSs) and everything else. A change in a CDS is reported as an `aa`
 entry for the CDS if it changes an amino acid, and as `nuc` if it doesn't. Where CDSs overlap, a change is reported
@@ -298,11 +300,10 @@ A `CDS` line is reported under its `gene=`, or, if it has none, its `locus_tag=`
 GFF3, the protein accession), as for GenBank, so NCBI's GenBank and GFF3 files for a genome give the same output.
 
 A CDS without any of these still counts as protein-coding, but its changes are not reported under it, neither as
-`aa` nor as `nuc`. So a `CDS` line can define a region as protein-coding (orf1ab in SARS-CoV-2, say) while the
-amino acid changes are reported in its products, its `mature_protein_region_of_CDS` lines ([see the
-example](../resources/sarscov2-reduced.gff), and [Proteins](#proteins)); a change in a base that only the unnamed
-line covers (the stop codon of a polyprotein whose products do not include it, for example) is then not reported
-at all.
+`aa` nor as `nuc`. So a `CDS` line can define a region as protein-coding while the amino acid changes are reported
+in its products, its `mature_protein_region_of_CDS` lines (see [Proteins](#proteins)); a change in a base that
+only the unnamed line covers (the stop codon of a polyprotein whose products do not include it, for example) is
+then not reported at all.
 
 A `CDS` line marked as a pseudogene (`pseudo=true`, as in NCBI's files) is not protein-coding, as in GenBank.
 

@@ -49,9 +49,10 @@ gofasta updown topranking -q queries.fasta -t aligned.tsv -r reference.fasta --s
 
 `reference.fasta` is the reference genome, and `reference.gb` and `reference.gff` are its annotation in GenBank and
 GFF3 format (either will do), such as NCBI's for your pathogen's RefSeq genome. [`resources/`](resources/) has
-SARS-CoV-2 annotations as examples: the GenBank file of the reference,
-[MN908947.3](https://www.ncbi.nlm.nih.gov/nuccore/MN908947.3), and a reduced GFF3 file. Every command and
-subcommand describes itself with `-h`: `gofasta -h`, `gofasta sam variants -h`, and so on.
+SARS-CoV-2 annotations as examples: NCBI's GenBank and GFF3 files of the RefSeq genome,
+[NC_045512.2](https://www.ncbi.nlm.nih.gov/nuccore/NC_045512.2), which include its mature peptides (nsp1 to nsp16),
+and the GenBank file of [MN908947.3](https://www.ncbi.nlm.nih.gov/nuccore/MN908947.3), the same sequence without
+them. Every command and subcommand describes itself with `-h`: `gofasta -h`, `gofasta sam variants -h`, and so on.
 
 ## Commands
 
