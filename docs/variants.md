@@ -424,6 +424,31 @@ Proteins that share a name and start at the same codon number their residues ali
 SARS-CoV-2, both `ORF1ab` in some GenBank files), so they keep the name, and a change that both give is reported
 once.
 
+# Your own annotation
+
+To report changes under proteins of your choosing, with names of your choosing, write a GFF3 file in which each
+protein is a `CDS` line, named by its `Name=`:
+
+- a protein in several parts (across a frameshift, or spliced) is several `CDS` lines with the same `ID`;
+- leave out what you don't want reported: only `CDS` lines are proteins of their own, and a peptide line is only
+  used inside one (see [Proteins](#proteins));
+- add the reference sequence in a `##FASTA` section so that `--reference` is not needed.
+
+Such a file is read like any other annotation: changes are reported at the lowest level it describes, which, if it
+has only `CDS` lines, is those lines. Each protein is numbered from its own first codon, so a protein can start
+anywhere, not only where the annotation you started from has a CDS. `resources/` has two examples for SARS-CoV-2,
+written from NCBI's NC_045512.2:
+
+- `NC_045512.2_ORF1a_ORF1b.gff3` has ORF1ab as ORF1a and ORF1b, ORF1b numbered from the ribosomal slip site, as in
+  Nextclade's SARS-CoV-2 dataset: nsp12's P323L is `aa:ORF1b:P314L` (and `aa:ORF1ab:P4715L` with NCBI's annotation
+  at `--protein-level cds`);
+- `NC_045512.2_nsps.gff3` has ORF1ab as its mature proteins, each a `CDS` line named nsp1 to nsp16, with nsp12 in
+  two lines across the slip site: P323L is `aa:nsp12:P323L`. It has the same proteins that NCBI's annotation is
+  reported under by default, under short names instead of NCBI's products (`RNA-dependent RNA polymerase`).
+
+Bases that no `CDS` line covers are not coding: in `NC_045512.2_nsps.gff3`, the stop codons of the two
+polyproteins, where a change is reported as `nuc:`.
+
 # How coding sequences are read
 
 **Reading frame.** The reading frame of a CDS is given by the phase (column 8) of its 5'-most line in a GFF3 file
