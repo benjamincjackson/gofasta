@@ -27,3 +27,23 @@ jobs:
 
     - name: Run tests
       run: go test -race -v ./...
+
+  # Static analysis and known vulnerabilities, with the tools at pinned versions (staticcheck 2026.2.2 needs
+  # Go 1.26 to build, so this job uses it; the tests above use go.mod's version). staticcheck.conf lists the
+  # checks left out.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.26.x'
+
+    - name: Staticcheck
+      run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+
+    - name: Govulncheck
+      run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...

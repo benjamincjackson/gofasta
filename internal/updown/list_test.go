@@ -28,7 +28,7 @@ ATTTTW
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,SNPs,ambiguities,SNPcount,ambcount
+	if out.String() != `query,SNPs,ambiguities,SNPcount,ambcount
 Target1,,,0,0
 Target2,G6C,,1,0
 Target3,G3T|A4T,6,2,1

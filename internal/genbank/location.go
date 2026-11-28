@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-// locationErr is the error for a location that cannot be parsed
-var locationErr = errors.New("Error parsing Genbank location")
+// errLocation is the error for a location that cannot be parsed
+var errLocation = errors.New("Error parsing Genbank location")
 
 // Location is a feature's location, as written in the GenBank file (for example "complement(join(1..5,9..12))")
 type Location struct {
@@ -31,7 +31,7 @@ const maxLocationSpan = 100_000_000
 func (l Location) GetPositions() ([]int, error) {
 	pos, err := parseLocation(strings.TrimSpace(l.Representation), 0, nil)
 	if err != nil || len(pos) == 0 {
-		return []int{}, locationErr
+		return []int{}, errLocation
 	}
 	return pos, nil
 }
@@ -42,7 +42,7 @@ func (l Location) Partial() (fivePrime, threePrime bool, err error) {
 	marked := make(map[int]bool)
 	pos, err := parseLocation(strings.TrimSpace(l.Representation), 0, marked)
 	if err != nil || len(pos) == 0 {
-		return false, false, locationErr
+		return false, false, errLocation
 	}
 	return marked[pos[0]], marked[pos[len(pos)-1]], nil
 }
@@ -65,7 +65,7 @@ const maxLocationDepth = 32
 // marks as partial to marked if it is not nil
 func parseLocation(s string, depth int, marked map[int]bool) ([]int, error) {
 	if depth > maxLocationDepth {
-		return nil, locationErr
+		return nil, errLocation
 	}
 	s = strings.TrimSpace(s)
 	switch {
@@ -88,7 +88,7 @@ func parseLocation(s string, depth int, marked map[int]bool) ([]int, error) {
 				return nil, err
 			}
 			if len(pos)+len(p) > maxLocationSpan {
-				return nil, locationErr
+				return nil, errLocation
 			}
 			pos = append(pos, p...)
 		}
@@ -103,7 +103,7 @@ func parseLocation(s string, depth int, marked map[int]bool) ([]int, error) {
 func posFromRange(s string, marked map[int]bool) ([]int, error) {
 	fields := strings.Split(s, "..")
 	if len(fields) != 2 {
-		return nil, locationErr
+		return nil, errLocation
 	}
 	a, b := strings.TrimSpace(fields[0]), strings.TrimSpace(fields[1])
 	startPartial, stopPartial := strings.HasPrefix(a, "<"), strings.HasPrefix(b, ">")
@@ -124,7 +124,7 @@ func posFromRange(s string, marked map[int]bool) ([]int, error) {
 		}
 	}
 	if start < 1 || stop < start || stop-start >= maxLocationSpan {
-		return nil, locationErr
+		return nil, errLocation
 	}
 	pos := make([]int, 0, stop-start+1)
 	for i := start; i <= stop; i++ {
@@ -145,7 +145,7 @@ func splitOnOuterCommas(s string) ([]string, error) {
 		case ')':
 			open--
 			if open < 0 {
-				return nil, locationErr
+				return nil, errLocation
 			}
 		case ',':
 			if open == 0 {
@@ -155,7 +155,7 @@ func splitOnOuterCommas(s string) ([]string, error) {
 		}
 	}
 	if open != 0 {
-		return nil, locationErr
+		return nil, errLocation
 	}
 	return append(fields, s[start:]), nil
 }

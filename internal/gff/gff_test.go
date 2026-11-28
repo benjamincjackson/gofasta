@@ -62,7 +62,7 @@ func TestSetSequenceRegionsFromHeader(t *testing.T) {
 	}
 
 	keys := make([]string, 0)
-	for k, _ := range gff.SequenceRegions {
+	for k := range gff.SequenceRegions {
 		keys = append(keys, k)
 	}
 
@@ -88,7 +88,7 @@ NC_045512.2	RefSeq	CDS	266	13468	.	+	0	ID=CDS-pp1ab
 	}
 
 	keys = make([]string, 0)
-	for k, _ := range gff.SequenceRegions {
+	for k := range gff.SequenceRegions {
 		keys = append(keys, k)
 	}
 
