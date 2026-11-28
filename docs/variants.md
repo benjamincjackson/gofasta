@@ -376,12 +376,11 @@ by one.
 
 ## Names: `--protein-names`
 
-By default (`--protein-names annotation`), proteins are named as the annotation names them: a CDS by its gene
-(see [GenBank](#genbank) and [GFF3](#gff3)), and a peptide by its product (`/product`, GFF3 `product=`), which can
+By default (`--protein-names annotation`), proteins are named as the annotation names them: a CDS by its gene (see
+[GenBank](#genbank) and [GFF3](#gff3)), and a peptide by its product (`/product`, GFF3 `product=`), which can
 contain spaces (`aa:RNA-dependent RNA polymerase:P323L`, `aa:reverse transcriptase p51 subunit:K103N`), else its
-protein ID, else its CDS's name. A GFF3 peptide line with a `Name=` is reported under it (NCBI's have none). With
-`--protein-names id`, every protein is named by its protein ID (`/protein_id`, GFF3 `protein_id=`), else its
-product:
+protein ID, else (GFF3 only) its `Name=`, else its CDS's name. With `--protein-names id`, every protein is named by
+its protein ID (`/protein_id`, GFF3 `protein_id=`), else its product:
 
 ```
 gofasta variants -q msa.fasta --reference-id ref -a ref_peptides.gb --protein-names id

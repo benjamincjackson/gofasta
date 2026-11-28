@@ -32,7 +32,7 @@ type ProteinNames uint8
 
 const (
 	// NamesAnnotation names a CDS by its gene, else its locus tag, else its protein ID (GFF3: gene, locus_tag,
-	// Name), and a peptide by its product (GFF3: its Name, else its product), else its protein ID
+	// Name), and a peptide by its product, else its protein ID (GFF3: else its Name)
 	NamesAnnotation ProteinNames = iota
 	// NamesID names every protein by its protein ID, else its product
 	NamesID
@@ -145,10 +145,10 @@ func gffPeptides(groups [][]gff.Feature, refSeqDegapped string, circular bool, n
 }
 
 // peptideName is the name a peptide is reported under for the options names: with NamesAnnotation its
-// gffName (a GFF3 Name, which NCBI's GFF3 peptides do not have), else its product, else its protein ID; with
-// NamesID its protein ID, else its product, else its gffName. "" (none of them) means the CDS's name.
+// product, else its protein ID, else its gffName (a GFF3 Name, last as for a CDS row; NCBI's GFF3 peptides have
+// none); with NamesID its protein ID, else its product, else its gffName. "" (none of them) means the CDS's name.
 func peptideName(names ProteinNames, gffName, product, id string) string {
-	order := []string{gffName, product, id}
+	order := []string{product, id, gffName}
 	if names == NamesID {
 		order = []string{id, product, gffName}
 	}
