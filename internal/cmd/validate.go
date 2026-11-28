@@ -41,7 +41,7 @@ func referenceFlags(cmd *cobra.Command, annotation bool) error {
 	case id && file:
 		return errors.New("give only one of --reference and --reference-id")
 	case !id && !file && !annotation:
-		return errors.New("without an annotation, give the reference with --reference or --reference-id")
+		return errors.New("without an annotation (--annotation, --genbank or --gff), give the reference with --reference or --reference-id")
 	}
 	return nil
 }

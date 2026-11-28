@@ -49,9 +49,10 @@ gofasta updown topranking -q queries.fasta -t aligned.tsv -r reference.fasta --s
 
 `reference.fasta` is the reference genome, and `reference.gb` and `reference.gff` are its annotation in GenBank and
 GFF3 format (either will do), such as NCBI's for your pathogen's RefSeq genome. [`resources/`](resources/) has
-SARS-CoV-2 annotations as examples: the GenBank file of the reference,
-[MN908947.3](https://www.ncbi.nlm.nih.gov/nuccore/MN908947.3), and a reduced GFF3 file. Every command and
-subcommand describes itself with `-h`: `gofasta -h`, `gofasta sam variants -h`, and so on.
+SARS-CoV-2 annotations as examples: NCBI's GenBank and GFF3 files of the RefSeq genome,
+[NC_045512.2](https://www.ncbi.nlm.nih.gov/nuccore/NC_045512.2), which include its mature peptides (nsp1 to nsp16),
+and the GenBank file of [MN908947.3](https://www.ncbi.nlm.nih.gov/nuccore/MN908947.3), the same sequence without
+them. Every command and subcommand describes itself with `-h`: `gofasta -h`, `gofasta sam variants -h`, and so on.
 
 ## Commands
 
@@ -85,8 +86,13 @@ updating:
   `updown list` and `variants` do, instead of `80TC`.
 - `gofasta snps` is gone: `variants` without an annotation does the same, faster, and also reports indels.
 - `variants` and `sam variants` report the amino acid changes from in-frame insertions and deletions, read more
-  of GenBank and GFF3 annotations (joins, partial and circular CDSs, translation tables), and can report only
-  some kinds of mutation (`--type`). `sam variants` works without an annotation.
+  of GenBank and GFF3 annotations (joins, partial and circular CDSs, translation tables), name CDSs in the same
+  way for both (so NCBI's GFF3 gives gene names rather than protein accessions), and can report only some kinds of
+  mutation (`--type`). `sam variants` works without an annotation.
+- Where the annotation cuts a CDS's product into smaller proteins (mature peptides, signal peptides), amino acid
+  changes are reported under them, numbered from their own start: under HIV-1's reverse transcriptase rather than
+  gag-pol, or SARS-CoV-2's RNA-dependent RNA polymerase rather than ORF1ab. `--protein-level cds` reports them
+  under the CDS, as v1.2.3 did, and `--protein-names id` names proteins by their protein IDs.
 - The `sam` commands combine a query's primary and supplementary records by a fixed priority, with a warning
   where they disagree.
 - Every message on stderr starts with the command's name and `error:`, `warning:` or `info:`.

@@ -92,11 +92,34 @@ def genbank(extra=(), seq=None):
 write("ref.gb", genbank())
 write("ref_tworecords.gb", genbank() + genbank())
 write("ref_locustag.gb", genbank().replace('/gene="geneB"', '/locus_tag="REF_002"'))  # reported under its /locus_tag
+# both CDSs named geneA, starting at different positions: reported under their /protein_id
+write("ref_samename.gb", genbank().replace('/gene="geneA"', '/gene="geneA"\n                     /protein_id="REF_A.1"')
+      .replace('/gene="geneB"', '/gene="geneA"\n                     /protein_id="REF_B.1"'))
 write("ref.gff", "\n".join([
     "##gff-version 3",
     "##sequence-region ref 1 120",
     "ref\tsynthetic\tgene\t11\t61\t.\t+\t.\tID=gene-A;Name=geneA",
     "ref\tsynthetic\tCDS\t11\t61\t.\t+\t0\tID=cds-A;Parent=gene-A;Name=geneA",
+    "ref\tsynthetic\tCDS\t70\t108\t.\t-\t0\tID=cds-B;Name=geneB",
+]) + "\n")
+
+# geneA cut into two peptides, codons 1-7 and 8-16 (its stop codon in neither): changes are reported under them
+write("ref_peptides.gb", genbank([
+    "     mat_peptide     11..31",
+    '                     /gene="geneA"',
+    '                     /product="pepA1"',
+    '                     /protein_id="REF_P1.1"',
+    "     mat_peptide     32..58",
+    '                     /gene="geneA"',
+    '                     /product="pepA2"',
+    '                     /protein_id="REF_P2.1"',
+]).replace('/gene="geneA"\n                     /codon_start', '/gene="geneA"\n                     /protein_id="REF_A.1"\n                     /codon_start', 1))
+write("ref_peptides.gff", "\n".join([
+    "##gff-version 3",
+    "##sequence-region ref 1 120",
+    "ref\tsynthetic\tCDS\t11\t61\t.\t+\t0\tID=cds-A;gene=geneA;Name=REF_A.1;protein_id=REF_A.1",
+    "ref\tsynthetic\tmature_protein_region_of_CDS\t11\t31\t.\t+\t.\tID=p1;Parent=cds-A;product=pepA1;protein_id=REF_P1.1",
+    "ref\tsynthetic\tmature_protein_region_of_CDS\t32\t58\t.\t+\t.\tID=p2;Parent=cds-A;product=pepA2;protein_id=REF_P2.1",
     "ref\tsynthetic\tCDS\t70\t108\t.\t-\t0\tID=cds-B;Name=geneB",
 ]) + "\n")
 

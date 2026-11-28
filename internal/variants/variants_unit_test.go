@@ -20,7 +20,7 @@ func TestGetRegionsGenbank(t *testing.T) {
 		t.Error(err)
 	}
 
-	cdsregions, intregions, err := RegionsFromGenbank(gb, 23)
+	cdsregions, intregions, err := RegionsFromGenbank(gb, 23, ProteinOptions{})
 	if err != nil {
 		t.Error(err)
 	}
@@ -48,13 +48,13 @@ func TestGetRegionsGFF(t *testing.T) {
 		t.Error(err)
 	}
 
-	cdsregions, intregions, err := RegionsFromGFF(GFF, GFF.FASTA["somefakething"].Seq)
+	cdsregions, intregions, err := RegionsFromGFF(GFF, GFF.FASTA["somefakething"].Seq, ProteinOptions{})
 	if err != nil {
 		t.Error(err)
 	}
 
 	desiredCDSResult := []Region{
-		{Name: "gene1", Strand: 1, Start: 6, Stop: 17, Translation: "MMM*", Positions: []int{6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}},
+		{Name: "gene1", ID: "gene1", Strand: 1, Start: 6, Stop: 17, Translation: "MMM*", Positions: []int{6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}},
 	}
 
 	if !reflect.DeepEqual(cdsregions, desiredCDSResult) {
@@ -74,13 +74,13 @@ func TestGetRegionsGFF(t *testing.T) {
 		t.Error(err)
 	}
 
-	cdsregions, intregions, err = RegionsFromGFF(GFF, GFF.FASTA["somefakething"].Seq)
+	cdsregions, intregions, err = RegionsFromGFF(GFF, GFF.FASTA["somefakething"].Seq, ProteinOptions{})
 	if err != nil {
 		t.Error(err)
 	}
 
 	desiredCDSResult = []Region{
-		{Name: "gene1", Strand: -1, Start: 7, Stop: 18, Translation: "MMM*", Positions: []int{18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7}},
+		{Name: "gene1", ID: "gene1", Strand: -1, Start: 7, Stop: 18, Translation: "MMM*", Positions: []int{18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7}},
 	}
 
 	if !reflect.DeepEqual(cdsregions, desiredCDSResult) {
@@ -195,7 +195,7 @@ ACGTAATGATGAG-TAG-TAAA-T
 	refToMSA, _ := GetMSAOffsets(ref.Seq)
 	refLenDegapped := len(ref.Decode().Degap().Seq)
 
-	cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped)
+	cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped, ProteinOptions{})
 	if err != nil {
 		t.Error(err)
 	}
@@ -290,7 +290,7 @@ ACGTAATGATGAG-TAG-TAAA-T
 	refToMSA, _ := GetMSAOffsets(ref.Seq)
 	refLenDegapped := len(ref.Decode().Degap().Seq)
 
-	cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped)
+	cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped, ProteinOptions{})
 	if err != nil {
 		t.Error(err)
 	}

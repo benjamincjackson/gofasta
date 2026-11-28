@@ -275,7 +275,9 @@ The annotation is given with `--annotation`, which takes its format from the fil
 `.gbff` for [GenBank](https://www.ncbi.nlm.nih.gov/Sitemap/samplerecord.html), `.gff` or `.gff3` for
 [GFF3](https://github.com/The-Sequence-Ontology/Specifications/blob/master/gff3.md), optionally followed by `.gz`),
 or with `--genbank` or `--gff`, which state the format whatever the file is called (and can read it from stdin).
-Examples of both for SARS-CoV-2 are in `resources/`.
+`resources/` has NCBI's annotation of the SARS-CoV-2 RefSeq genome, NC_045512.2, in both formats (the GFF3 file
+has no sequence, so give the reference with `--reference`), and the GenBank file of MN908947.3, the same sequence
+without its mature peptides.
 
 The genome is split into coding sequences (CDSs) and everything else. A change in a CDS is reported as an `aa`
 entry for the CDS if it changes an amino acid, and as `nuc` if it doesn't. Where CDSs overlap, a change is reported
@@ -286,26 +288,141 @@ and as `nuc:...`.
 ## GenBank
 
 Every `CDS` feature is a CDS. Each is reported under its `/gene`, or, if it has none, its `/locus_tag`, or else its
-`/protein_id` (a CDS with none of these is an error). A CDS marked as a pseudogene (`/pseudo` or `/pseudogene`) is
-not protein-coding, so changes in it are reported as `nuc` (unless another CDS covers them).
+`/protein_id` (a CDS with none of these is an error). Its peptides are described under [Proteins](#proteins). A CDS
+marked as a pseudogene (`/pseudo` or `/pseudogene`) is not protein-coding, so changes in it are reported as `nuc`
+(unless another CDS covers them).
 
 ## GFF3
 
-Feature lines whose type (column 3) is `CDS` or `mature_protein_region_of_CDS` are CDSs; lines that share an `ID`
-are one CDS. A CDS is reported under its `Name=` attribute.
+Feature lines whose type (column 3) is `CDS` are CDSs; lines that share an `ID` are one CDS.
 
-A CDS without a `Name=` still counts as protein-coding, but its changes are not reported, neither as `aa` nor as
-`nuc`. So a `CDS` line can define a region as protein-coding (orf1ab in SARS-CoV-2, say) while the amino acid
-changes are reported in its products, the `mature_protein_region_of_CDS` lines with `Name=` attributes ([see the
-example](../resources/sarscov2-reduced.gff)); a change in a base that only the unnamed line covers (the stop codon
-of a polyprotein whose named products do not include it, for example) is then not reported at all. Give such a line
-a `Name=` to have its changes reported.
+A `CDS` line is reported under its `gene=`, or, if it has none, its `locus_tag=`, or else its `Name=` (in NCBI's
+GFF3, the protein accession), as for GenBank, so NCBI's GenBank and GFF3 files for a genome give the same output.
 
-Other attributes such as `gene=` are not used, so with NCBI's GFF3 files, whose `Name=` is the protein accession,
-amino acid changes are reported as, for example, `aa:YP_009724390.1:D614G`: edit the `Name=` values, or use the
-GenBank file, to report gene names instead.
+A CDS without any of these still counts as protein-coding, but its changes are not reported under it, neither as
+`aa` nor as `nuc`. So a `CDS` line can define a region as protein-coding while the amino acid changes are reported
+in its products, its `mature_protein_region_of_CDS` lines (see [Proteins](#proteins)); a change in a base that
+only the unnamed line covers (the stop codon of a polyprotein whose products do not include it, for example) is
+then not reported at all.
 
 A `CDS` line marked as a pseudogene (`pseudo=true`, as in NCBI's files) is not protein-coding, as in GenBank.
+
+# Proteins
+
+A CDS's product can be cut into smaller proteins: the mature peptides of a polyprotein (the nsps of SARS-CoV-2,
+the protease, reverse transcriptase and integrase of HIV-1), a signal peptide, or a precursor that is cut again.
+Annotations describe them as features of their own:
+
+| GenBank | GFF3 |
+|---|---|
+| `mat_peptide` | `mature_protein_region_of_CDS` |
+| `sig_peptide` | `signal_peptide_region_of_CDS` |
+| `proprotein` | `propeptide_region_of_CDS` |
+
+A peptide belongs to every CDS it lies in, in frame (its bases a run of the CDS's, starting at the first base of a
+codon), so GFF3's `Parent=` is not needed: HIV-1's Gag peptides belong to both gag and gag-pol.
+
+## The level: `--protein-level`
+
+By default (`--protein-level lowest`), each amino acid change is reported under the smallest protein that contains
+its codon, numbered from that protein's first residue, and under the CDS where no peptide covers the codon (often
+only its stop codon). Signal peptides and precursors count as proteins: a change in HIV-1 env's signal peptide is
+reported under the signal peptide, and one in gp120 under gp120. (Influenza HA's signal peptide, in NCBI's
+annotation, has no product or protein ID, so it is reported under the CDS's name, HA, numbered as in the CDS, which
+it starts at; HA1 and HA2 under their own names.) A precursor is only used for codons that none of the proteins it
+is cut into covers. Where two proteins overlap without one containing the other (alternative products of a cleavage
+or a frameshift), a change in a codon that both contain is reported under both.
+
+The examples in this section use `ref_peptides.gb`, the annotation of the first example with geneA cut into two
+peptides, pepA1 (codons 1-7) and pepA2 (codons 8-16):
+
+```
+gofasta variants -q msa.fasta --reference-id ref -a ref_peptides.gb
+```
+
+| query | mutations |
+|---|---|
+| q1 | nuc:G5A\|aa:pepA1:I2V |
+| q2 | aa:geneB:R10H\|nuc:A100G |
+| q3 | aa:pepA1:E4V\|del:21:3\|aa:pepA1:I5- |
+| q4 | nuc:C30R |
+| q5 | aa:pepA2:Y7H |
+| q6 | nuc:G5A\|aa:pepA1:I2V |
+| q7 | aa:pepA1:I2V\|nuc:T40C\|nuc:C115T |
+| q8 |  |
+
+`q5`'s change is at codon 14 of geneA, which is residue 7 of pepA2. `--protein-level cds` reports every change
+under its CDS, numbered from the CDS's first codon:
+
+```
+gofasta variants -q msa.fasta --reference-id ref -a ref_peptides.gb --protein-level cds
+```
+
+| query | mutations |
+|---|---|
+| q1 | nuc:G5A\|aa:geneA:I2V |
+| q2 | aa:geneB:R10H\|nuc:A100G |
+| q3 | aa:geneA:E4V\|del:21:3\|aa:geneA:I5- |
+| q4 | nuc:C30R |
+| q5 | aa:geneA:Y14H |
+| q6 | nuc:G5A\|aa:geneA:I2V |
+| q7 | aa:geneA:I2V\|nuc:T40C\|nuc:C115T |
+| q8 |  |
+
+The changes from one in-frame indel are worked out in the CDS and then reported under the proteins they fall in, so
+an indel at a cleavage site (between two peptides) gives changes in both. With `--group-aa`, an indel's changes are
+one entry under each protein they fall in, with that protein's residues: a deletion of the last two residues of one
+peptide and the first two of the next gives, for example, `aa:pepA:FS3--|del:7:12|aa:pepB1:RG1--`. A part with a
+single changed residue is written as without the flag.
+
+## Names: `--protein-names`
+
+By default (`--protein-names annotation`), proteins are named as the annotation names them: a CDS by its gene (see
+[GenBank](#genbank) and [GFF3](#gff3)), and a peptide by its product (`/product`, GFF3 `product=`), which can
+contain spaces (`aa:RNA-dependent RNA polymerase:P323L`, `aa:reverse transcriptase p51 subunit:K103N`), else its
+protein ID, else (GFF3 only) its `Name=`, else its CDS's name. With `--protein-names id`, every protein is named by
+its protein ID (`/protein_id`, GFF3 `protein_id=`), else its product:
+
+```
+gofasta variants -q msa.fasta --reference-id ref -a ref_peptides.gb --protein-names id
+```
+
+| query | mutations |
+|---|---|
+| q1 | nuc:G5A\|aa:REF_P1.1:I2V |
+| q2 | aa:geneB:R10H\|nuc:A100G |
+| q3 | aa:REF_P1.1:E4V\|del:21:3\|aa:REF_P1.1:I5- |
+| q4 | nuc:C30R |
+| q5 | aa:REF_P2.1:Y7H |
+| q6 | nuc:G5A\|aa:REF_P1.1:I2V |
+| q7 | aa:REF_P1.1:I2V\|nuc:T40C\|nuc:C115T |
+| q8 |  |
+
+Peptides at the same positions are one: NCBI's SARS-CoV-2 annotation (NC_045512.2) lists nsp1 to nsp10 under
+both polyproteins, with different protein IDs, and their changes are reported once, under the first.
+
+A peptide that does not lie in frame within a CDS is skipped, with a warning (NCBI's annotations have none; one
+made by hand needs a `CDS` line around its peptides).
+
+## Proteins that share a name
+
+Several proteins can have the same name: the products of one gene that start at different codons (the large,
+middle and small envelope proteins of hepatitis B virus are all `S`), or copies of a gene in the two copies of a
+repeat (herpes simplex virus 1, mpox).
+
+Proteins that share a name but start at different positions number their residues from different codons, so
+they are reported under their protein accessions instead (the GenBank `/protein_id`; in GFF3, `protein_id=`, or
+else `Name=`), and a line on stderr says so:
+
+```
+gofasta variants: info: proteins named "S" start at different positions, so their changes are reported under their protein IDs: YP_009173869.1, YP_009173870.1, YP_009173871.1
+```
+
+If they don't all have different accessions, they keep the name, with a warning.
+
+Proteins that share a name and start at the same codon number their residues alike (ORF1a and ORF1ab of
+SARS-CoV-2, both `ORF1ab` in some GenBank files), so they keep the name, and a change that both give is reported
+once.
 
 # How coding sequences are read
 

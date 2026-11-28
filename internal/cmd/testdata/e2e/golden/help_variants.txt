@@ -5,21 +5,21 @@ Annotate mutations relative to a reference from a multiple sequence alignment in
 
 Example usage:
 
-	gofasta variants -q alignment.fasta -a MN908947.gb -r MN908947.fasta -o variants.csv
-	gofasta variants -q alignment.fasta -a MN908947.gb --reference-id MN908947.3 -o variants.csv
-	gofasta variants -q alignment.fasta -r MN908947.fasta -o variants.csv
+	gofasta variants -q alignment.fasta -r reference.fasta -a annotation.gb -o variants.tsv
+	gofasta variants -q alignment.fasta --reference-id ref -a annotation.gff -o variants.tsv
+	gofasta variants -q alignment.fasta -r reference.fasta -o variants.tsv
+
+If --query and --outfile are not given, the alignment is read from stdin and the variants are written to
+stdout.
 
 The reference is a fasta file of its own, the same width as the --query alignment (--reference), or a record
 of the --query alignment (--reference-id; if --query is stdin, it must be the first record). Without either,
 the sequence in the annotation file (--annotation, --genbank or --gff) is used, in which case the --query
-alignment must be in the same coordinates. Without an annotation, only nucleotide changes, deletions and
-insertions are reported, and --reference or --reference-id must be given.
+alignment must be in the same coordinates. Without an annotation, --reference or --reference-id is required,
+and only nucleotide changes, deletions and insertions are reported (nuc:, del: and ins:).
 
 gff-format annotations must be valid version 3 files. See github.com/virus-evolution/gofasta for more details
 of the format.
-
-If --query and --outfile are not given, the alignment is read from stdin and the variants are written to
-stdout.
 
 You can use --aggregate to report the frequency of each mutation in the alignment, and --threshold
 to filter on frequency.
@@ -44,22 +44,24 @@ Usage:
   gofasta variants [flags]
 
 Flags:
-  -q, --query string          Alignment of the sequences to annotate, in fasta format (default "stdin")
-  -r, --reference string      Reference sequence, in a fasta file of its own, the same width as the --query alignment (required without an annotation, unless --reference-id)
-      --reference-id string   ID of the reference record in the --query alignment (instead of --reference)
-  -a, --annotation string     GenBank or GFF3 annotation file, with suffix: .gb, .gbk, .gbff, .gff or .gff3 [.gz]
-      --genbank string        GenBank annotation file, with any file extension (instead of --annotation)
-      --gff string            GFF3 annotation file, with any file extension (instead of --annotation)
-  -o, --outfile string        Where to write the variants (default "stdout")
-      --csv                   Write comma-separated values (by default tab-separated, unless --outfile ends in .csv)
-      --start int             Only report mutations with a reference base at or after this position
-      --end int               Only report mutations with a reference base at or before this position
-      --type strings          Only report these kinds of mutation: aa, nuc, ins, del (comma-separated, or the flag repeated; all by default)
-      --aggregate             Report the frequency of each mutation
-      --threshold float       If --aggregate, only report mutations with a freq greater than or equal to this value
-      --append-nuc            Report, in parentheses after each amino acid change, the nucleotide changes behind it (nuc:, del: or ins:)
-      --group-aa              Report the amino acid changes from one indel as one entry (aa:S:HV69-- instead of aa:S:H69-|aa:S:V70-)
-      --strict                Stop with an error at the first record that can't be processed, instead of warning and skipping it
-  -T, --threads int           Number of threads (and CPUs) to use (with no flag, all CPUs are used)
-  -h, --help                  help for variants
+  -q, --query string           Alignment of the sequences to annotate, in fasta format (default "stdin")
+  -r, --reference string       Reference sequence, in a fasta file of its own, the same width as the --query alignment (required without an annotation, unless --reference-id)
+      --reference-id string    ID of the reference record in the --query alignment (instead of --reference)
+  -a, --annotation string      GenBank or GFF3 annotation file, with suffix: .gb, .gbk, .gbff, .gff or .gff3 [.gz]
+      --genbank string         GenBank annotation file, with any file extension (instead of --annotation)
+      --gff string             GFF3 annotation file, with any file extension (instead of --annotation)
+  -o, --outfile string         Where to write the variants (default "stdout")
+      --csv                    Write comma-separated values (by default tab-separated, unless --outfile ends in .csv)
+      --start int              Only report mutations with a reference base at or after this position
+      --end int                Only report mutations with a reference base at or before this position
+      --type strings           Only report these kinds of mutation: aa, nuc, ins, del (comma-separated, or the flag repeated; all by default)
+      --aggregate              Report the frequency of each mutation
+      --threshold float        If --aggregate, only report mutations with a freq greater than or equal to this value
+      --append-nuc             Report, in parentheses after each amino acid change, the nucleotide changes behind it (nuc:, del: or ins:)
+      --group-aa               Report the amino acid changes from one indel as one entry (aa:S:HV69-- instead of aa:S:H69-|aa:S:V70-)
+      --protein-level string   Report each amino acid change under the smallest annotated protein that contains its codon (lowest: a mature or signal peptide or precursor, where the annotation has them, else the CDS), or under its CDS (cds) (default "lowest")
+      --protein-names string   Name proteins as the annotation does (annotation: a CDS by its gene, a peptide by its product), or by their protein IDs (id) (default "annotation")
+      --strict                 Stop with an error at the first record that can't be processed, instead of warning and skipping it
+  -T, --threads int            Number of threads (and CPUs) to use (with no flag, all CPUs are used)
+  -h, --help                   help for variants
 --- stderr

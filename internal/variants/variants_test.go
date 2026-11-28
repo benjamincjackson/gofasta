@@ -24,7 +24,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out := new(bytes.Buffer)
 
-	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, AllKinds, false, 0.0, false, false, 1, true)
+	err := Variants(msa, false, "", nil, genbankReader, "gb", ProteinOptions{}, out, ',', -1, -1, AllKinds, false, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -57,7 +57,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msaRef, false, "MN908947.3", nil, genbankReader, "gb", out, ',', -1, -1, AllKinds, false, 0.0, false, false, 1, true)
+	err = Variants(msaRef, false, "MN908947.3", nil, genbankReader, "gb", ProteinOptions{}, out, ',', -1, -1, AllKinds, false, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -77,7 +77,7 @@ aa:ORF7a:A8K,aa:ORF7a:A8K
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, AllKinds, false, 0.0, false, false, 1, true)
+	err = Variants(msa, false, "", nil, gffReader, "gff", ProteinOptions{}, out, ',', -1, -1, AllKinds, false, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -110,7 +110,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out := new(bytes.Buffer)
 
-	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, AllKinds, false, 0.0, true, false, 1, true)
+	err := Variants(msa, false, "", nil, genbankReader, "gb", ProteinOptions{}, out, ',', -1, -1, AllKinds, false, 0.0, true, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -130,7 +130,7 @@ aa:ORF7a:A8K,aa:ORF7a:A8K(nuc:G27415A;nuc:C27416A;nuc:A27417G)
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, AllKinds, false, 0.0, true, false, 1, true)
+	err = Variants(msa, false, "", nil, gffReader, "gff", ProteinOptions{}, out, ',', -1, -1, AllKinds, false, 0.0, true, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -167,7 +167,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out := new(bytes.Buffer)
 
-	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, AllKinds, true, 0.0, false, false, 1, true)
+	err := Variants(msa, false, "", nil, genbankReader, "gb", ProteinOptions{}, out, ',', -1, -1, AllKinds, true, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -186,7 +186,7 @@ aa:ORF7a:A8K,0.500000000
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, AllKinds, true, 0.0, false, false, 1, true)
+	err = Variants(msa, false, "", nil, gffReader, "gff", ProteinOptions{}, out, ',', -1, -1, AllKinds, true, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -222,7 +222,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out := new(bytes.Buffer)
 
-	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, AllKinds, true, 0.0, true, false, 1, true)
+	err := Variants(msa, false, "", nil, genbankReader, "gb", ProteinOptions{}, out, ',', -1, -1, AllKinds, true, 0.0, true, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -241,7 +241,7 @@ aa:ORF7a:A8K(nuc:G27415A;nuc:C27416A;nuc:A27417G),0.500000000
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, AllKinds, true, 0.0, true, false, 1, true)
+	err = Variants(msa, false, "", nil, gffReader, "gff", ProteinOptions{}, out, ',', -1, -1, AllKinds, true, 0.0, true, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -277,7 +277,7 @@ ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAACCAACTTTCGATCTCTTGTAGATCTGTTCTCTAAACGAACTTTAA
 
 	out := new(bytes.Buffer)
 
-	err := Variants(msa, false, "", nil, genbankReader, "gb", out, ',', -1, -1, AllKinds, true, 0.5, false, false, 1, true)
+	err := Variants(msa, false, "", nil, genbankReader, "gb", ProteinOptions{}, out, ',', -1, -1, AllKinds, true, 0.5, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}
@@ -294,7 +294,7 @@ aa:ORF7a:A8K,0.500000000
 
 	out = new(bytes.Buffer)
 
-	err = Variants(msa, false, "", nil, gffReader, "gff", out, ',', -1, -1, AllKinds, true, 0.5, false, false, 1, true)
+	err = Variants(msa, false, "", nil, gffReader, "gff", ProteinOptions{}, out, ',', -1, -1, AllKinds, true, 0.5, false, false, 1, true)
 	if err != nil {
 		t.Error(err)
 	}

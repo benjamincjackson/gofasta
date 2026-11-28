@@ -1,0 +1,13 @@
+args: variants -q msa.fasta --reference-id ref -a ref_peptides.gb --protein-names id
+exit: 0
+--- stdout
+query	mutations
+q1	nuc:G5A|aa:REF_P1.1:I2V
+q2	aa:geneB:R10H|nuc:A100G
+q3	aa:REF_P1.1:E4V|del:21:3|aa:REF_P1.1:I5-
+q4	nuc:C30R
+q5	aa:REF_P2.1:Y7H
+q6	nuc:G5A|aa:REF_P1.1:I2V
+q7	aa:REF_P1.1:I2V|nuc:T40C|nuc:C115T
+q8	
+--- stderr

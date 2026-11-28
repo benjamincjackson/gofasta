@@ -28,20 +28,24 @@ func newSamVariantsCmd() *cobra.Command {
 		Long: `Annotate mutations relative to a reference from alignments in SAM format
 
 Example usage:
-	gofasta sam variants -s aligned.sam -r reference.fasta -a annotation.gb -o variants.csv
-	gofasta sam variants -s aligned.sam -r reference.fasta -a annotation.gff -o variants.csv
+
+	gofasta sam variants -s aligned.sam -r reference.fasta -a annotation.gb -o variants.tsv
+	gofasta sam variants -s aligned.sam -a annotation.gb -o variants.tsv
+	gofasta sam variants -s aligned.sam -r reference.fasta -o variants.tsv
 
 If --samfile and --outfile are not given, the SAM file is read from stdin and the variants are written to
 stdout.
 
---reference should be the same sequence that was used to make the --samfile alignment, and should be in the
-same coordinates as the annotation (--annotation, --genbank or --gff). You don't have to provide a file to
---reference if your annotation has the fasta record in it. Without an annotation, --reference is required, and
-the changes are reported as nuc:, del: and ins: only, as gofasta variants does without one:
-	gofasta sam variants -s aligned.sam -r reference.fasta -o variants.tsv
+The reference is a fasta file of its own, the sequence that was used to make the --samfile alignment
+(--reference). Without it, the sequence in the annotation file (--annotation, --genbank or --gff) is used,
+and either way it must be in the same coordinates as the annotation. Without an annotation, --reference is
+required, and only nucleotide changes, deletions and insertions are reported (nuc:, del: and ins:).
 
 gff-format annotations must be valid version 3 files. See github.com/virus-evolution/gofasta for more details
 of the format.
+
+You can use --aggregate to report the frequency of each mutation in the SAM file, and --threshold
+to filter on frequency.
 
 ` + mutationFormatsHelp,
 
@@ -89,12 +93,12 @@ of the format.
 			}
 			defer gfio.CloseOut(out, &err)
 
-			return sam.Variants(samIn, ref, refFromFile, anno, annoSuffix, out, tableDelimiter(cmd, o.csv), o.start, o.end, kinds(o.types), o.aggregate, o.threshold, o.appendNuc, o.groupAA, resolveThreads(o.threads), o.strict)
+			return sam.Variants(samIn, ref, refFromFile, anno, annoSuffix, o.proteins(), out, tableDelimiter(cmd, o.csv), o.start, o.end, kinds(o.types), o.aggregate, o.threshold, o.appendNuc, o.groupAA, resolveThreads(o.threads), o.strict)
 		},
 	}
 
 	addSamfileFlag(c)
-	c.Flags().StringVarP(&o.reference, "reference", "r", "", samReferenceUsage)
+	c.Flags().StringVarP(&o.reference, "reference", "r", "", samReferenceUsage+" (required without an annotation)")
 	addAnnotationFlags(c, &o.annotationOptions, false)
 	addOutfileFlag(c, "the variants")
 	addVariantsOutputFlags(c, &o.variantsOutputOptions)

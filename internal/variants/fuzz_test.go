@@ -12,11 +12,16 @@ import (
 	"github.com/virus-evolution/gofasta/internal/gff"
 )
 
-// FuzzRegionsFromGenbank: any annotation the parser accepts must turn into regions (or an error), not a panic.
+// allProteinOptions are every combination of --protein-level and --protein-names, for the fuzz targets
+var allProteinOptions = []ProteinOptions{{}, {Level: LevelCDS}, {Names: NamesID}, {Level: LevelCDS, Names: NamesID}}
+
+// FuzzRegionsFromGenbank: any annotation the parser accepts must turn into regions (or an error), not a panic,
+// with every protein option.
 func FuzzRegionsFromGenbank(f *testing.F) {
 	if b, err := os.ReadFile("../../resources/MN908947.gb"); err == nil {
 		f.Add(b[:min(len(b), 6000)], 29903)
 	}
+	f.Add([]byte(peptidesGenBank), len(peptidesRef))
 	f.Add([]byte("LOCUS       X 10 bp\nFEATURES             Location/Qualifiers\n     CDS             1..9\n                     /gene=\"a\"\n                     /codon_start=1\n                     /translation=\"MK\"\nORIGIN\n        1 atgaaataa\n//\n"), 9)
 	f.Fuzz(func(t *testing.T, data []byte, refLen int) {
 		if refLen > 10000000 || refLen < -10000000 {
@@ -27,21 +32,26 @@ func FuzzRegionsFromGenbank(f *testing.F) {
 			if err != nil {
 				return
 			}
-			_, _, _ = RegionsFromGenbank(gb, refLen)
+			for _, o := range allProteinOptions {
+				_, _, _ = RegionsFromGenbank(gb, refLen, o)
+			}
 		})
 	})
 }
 
-// FuzzRegionsFromGFF: likewise for GFF plus a reference sequence.
+// FuzzRegionsFromGFF: likewise for GFF plus a reference sequence, with every protein option.
 func FuzzRegionsFromGFF(f *testing.F) {
 	f.Add([]byte("##gff-version 3\ns\t.\tCDS\t1\t9\t.\t+\t0\tName=a;ID=b\n"), "ATGAAATAA")
+	f.Add([]byte(peptidesGFF), peptidesRef)
 	f.Fuzz(func(t *testing.T, data []byte, ref string) {
 		collect(data, func() {
 			g, err := gff.ReadGFF(bytes.NewReader(data))
 			if err != nil {
 				return
 			}
-			_, _, _ = RegionsFromGFF(g, ref)
+			for _, o := range allProteinOptions {
+				_, _, _ = RegionsFromGFF(g, ref, o)
+			}
 		})
 	})
 }

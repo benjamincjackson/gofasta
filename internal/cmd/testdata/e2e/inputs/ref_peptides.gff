@@ -1,0 +1,6 @@
+##gff-version 3
+##sequence-region ref 1 120
+ref	synthetic	CDS	11	61	.	+	0	ID=cds-A;gene=geneA;Name=REF_A.1;protein_id=REF_A.1
+ref	synthetic	mature_protein_region_of_CDS	11	31	.	+	.	ID=p1;Parent=cds-A;product=pepA1;protein_id=REF_P1.1
+ref	synthetic	mature_protein_region_of_CDS	32	58	.	+	.	ID=p2;Parent=cds-A;product=pepA2;protein_id=REF_P2.1
+ref	synthetic	CDS	70	108	.	-	0	ID=cds-B;Name=geneB

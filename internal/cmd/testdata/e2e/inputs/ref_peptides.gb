@@ -1,0 +1,23 @@
+LOCUS       ref                      120 bp    RNA     linear   VRL 12-NOV-2026
+FEATURES             Location/Qualifiers
+     CDS             11..61
+                     /gene="geneA"
+                     /protein_id="REF_A.1"
+                     /codon_start=1
+                     /translation="MISEIRSVCIATCYIR"
+     CDS             complement(70..108)
+                     /gene="geneB"
+                     /codon_start=1
+                     /translation="MPSSLEIMLRRN"
+     mat_peptide     11..31
+                     /gene="geneA"
+                     /product="pepA1"
+                     /protein_id="REF_P1.1"
+     mat_peptide     32..58
+                     /gene="geneA"
+                     /product="pepA2"
+                     /protein_id="REF_P2.1"
+ORIGIN
+        1 gacagaagct atgatctcag aaatccgatc ggtgtgtatt gcgacttgtt acattcgtta
+       61 atgaatgctt tagttacgac gaagcatgat ctccagtgaa ctcggcatac agtgcgccaa
+//

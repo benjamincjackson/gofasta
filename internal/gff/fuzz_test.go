@@ -11,7 +11,7 @@ import (
 
 // FuzzReadGFF: parsing arbitrary text.
 func FuzzReadGFF(f *testing.F) {
-	if b, err := os.ReadFile("../../resources/sarscov2-reduced.gff"); err == nil {
+	if b, err := os.ReadFile("../../resources/NC_045512.2.gff3"); err == nil {
 		f.Add(b[:min(len(b), 4000)])
 	}
 	f.Add([]byte("##gff-version 3\n##sequence-region s 1 10\ns\t.\tCDS\t1\t9\t.\t+\t0\tName=a;ID=b\n##FASTA\n>s\nACGTACGTAC\n"))
