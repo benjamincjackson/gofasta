@@ -247,8 +247,12 @@ func (c *indelCDS) crossesJunction(w indelWindow) bool {
 	return false
 }
 
-// clean reports whether codon j is exactly as in the reference (so an indel may be shifted across it)
+// clean reports whether codon j is exactly as in the reference, with no bases inserted inside it or just before
+// it (so an indel may be shifted across it: across inserted bases, it would be put on the wrong side of them)
 func (c *indelCDS) clean(j int) bool {
+	if j > 0 && c.slots[3*j-1].inserted != "" {
+		return false
+	}
 	for k := 3 * j; k < 3*j+3; k++ {
 		s := c.slots[k]
 		if s.queBase == "" || s.missing || s.snp || (k < 3*j+2 && s.inserted != "") {
@@ -289,14 +293,11 @@ func (c *indelCDS) queryResidues(w indelWindow) string {
 
 // shiftRight moves a pure deletion or insertion of the residues x, whose first residue would otherwise be
 // followed by codon next, towards the C-terminus while the next residue is x's first, so is the same residue
-// again (a run of a residue, or of a motif), and its codon is exactly as in the reference and not a stop
-// codon; x rotates by one each step. A deletion also stops before a codon with bases inserted just before it
-// (another window's insertion): moving across them would put them on the wrong side of the deleted residues.
-// It returns the rotated x and the number of steps.
-func (c *indelCDS) shiftRight(x string, next int, deletion bool) (string, int) {
+// again (a run of a residue, or of a motif), and its codon is exactly as in the reference (clean) and not a stop
+// codon; x rotates by one each step. It returns the rotated x and the number of steps.
+func (c *indelCDS) shiftRight(x string, next int) (string, int) {
 	steps := 0
-	for next < len(c.refAA) && c.refAA[next] != '*' && x[0] == c.refAA[next] && c.clean(next) &&
-		!(deletion && c.slots[3*next-1].inserted != "") {
+	for next < len(c.refAA) && c.refAA[next] != '*' && x[0] == c.refAA[next] && c.clean(next) {
 		x = x[1:] + x[:1]
 		next++
 		steps++
@@ -336,7 +337,7 @@ func (c *indelCDS) report(variants []Variant, w indelWindow) []Variant {
 	paired := min(len(rChanged), len(qChanged))
 	shift := 0 // the codons a pure deletion moves by
 	if len(qChanged) == 0 && len(rChanged) > 0 {
-		_, shift = c.shiftRight(rChanged, firstChanged+len(rChanged), true)
+		_, shift = c.shiftRight(rChanged, firstChanged+len(rChanged))
 	}
 	// residue firstChanged+i of the reference: changed to qChanged[i], or deleted if i >= len(qChanged); reported
 	// marks the window's codons with a reported change, as placed before any shift (for the SNP notes)
@@ -359,7 +360,7 @@ func (c *indelCDS) report(variants []Variant, w indelWindow) []Variant {
 		ins, after := qChanged[paired:], firstChanged+paired-1
 		if len(rChanged) == 0 {
 			var steps int
-			ins, steps = c.shiftRight(ins, after+1, false)
+			ins, steps = c.shiftRight(ins, after+1)
 			after += steps
 		}
 		if after >= 0 { // (an insertion before the first residue can't be numbered)
