@@ -369,10 +369,11 @@ gofasta variants -q msa.fasta --reference-id ref -a ref_peptides.gb --protein-le
 | q7 | aa:geneA:I2V\|nuc:T40C\|nuc:C115T |
 | q8 |  |
 
-The changes from one in-frame indel are worked out in the CDS and then reported under the proteins they fall in,
-so an indel at a cleavage site (between two peptides) gives changes in both. With `--group-aa`, the changes from
-an indel within one protein are one entry under it, and those from an indel across a cleavage site are written one
-by one.
+The changes from one in-frame indel are worked out in the CDS and then reported under the proteins they fall in, so
+an indel at a cleavage site (between two peptides) gives changes in both. With `--group-aa`, an indel's changes are
+one entry under each protein they fall in, with that protein's residues: a deletion of the last two residues of one
+peptide and the first two of the next gives, for example, `aa:pepA:FS3--|del:7:12|aa:pepB1:RG1--`. A part with a
+single changed residue is written as without the flag.
 
 ## Names: `--protein-names`
 

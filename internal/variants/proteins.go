@@ -300,57 +300,53 @@ func finishRegions(cds []Region, peps []peptide, opts ProteinOptions) ([]Region,
 // remap reports the amino acid changes vs[from:] that CDS r gave under its proteins (see attachProteins):
 // each under the smallest proteins that contain its codon, renamed and numbered from the protein's start,
 // once for each if there are several; under r itself if none does, or not at all if r has no name. The
-// changes of one indel window keep their group (Variant.Group, for --group-aa) if they are all under the
-// same proteins, and are written one by one if not.
+// grouped entry of an indel window (Variant.Group, for --group-aa) is split in the same way, into one for
+// each protein its changes are under (splitGroup).
 func (r *Region) remap(vs []Variant, from int) []Variant {
 	if r.codonProteins == nil {
 		return vs
 	}
+	// the proteins (indices in r.proteins, or self for r itself) a change is reported under
+	self := []int32{-1}
 	targets := func(v *Variant) []int32 {
-		if c := v.Residue - 1; c >= 0 && c < len(r.codonProteins) {
+		if c := v.Residue - 1; c >= 0 && c < len(r.codonProteins) && len(r.codonProteins[c]) > 0 {
 			return r.codonProteins[c]
 		}
-		return nil
+		return self
 	}
-	// the groups whose changes are under different proteins
-	var groupTargets map[*Variant][]int32
-	var mixed map[*Variant]bool
+	// the changes of each indel window, for splitting its group
+	var windows map[*Variant][]Variant
 	for i := from; i < len(vs); i++ {
-		v := &vs[i]
-		if v.Kind != KindAA || v.Group == nil {
-			continue
-		}
-		if groupTargets == nil {
-			groupTargets, mixed = make(map[*Variant][]int32), make(map[*Variant]bool)
-		}
-		if t, ok := groupTargets[v.Group]; !ok {
-			groupTargets[v.Group] = targets(v)
-		} else if !slices.Equal(t, targets(v)) {
-			mixed[v.Group] = true
+		if v := &vs[i]; v.Kind == KindAA && v.Group != nil {
+			if windows == nil {
+				windows = make(map[*Variant][]Variant)
+			}
+			windows[v.Group] = append(windows[v.Group], *v)
 		}
 	}
 	type groupKey struct {
 		g *Variant
 		t int32
 	}
-	var regrouped map[groupKey]*Variant
+	var parts map[groupKey]*Variant
 	onProtein := func(v Variant, t int32) Variant {
-		p := r.proteins[t]
-		v.Feature, v.Residue = p.name, v.Residue-p.first
+		name, first := r.Name, 0
+		if t >= 0 {
+			name, first = r.proteins[t].name, r.proteins[t].first
+		}
 		if v.Group != nil {
-			if regrouped == nil {
-				regrouped = make(map[groupKey]*Variant)
+			if parts == nil {
+				parts = make(map[groupKey]*Variant)
 			}
 			k := groupKey{v.Group, t}
-			g, ok := regrouped[k]
+			g, ok := parts[k]
 			if !ok {
-				c := *v.Group
-				c.Feature, c.Residue = p.name, c.Residue-p.first
-				g = &c
-				regrouped[k] = g
+				g = r.splitGroup(v.Group, windows[v.Group], t, name, first, targets)
+				parts[k] = g
 			}
 			v.Group = g
 		}
+		v.Feature, v.Residue = name, v.Residue-first
 		return v
 	}
 	var extra []Variant
@@ -358,25 +354,58 @@ func (r *Region) remap(vs []Variant, from int) []Variant {
 	for i := from; i < end; i++ {
 		v := vs[i]
 		if v.Kind == KindAA {
-			if v.Group != nil && mixed[v.Group] {
-				v.Group = nil
-			}
 			ts := targets(&v)
-			if len(ts) == 0 && r.Name == "" {
+			if ts[0] == -1 && r.Name == "" {
 				continue
 			}
-			if len(ts) > 0 {
-				base := v
-				v = onProtein(base, ts[0])
-				for _, t := range ts[1:] {
-					extra = append(extra, onProtein(base, t))
-				}
+			base := v
+			v = onProtein(base, ts[0])
+			for _, t := range ts[1:] {
+				extra = append(extra, onProtein(base, t))
 			}
 		}
 		vs[w] = v
 		w++
 	}
 	return append(vs[:w], extra...)
+}
+
+// splitGroup returns the part of the grouped entry g of an indel window (whose changes are window) that is
+// under protein t (an index in r.proteins, or -1 for r itself), named name and numbered from codon first: the
+// residues from the first to the last of its changes that are under t, the unchanged ones between them
+// included, followed by the window's inserted residues if its insertion is under t. It is nil if no change
+// under t is of a residue (only the insertion, which is then written as without --group-aa).
+func (r *Region) splitGroup(g *Variant, window []Variant, t int32, name string, first int, targets func(*Variant) []int32) *Variant {
+	lo := g.Residue
+	if len(g.QueAl) < len(g.RefAl) {
+		return nil
+	}
+	x, y := 0, 0 // the residues (in r) of the part
+	inserted := false
+	for k := range window {
+		e := &window[k]
+		if !slices.Contains(targets(e), t) {
+			continue
+		}
+		if e.RefAl == "" {
+			inserted = true
+			y = max(y, e.Residue)
+			continue
+		}
+		if x == 0 || e.Residue < x {
+			x = e.Residue
+		}
+		y = max(y, e.Residue)
+	}
+	if x == 0 {
+		return nil
+	}
+	q := g.QueAl[x-lo : y-lo+1]
+	if inserted {
+		q += g.QueAl[len(g.RefAl):]
+	}
+	return &Variant{Kind: KindAA, Feature: name, RefAl: g.RefAl[x-lo : y-lo+1], QueAl: q, Residue: x - first,
+		Position: r.Positions[3*(x-1)], Codon: codonPositions(*r, x-1), SNPs: g.SNPs}
 }
 
 // A nameItem is a protein's name (to change if needed), its unique identifier, and the reference position

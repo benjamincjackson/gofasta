@@ -20,7 +20,8 @@ func annotateRegions(t *testing.T, refRow, queRow string, regions []Region) Anno
 		que[i] = EA[que[i]]
 	}
 	off, _ := GetMSAOffsets(ref)
-	AS, err := GetVariantsPair(nil, ref, que, ungappedBases(ref), "q", 0, regions, codes(regions, len(refRow)), off)
+	refLen := len(refRow) - strings.Count(refRow, "-") // the reference's length, without its gap columns
+	AS, err := GetVariantsPair(nil, ref, que, ungappedBases(ref), "q", 0, regions, codes(regions, refLen), off)
 	if err != nil {
 		t.Fatal(err)
 	}

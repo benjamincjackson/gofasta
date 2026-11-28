@@ -114,20 +114,24 @@ func TestProteinLevelUncovered(t *testing.T) {
 	}
 }
 
-// With --group-aa, the changes from an indel within one protein are one entry under it; those from an indel
-// across a cleavage site (two proteins) are written one by one
+// With --group-aa, the changes from an indel within one protein are one entry under it, and those from an
+// indel across a cleavage site one entry under each protein, with its own residues (an unchanged residue
+// between two changed ones included); a part with one residue, or an insertion, is written as without the flag
 func TestProteinLevelGroups(t *testing.T) {
-	within := peptidesRef[:27] + peptidesRef[33:] // codons 10-11 (E, T) deleted: pepB residues 6-7
-	across := peptidesRef[:9] + peptidesRef[15:]  // codons 4-5 (S, R) deleted: pepA residue 4, pepB1 residue 1
-	gap := func(q string, from, n int) string { return q[:from] + strings.Repeat("-", n) + q[from:] }
+	gap := func(from, n int) string { return peptidesRef[:from] + strings.Repeat("-", n) + peptidesRef[from+n:] }
+	insRef := peptidesRef[:12] + "---" + peptidesRef[12:]
 	for _, tc := range []struct {
-		name, query, want string
+		name, ref, query, want string
 	}{
-		{"within a protein", gap(within, 27, 6), "aa:pepB:ET6--|del:28:6"},
-		{"across a cleavage site", gap(across, 9, 6), "aa:pepA:S4-|del:10:6|aa:pepB1:R1-"},
+		{"within a protein", peptidesRef, gap(27, 6), "aa:pepB:ET6--|del:28:6"},
+		{"one residue each side", peptidesRef, gap(9, 6), "aa:pepA:S4-|del:10:6|aa:pepB1:R1-"},
+		{"two residues each side", peptidesRef, gap(6, 12), "aa:pepA:FS3--|del:7:12|aa:pepB1:RG1--"},
+		{"a substitution and a deletion across", peptidesRef, gap(7, 6), "aa:pepA:FS3C-|del:8:6|aa:pepB1:R1-"},
+		{"insertion at the cleavage site", insRef, peptidesRef[:12] + "GCT" + peptidesRef[12:], "aa:pepA:4A|ins:12:3"},
+		{"a substitution beside a deletion in the next protein", peptidesRef, peptidesRef[:9] + "TTC" + strings.Repeat("-", 6) + peptidesRef[18:], "aa:pepA:S4F|aa:pepB1:RG1--|del:13:6"},
 	} {
 		for _, format := range []string{"gb", "gff"} {
-			got := writeLine(t, annotateRegions(t, peptidesRef, tc.query, peptidesRegions(t, format, ProteinOptions{})), true)
+			got := writeLine(t, annotateRegions(t, tc.ref, tc.query, peptidesRegions(t, format, ProteinOptions{})), true)
 			if got != tc.want {
 				t.Errorf("%s, %s: got %q, want %q", tc.name, format, got, tc.want)
 			}
