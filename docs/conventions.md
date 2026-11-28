@@ -53,6 +53,18 @@ reference sequence, whatever insertions or deletions the query has.
 `-T`/`--threads` sets how many threads (and CPUs) a command uses; without it, all CPUs are used. The output is
 the same whatever the number of threads, in the order of the input.
 
+More threads use more memory: each thread holds the records it is working on, and finished records wait to be
+written in input order. Peak memory grows with the number of threads and with the length of the genome. For short
+genomes the difference is small (tens of megabytes for SARS-CoV-2 or mpox), but for long ones it can matter:
+
+| Data | Command | 1 thread | 4 threads |
+|---|---|---|---|
+| 10,000 SARS-CoV-2 genomes (30 kb) | `sam variants` | 14 MB | 40 MB |
+| 150 *M. tuberculosis* genomes (4.4 Mb) | `sam toMultiAlign` | 131 MB | 248 MB |
+| 5 human chromosome 22s (51 Mb) | `sam toMultiAlign` | 719 MB | 1,495 MB |
+
+If memory is short, use fewer threads.
+
 ## Records that can't be processed
 
 A problem with an input as a whole (a file that can't be read as FASTA or SAM, a bad reference, annotation or
