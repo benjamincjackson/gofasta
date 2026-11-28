@@ -432,6 +432,10 @@ protein is a `CDS` line, named by its `Name=`:
 - a protein in several parts (across a frameshift, or spliced) is several `CDS` lines with the same `ID`;
 - leave out what you don't want reported: only `CDS` lines are proteins of their own, and a peptide line is only
   used inside one (see [Proteins](#proteins));
+- to have bases count as protein-coding without reporting changes under them, give them a `CDS` line with no name
+  (no `Name=`, `gene=` or `locus_tag=`): a change in a base that only such a line covers is not reported, neither
+  under a protein nor as `nuc:`. This keeps a polyprotein's bases coding while only its mature proteins are
+  reported;
 - add the reference sequence in a `##FASTA` section so that `--reference` is not needed.
 
 Such a file is read like any other annotation: changes are reported at the lowest level it describes, which, if it
@@ -446,8 +450,9 @@ written from NCBI's NC_045512.2:
   two lines across the slip site: P323L is `aa:nsp12:P323L`. It has the same proteins that NCBI's annotation is
   reported under by default, under short names instead of NCBI's products (`RNA-dependent RNA polymerase`).
 
-Bases that no `CDS` line covers are not coding: in `NC_045512.2_nsps.gff3`, the stop codons of the two
-polyproteins, where a change is reported as `nuc:`.
+Bases that no `CDS` line covers, named or not, are not coding, so changes there are reported as `nuc:`.
+`NC_045512.2_nsps.gff3` gives the two polyproteins, pp1ab and pp1a, `CDS` lines with no name, so that a change in
+their stop codons, which no nsp covers, is not reported as `nuc:`.
 
 # How coding sequences are read
 
