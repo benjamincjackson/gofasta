@@ -35,13 +35,13 @@ aa:ORF7a:A8K	0	MN908947.3	1	60	29903M	*	0	0	ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAAC
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,mutations
+	if out.String() != `query,mutations
 del:5792:5,del:5792:5
 ins:26646:4,ins:26646:4
 nuc:A5560T,nuc:A5560T
 aa:ORF7a:A8K,aa:ORF7a:A8K
 ` {
-		fmt.Println(string(out.Bytes()))
+		fmt.Println(out.String())
 		t.Errorf("problem in TestVariants()")
 	}
 
@@ -55,13 +55,13 @@ aa:ORF7a:A8K,aa:ORF7a:A8K
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,mutations
+	if out.String() != `query,mutations
 del:5792:5,del:5792:5
 ins:26646:4,ins:26646:4
 nuc:A5560T,nuc:A5560T
 aa:ORF7a:A8K,aa:ORF7a:A8K
 ` {
-		fmt.Println(string(out.Bytes()))
+		fmt.Println(out.String())
 		t.Errorf("problem in TestVariants()")
 	}
 
@@ -76,13 +76,13 @@ aa:ORF7a:A8K,aa:ORF7a:A8K
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,mutations
+	if out.String() != `query,mutations
 del:5792:5,del:5792:5
 ins:26646:4,ins:26646:4
 nuc:A5560T,nuc:A5560T
 aa:ORF7a:A8K,aa:ORF7a:A8K
 ` {
-		fmt.Println(string(out.Bytes()))
+		fmt.Println(out.String())
 		t.Errorf("problem in TestVariants()")
 	}
 
@@ -96,13 +96,13 @@ aa:ORF7a:A8K,aa:ORF7a:A8K
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,mutations
+	if out.String() != `query,mutations
 del:5792:5,del:5792:5
 ins:26646:4,ins:26646:4
 nuc:A5560T,nuc:A5560T
 aa:ORF7a:A8K,aa:ORF7a:A8K
 ` {
-		fmt.Println(string(out.Bytes()))
+		fmt.Println(out.String())
 		t.Errorf("problem in TestVariants()")
 	}
 }
@@ -134,13 +134,13 @@ aa:ORF7a:A8K	0	MN908947.3	1	60	29903M	*	0	0	ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAAC
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,mutations
+	if out.String() != `query,mutations
 del:5792:5,del:5792:5
 ins:26646:4,ins:26646:4
 nuc:A5560T,nuc:A5560T
 aa:ORF7a:A8K,aa:ORF7a:A8K(nuc:G27415A;nuc:C27416A;nuc:A27417G)
 ` {
-		fmt.Println(string(out.Bytes()))
+		fmt.Println(out.String())
 		t.Errorf("problem in TestVariants()")
 	}
 }
@@ -174,13 +174,13 @@ aa:ORF7a:A8K3	0	MN908947.3	1	60	29903M	*	0	0	ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAA
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `mutation,frequency
+	if out.String() != `mutation,frequency
 nuc:A5560T,0.166666667
 del:5792:5,0.166666667
 ins:26646:4,0.166666667
 aa:ORF7a:A8K,0.500000000
 ` {
-		fmt.Println(string(out.Bytes()))
+		fmt.Println(out.String())
 		t.Errorf("problem in TestVariantsAggregate()")
 	}
 }
@@ -214,13 +214,13 @@ aa:ORF7a:A8K3	0	MN908947.3	1	60	29903M	*	0	0	ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAA
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `mutation,frequency
+	if out.String() != `mutation,frequency
 nuc:A5560T,0.166666667
 del:5792:5,0.166666667
 ins:26646:4,0.166666667
 aa:ORF7a:A8K(nuc:G27415A;nuc:C27416A;nuc:A27417G),0.500000000
 ` {
-		fmt.Println(string(out.Bytes()))
+		fmt.Println(out.String())
 		t.Errorf("problem in TestVariantsAggregateAppendSNP()")
 	}
 }
@@ -254,10 +254,10 @@ aa:ORF7a:A8K3	0	MN908947.3	1	60	29903M	*	0	0	ATTAAAGGTTTATACCTTCCCAGGTAACAAACCAA
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `mutation,frequency
+	if out.String() != `mutation,frequency
 aa:ORF7a:A8K,0.500000000
 ` {
-		fmt.Println(string(out.Bytes()))
+		fmt.Println(out.String())
 		t.Errorf("problem in TestVariantsAggregateThresh()")
 	}
 }

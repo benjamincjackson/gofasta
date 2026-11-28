@@ -40,13 +40,13 @@ ATTATT
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,closest
+	if out.String() != `query,closest
 Query1,Target2;Target1
 Query2,Target1;Target2
 Query3,Target5;Target4
 ` {
 		t.Errorf("problem in TestClosestNraw1()")
-		fmt.Println(string(out.Bytes()))
+		fmt.Println(out.String())
 	}
 }
 
@@ -62,7 +62,7 @@ func TestClosestNraw2(t *testing.T) {
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,closest
+	if out.String() != `query,closest
 query1,target9;target7;target8;target6;target10;target1;target4;target3;target5;target2
 query2,target10;target4;target6;target3;target5;target1;target9;target7;target2;target8
 ` {
@@ -79,7 +79,7 @@ query2,target10;target4;target6;target3;target5;target1;target9;target7;target2;
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,closest
+	if out.String() != `query,closest
 query1,target9;target7;target8;target6;target10
 query2,target10;target4;target6;target3;target5
 ` {
@@ -96,7 +96,7 @@ query2,target10;target4;target6;target3;target5
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,closest
+	if out.String() != `query,closest
 query1,target9;target7;target8;target6
 query2,target10;target4;target6;target3;target5;target1;target9;target7;target2;target8
 ` {
@@ -113,7 +113,7 @@ query2,target10;target4;target6;target3;target5;target1;target9;target7;target2;
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,closest
+	if out.String() != `query,closest
 query1,target9;target7;target8;target6
 query2,target10;target4;target6;target3;target5
 ` {
@@ -133,7 +133,7 @@ func TestClosestNraw2Table(t *testing.T) {
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,target,distance
+	if out.String() != `query,target,distance
 query1,target9,0.002111932
 query1,target7,0.002161977
 query1,target8,0.002193871
@@ -168,7 +168,7 @@ query2,target8,0.000428399
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,target,distance
+	if out.String() != `query,target,distance
 query1,target9,0.002111932
 query1,target7,0.002161977
 query1,target8,0.002193871
@@ -193,7 +193,7 @@ query2,target5,0.000117357
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,target,distance
+	if out.String() != `query,target,distance
 query1,target9,0.002111932
 query1,target7,0.002161977
 query1,target8,0.002193871
@@ -222,7 +222,7 @@ query2,target8,0.000428399
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,target,distance
+	if out.String() != `query,target,distance
 query1,target9,0.002111932
 query1,target7,0.002161977
 query1,target8,0.002193871
@@ -249,7 +249,7 @@ func TestClosestNsnp(t *testing.T) {
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,closest
+	if out.String() != `query,closest
 query1,target10;target9;target7;target8;target6;target1;target4;target3;target5;target2
 query2,target10;target6;target4;target3;target1;target5;target9;target7;target2;target8
 ` {
@@ -266,7 +266,7 @@ query2,target10;target6;target4;target3;target1;target5;target9;target7;target2;
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,closest
+	if out.String() != `query,closest
 query1,target10;target9;target7;target8;target6
 query2,target10;target6;target4;target3;target1
 ` {
@@ -283,7 +283,7 @@ query2,target10;target6;target4;target3;target1
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,closest
+	if out.String() != `query,closest
 query1,
 query2,target10;target6;target4;target3;target1;target5;target9;target7;target2;target8
 ` {
@@ -300,7 +300,7 @@ query2,target10;target6;target4;target3;target1;target5;target9;target7;target2;
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,closest
+	if out.String() != `query,closest
 query1,
 query2,target10;target6;target4;target3;target1
 ` {
@@ -320,7 +320,7 @@ func TestClosestNsnpTable(t *testing.T) {
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,target,distance
+	if out.String() != `query,target,distance
 query1,target10,53
 query1,target9,62
 query1,target7,63
@@ -355,7 +355,7 @@ query2,target8,11
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,target,distance
+	if out.String() != `query,target,distance
 query1,target10,53
 query1,target9,62
 query1,target7,63
@@ -380,7 +380,7 @@ query2,target1,3
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,target,distance
+	if out.String() != `query,target,distance
 query2,target10,0
 query2,target6,1
 query2,target4,1
@@ -405,7 +405,7 @@ query2,target8,11
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,target,distance
+	if out.String() != `query,target,distance
 query2,target10,0
 query2,target6,1
 query2,target4,1
@@ -428,7 +428,7 @@ func TestClosestNtn93(t *testing.T) {
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,closest
+	if out.String() != `query,closest
 query1,target9;target7;target8;target6;target10;target1;target4;target3;target5;target2
 query2,target10;target4;target6;target3;target5;target1;target9;target7;target2;target8
 ` {
@@ -445,7 +445,7 @@ query2,target10;target4;target6;target3;target5;target1;target9;target7;target2;
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,closest
+	if out.String() != `query,closest
 query1,target9;target7;target8;target6;target10
 query2,target10;target4;target6;target3;target5
 ` {
@@ -462,7 +462,7 @@ query2,target10;target4;target6;target3;target5
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,closest
+	if out.String() != `query,closest
 query1,target9;target7;target8;target6
 query2,target10;target4;target6;target3;target5;target1;target9;target7;target2;target8
 ` {
@@ -479,7 +479,7 @@ query2,target10;target4;target6;target3;target5;target1;target9;target7;target2;
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,closest
+	if out.String() != `query,closest
 query1,target9;target7;target8;target6
 query2,target10;target4;target6;target3;target5
 ` {
@@ -499,7 +499,7 @@ func TestClosestNtn93Table(t *testing.T) {
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,target,distance
+	if out.String() != `query,target,distance
 query1,target9,0.002115549
 query1,target7,0.002165809
 query1,target8,0.002197920
@@ -522,7 +522,7 @@ query2,target2,0.000312766
 query2,target8,0.000428590
 ` {
 		t.Errorf("problem in TestClosestNtn93Table()")
-		fmt.Println(string(out.Bytes()))
+		fmt.Println(out.String())
 	}
 
 	target = bytes.NewReader(targetData)
@@ -535,7 +535,7 @@ query2,target8,0.000428590
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,target,distance
+	if out.String() != `query,target,distance
 query1,target9,0.002115549
 query1,target7,0.002165809
 query1,target8,0.002197920
@@ -548,7 +548,7 @@ query2,target3,0.000077595
 query2,target5,0.000117374
 ` {
 		t.Errorf("problem in TestClosestNtn93Table()")
-		fmt.Println(string(out.Bytes()))
+		fmt.Println(out.String())
 	}
 
 	target = bytes.NewReader(targetData)
@@ -561,7 +561,7 @@ query2,target5,0.000117374
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,target,distance
+	if out.String() != `query,target,distance
 query1,target9,0.002115549
 query1,target7,0.002165809
 query1,target8,0.002197920
@@ -577,7 +577,7 @@ query2,target2,0.000312766
 query2,target8,0.000428590
 ` {
 		t.Errorf("problem in TestClosestNtn93Table()")
-		fmt.Println(string(out.Bytes()))
+		fmt.Println(out.String())
 	}
 
 	target = bytes.NewReader(targetData)
@@ -590,7 +590,7 @@ query2,target8,0.000428590
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != `query,target,distance
+	if out.String() != `query,target,distance
 query1,target9,0.002115549
 query1,target7,0.002165809
 query1,target8,0.002197920
@@ -601,6 +601,6 @@ query2,target3,0.000077595
 query2,target5,0.000117374
 ` {
 		t.Errorf("problem in TestClosestNtn93Table()")
-		fmt.Println(string(out.Bytes()))
+		fmt.Println(out.String())
 	}
 }

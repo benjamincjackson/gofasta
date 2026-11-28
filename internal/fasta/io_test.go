@@ -121,7 +121,7 @@ ATTTTC
 		out.Write([]byte("\n"))
 	}
 
-	if string(out.Bytes()) != `>Target1
+	if out.String() != `>Target1
 ATGATC
 >Target2
 ATGATG
@@ -129,7 +129,7 @@ ATGATG
 ATTTTC
 ` {
 		t.Errorf("problem in TestLoadEncodeAlignment()")
-		fmt.Print(string(out.Bytes()))
+		fmt.Print(out.String())
 	}
 }
 
@@ -178,7 +178,7 @@ ATTR-N
 		scoreOut = append(scoreOut, FR.Score)
 	}
 
-	if string(alOut.Bytes()) != `>Target1
+	if alOut.String() != `>Target1
 ATGATN
 >Target2
 ATGANN

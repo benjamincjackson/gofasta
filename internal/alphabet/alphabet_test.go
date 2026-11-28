@@ -33,7 +33,7 @@ func TestTranslate(t *testing.T) {
 	}
 
 	nuc := "AAAAA"
-	translation, err = Translate(nuc, false)
+	_, err = Translate(nuc, false)
 	if err != ErrorCDSNotModThree {
 		t.Error(err)
 	}
@@ -48,7 +48,7 @@ func TestTranslate(t *testing.T) {
 	}
 
 	nuc = "ATN"
-	translation, err = Translate(nuc, true)
+	_, err = Translate(nuc, true)
 	if !reflect.DeepEqual(err, errors.New("Translation error: Untranslatable codon: ATN")) {
 		t.Error(err)
 	}

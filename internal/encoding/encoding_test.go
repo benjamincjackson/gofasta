@@ -90,7 +90,7 @@ func TestEncoding(t *testing.T) {
 			byteSame := (byte1&8 == 8) && byte1 == byte2
 
 			nucDifferent := len(intersectionStringArrays(nuc1Chars, nuc2Chars)) == 0
-			nucSame := len(intersectionStringArrays([]string{strings.ToUpper(string(nuc1))}, []string{"A", "C", "G", "T"})) == 1 && strings.ToUpper(string(nuc1)) == strings.ToUpper(string(nuc2))
+			nucSame := len(intersectionStringArrays([]string{strings.ToUpper(string(nuc1))}, []string{"A", "C", "G", "T"})) == 1 && strings.EqualFold(string(nuc1), string(nuc2))
 
 			test := byteDifferent == nucDifferent && byteSame == nucSame
 
@@ -165,7 +165,7 @@ func TestEncodingHardGaps(t *testing.T) {
 			byteSame := (byte1&8 == 8) && byte1 == byte2
 
 			nucDifferent := len(intersectionStringArrays(nuc1Chars, nuc2Chars)) == 0
-			nucSame := len(intersectionStringArrays([]string{strings.ToUpper(string(nuc1))}, []string{"A", "C", "G", "T"})) == 1 && strings.ToUpper(string(nuc1)) == strings.ToUpper(string(nuc2))
+			nucSame := len(intersectionStringArrays([]string{strings.ToUpper(string(nuc1))}, []string{"A", "C", "G", "T"})) == 1 && strings.EqualFold(string(nuc1), string(nuc2))
 
 			test := byteDifferent == nucDifferent && byteSame == nucSame
 

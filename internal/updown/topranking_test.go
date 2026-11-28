@@ -62,9 +62,9 @@ ATGCTT
 	desiredResult := `query,closestsame,closestup,closestdown,closestside
 Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide2
 `
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRanking1(fasta)")
-		fmt.Println(string(out.Bytes()))
+		fmt.Println(out.String())
 	}
 
 	ref = bytes.NewReader(refData)
@@ -96,7 +96,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide2
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRanking1(csv)")
 	}
 }
@@ -158,7 +158,7 @@ ATGCTT
 Query1,TargetSame1,TargetUp2,TargetDown1,TargetSide2
 `
 
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRanking2()")
 	}
 
@@ -191,7 +191,7 @@ Query1,TargetSame1,TargetUp2,TargetDown1,TargetSide2
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRanking2(csv)")
 	}
 }
@@ -253,7 +253,7 @@ ATGCTT
 Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide2;TargetSide1
 `
 
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRanking3(fasta)")
 	}
 
@@ -286,7 +286,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide2;TargetSide1
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRanking3(csv)")
 	}
 }
@@ -350,7 +350,7 @@ ATNATC
 Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide3;TargetSide1
 `
 
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRanking4(fasta)")
 	}
 
@@ -383,7 +383,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide3;TargetSide1
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRanking4(csv)")
 	}
 }
@@ -447,7 +447,7 @@ ATNATC
 Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide1
 `
 
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRanking5(fasta)")
 	}
 
@@ -480,7 +480,7 @@ Query1,TargetSame1,TargetUp2;TargetUp1,TargetDown1,TargetSide1
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRanking5(csv)")
 	}
 }
@@ -541,7 +541,7 @@ ATGCTT
 	desiredResult := `query,closestsame,closestup,closestdown,closestside
 Query1,TargetSame1_dist0,TargetUp2_dist1,TargetDown1_dist1,
 `
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRankingDist2(fasta)")
 	}
 
@@ -574,7 +574,7 @@ Query1,TargetSame1_dist0,TargetUp2_dist1,TargetDown1_dist1,
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRankingDist2(csv)")
 	}
 }
@@ -637,7 +637,7 @@ ATGCTT
 	desiredResult := `query,closestsame,closestup,closestdown,closestside
 Query1,TargetSame1_dist0,TargetUp2_dist1;TargetUp1_dist2,TargetDown1_dist1,TargetSide2_dist2;TargetSide3_dist3
 `
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRankingDist3(fasta)")
 	}
 
@@ -670,7 +670,7 @@ Query1,TargetSame1_dist0,TargetUp2_dist1;TargetUp1_dist2,TargetDown1_dist1,Targe
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRankingDist3(csv)")
 	}
 }
@@ -735,7 +735,7 @@ Query1,up,2,TargetUp1
 Query1,down,1,TargetDown1
 Query1,side,2,TargetSide2
 `
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRankingTable1(fasta)")
 	}
 
@@ -768,7 +768,7 @@ Query1,side,2,TargetSide2
 		t.Error(err)
 	}
 
-	if string(out.Bytes()) != desiredResult {
+	if out.String() != desiredResult {
 		t.Errorf("problem in TestTopRankingTable1(csv)")
 	}
 }
