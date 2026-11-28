@@ -29,21 +29,21 @@ func newVariantsCmd() *cobra.Command {
 
 Example usage:
 
-	gofasta variants -q alignment.fasta -a MN908947.gb -r MN908947.fasta -o variants.csv
-	gofasta variants -q alignment.fasta -a MN908947.gb --reference-id MN908947.3 -o variants.csv
-	gofasta variants -q alignment.fasta -r MN908947.fasta -o variants.csv
+	gofasta variants -q alignment.fasta -r reference.fasta -a annotation.gb -o variants.tsv
+	gofasta variants -q alignment.fasta --reference-id ref -a annotation.gff -o variants.tsv
+	gofasta variants -q alignment.fasta -r reference.fasta -o variants.tsv
+
+If --query and --outfile are not given, the alignment is read from stdin and the variants are written to
+stdout.
 
 The reference is a fasta file of its own, the same width as the --query alignment (--reference), or a record
 of the --query alignment (--reference-id; if --query is stdin, it must be the first record). Without either,
 the sequence in the annotation file (--annotation, --genbank or --gff) is used, in which case the --query
-alignment must be in the same coordinates. Without an annotation, only nucleotide changes, deletions and
-insertions are reported, and --reference or --reference-id must be given.
+alignment must be in the same coordinates. Without an annotation, --reference or --reference-id is required,
+and only nucleotide changes, deletions and insertions are reported (nuc:, del: and ins:).
 
 gff-format annotations must be valid version 3 files. See github.com/virus-evolution/gofasta for more details
 of the format.
-
-If --query and --outfile are not given, the alignment is read from stdin and the variants are written to
-stdout.
 
 You can use --aggregate to report the frequency of each mutation in the alignment, and --threshold
 to filter on frequency.

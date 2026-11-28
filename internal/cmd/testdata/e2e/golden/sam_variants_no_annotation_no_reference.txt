@@ -7,7 +7,7 @@ Usage:
 
 Flags:
   -s, --samfile string      SAM file to read (default "stdin")
-  -r, --reference string    Reference fasta file used to make the --samfile alignment
+  -r, --reference string    Reference fasta file used to make the --samfile alignment (required without an annotation)
   -a, --annotation string   GenBank or GFF3 annotation file, with suffix: .gb, .gbk, .gbff, .gff or .gff3 [.gz]
       --genbank string      GenBank annotation file, with any file extension (instead of --annotation)
       --gff string          GFF3 annotation file, with any file extension (instead of --annotation)

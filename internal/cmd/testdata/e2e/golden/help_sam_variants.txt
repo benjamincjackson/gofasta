@@ -4,20 +4,24 @@ exit: 0
 Annotate mutations relative to a reference from alignments in SAM format
 
 Example usage:
-	gofasta sam variants -s aligned.sam -r reference.fasta -a annotation.gb -o variants.csv
-	gofasta sam variants -s aligned.sam -r reference.fasta -a annotation.gff -o variants.csv
+
+	gofasta sam variants -s aligned.sam -r reference.fasta -a annotation.gb -o variants.tsv
+	gofasta sam variants -s aligned.sam -a annotation.gb -o variants.tsv
+	gofasta sam variants -s aligned.sam -r reference.fasta -o variants.tsv
 
 If --samfile and --outfile are not given, the SAM file is read from stdin and the variants are written to
 stdout.
 
---reference should be the same sequence that was used to make the --samfile alignment, and should be in the
-same coordinates as the annotation (--annotation, --genbank or --gff). You don't have to provide a file to
---reference if your annotation has the fasta record in it. Without an annotation, --reference is required, and
-the changes are reported as nuc:, del: and ins: only, as gofasta variants does without one:
-	gofasta sam variants -s aligned.sam -r reference.fasta -o variants.tsv
+The reference is a fasta file of its own, the sequence that was used to make the --samfile alignment
+(--reference). Without it, the sequence in the annotation file (--annotation, --genbank or --gff) is used,
+and either way it must be in the same coordinates as the annotation. Without an annotation, --reference is
+required, and only nucleotide changes, deletions and insertions are reported (nuc:, del: and ins:).
 
 gff-format annotations must be valid version 3 files. See github.com/virus-evolution/gofasta for more details
 of the format.
+
+You can use --aggregate to report the frequency of each mutation in the SAM file, and --threshold
+to filter on frequency.
 
 Mutations are annotated with ins (insertion), del (deletion), aa (amino acid change) or nuc (a nucleotide
 change that isn't in a codon that is represented by an amino acid change). The formats are:
@@ -40,7 +44,7 @@ Usage:
 
 Flags:
   -s, --samfile string      SAM file to read (default "stdin")
-  -r, --reference string    Reference fasta file used to make the --samfile alignment
+  -r, --reference string    Reference fasta file used to make the --samfile alignment (required without an annotation)
   -a, --annotation string   GenBank or GFF3 annotation file, with suffix: .gb, .gbk, .gbff, .gff or .gff3 [.gz]
       --genbank string      GenBank annotation file, with any file extension (instead of --annotation)
       --gff string          GFF3 annotation file, with any file extension (instead of --annotation)

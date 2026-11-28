@@ -40,7 +40,7 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 	var err error
 	if annoSuffix == "" {
 		if !refFromFile {
-			return errors.New("without an annotation, give the reference with --reference")
+			return errors.New("without an annotation (--annotation, --genbank or --gff), give the reference with --reference")
 		}
 	} else if ref, cdsregions, intregions, err = variants.LoadAnnotation(annoIn, annoSuffix, ref); err != nil {
 		return err

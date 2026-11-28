@@ -1,7 +1,7 @@
 args: variants -q msa.fasta
 exit: 1
 --- stderr
-gofasta variants: error: without an annotation, give the reference with --reference or --reference-id
+gofasta variants: error: without an annotation (--annotation, --genbank or --gff), give the reference with --reference or --reference-id
 Usage:
   gofasta variants [flags]
 
