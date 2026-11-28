@@ -1,6 +1,7 @@
 package variants
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -207,6 +208,114 @@ func TestAAChangeCodonPositions(t *testing.T) {
 		}
 		if aas != 1 {
 			t.Errorf("%s: got %d amino acid changes, want 1: %v", tc.name, aas, AS.Vs)
+		}
+	}
+}
+
+// lineUp returns the indelCDS of CDS r lined up with a query, as getIndelAAsPair makes it
+func lineUp(t *testing.T, refRow, queRow string, r Region) *indelCDS {
+	t.Helper()
+	EA := encoding.MakeEncodingArray()
+	ref, que := []byte(refRow), []byte(queRow)
+	for i := range ref {
+		ref[i], que[i] = EA[ref[i]], EA[que[i]]
+	}
+	off := RefToMSAOffsets(ref)
+	slots := cdsSlots(ref, que, r, off, nil)
+	return &indelCDS{region: r, query: que, offsets: off, slots: slots, refAA: r.Translation[:len(slots)/3], handled: map[int]bool{}}
+}
+
+// Windows: one per group of indels touching the same codons; a frameshift joined with the indels that restore
+// the frame within restoreWithin codons; none from the first frameshift that is not restored
+func TestIndelCDSWindows(t *testing.T) {
+	r, ref := plusCDS(), aaIndelRef
+	for _, tc := range []struct {
+		name, que string
+		want      []indelWindow
+	}{
+		{"two in-frame deletions", del(del(ref, 7, 9), 16, 18), []indelWindow{{2, 2}, {5, 5}}},
+		{"a deletion across two codons", del(ref, 5, 10), []indelWindow{{1, 3}}},
+		{"frame restored 3 codons on", del(del(ref, 7, 7), 17, 18), []indelWindow{{2, 5}}},
+		{"frame restored 4 codons on: none", del(del(ref, 7, 7), 20, 21), []indelWindow{}},
+		{"after an unrestored frameshift: none", del(del(ref, 4, 4), 22, 24), []indelWindow{}},
+		{"an in-frame deletion before an unrestored frameshift", del(del(ref, 4, 6), 16, 16), []indelWindow{{1, 1}}},
+	} {
+		if got := lineUp(t, ref, tc.que, r).windows(); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+// Windows left alone: those touching missing data, the start or stop codon, or running outside the CDS
+func TestIndelCDSLeftAlone(t *testing.T) {
+	r, ref := plusCDS(), aaIndelRef
+	partial := plusCDS()
+	partial.Partial5 = true
+	for _, tc := range []struct {
+		name, que string
+		r         Region
+		want      bool
+	}{
+		{"a codon deletion", del(ref, 7, 9), r, false},
+		{"touches the start codon", del(ref, 2, 4), r, true},
+		{"touches the first codon of a CDS partial at its 5' end", del(ref, 2, 4), partial, false},
+		{"touches the stop codon", del(ref, 22, 27), r, true},
+		{"N in the window", snp(del(ref, 5, 10), 11, "N"), r, true},
+		{"runs past the CDS's 3' end", del(ref, 25, 29), r, true},
+	} {
+		c := lineUp(t, ref, tc.que, tc.r)
+		w := c.windows()
+		if len(w) != 1 {
+			t.Fatalf("%s: got windows %v, want one", tc.name, w)
+		}
+		if got := c.leftAlone(w[0]); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+// shiftRight moves a pure indel's residues towards the C-terminus while the next residue is their first and its
+// codon is as in the reference, and stops at a stop codon or a changed codon
+func TestIndelCDSShiftRight(t *testing.T) {
+	r, ref := plusCDS(), aaIndelRef // M E F R H H H G *
+	for _, tc := range []struct {
+		name, que string
+		x         string
+		next      int
+		wantX     string
+		wantSteps int
+	}{
+		{"H in a run of three, from the first", ref, "H", 5, "H", 2},
+		{"from the last H: G follows", ref, "H", 7, "H", 0},
+		{"not across a SNP", snp(ref, 21, "C"), "H", 5, "H", 1},
+		{"not onto the stop codon", ref, "G", 8, "G", 0},
+	} {
+		x, steps := lineUp(t, ref, tc.que, r).shiftRight(tc.x, tc.next)
+		if x != tc.wantX || steps != tc.wantSteps {
+			t.Errorf("%s: got %q, %d, want %q, %d", tc.name, x, steps, tc.wantX, tc.wantSteps)
+		}
+	}
+}
+
+// queryResidues: the query's residues over a window, in the CDS's frame and code, X for a codon with none,
+// nothing after a stop codon, on either strand
+func TestIndelCDSQueryResidues(t *testing.T) {
+	ref := aaIndelRef
+	stopRef, stopQue := ins(ref, 12, "TAA")
+	for _, tc := range []struct {
+		name, refRow, queRow string
+		r                    Region
+		w                    indelWindow
+		want                 string
+	}{
+		{"a deletion across codons", ref, del(ref, 5, 10), plusCDS(), indelWindow{1, 3}, "G"},
+		{"an inserted stop codon", stopRef, stopQue, plusCDS(), indelWindow{3, 4}, "R*"},
+		{"an ambiguity code", ref, snp(del(ref, 7, 9), 11, "R"), plusCDS(), indelWindow{2, 3}, "X"},
+		{"an N: missing, no base", ref, snp(del(ref, 7, 9), 11, "N"), plusCDS(), indelWindow{2, 3}, ""},
+		{"the minus strand", revComp(ref), revComp(del(ref, 7, 9)), minusCDS(), indelWindow{2, 2}, ""},
+	} {
+		if got := lineUp(t, tc.refRow, tc.queRow, tc.r).queryResidues(tc.w); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
 		}
 	}
 }

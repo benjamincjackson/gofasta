@@ -71,7 +71,10 @@ type Variant struct {
 	SNPs           string // for an amino acid change, the nucleotide changes (and indels) behind it, joined with ';'
 	Representation string // the change as the output writes it: set only for --aggregate's count
 	// for an amino acid change from an indel window with several, the one entry that stands for all of
-	// them with --group-aa (shared by the window's entries)
+	// them with --group-aa (shared by the window's entries). Its RefAl is the reference residues from the first
+	// changed one to the last, and its QueAl the query's residue over each of them, one character each ('-'
+	// for a deleted one), followed by any inserted residues: splitGroup relies on that, to cut it at a cleavage
+	// site (groupWindow builds it)
 	Group *Variant
 }
 

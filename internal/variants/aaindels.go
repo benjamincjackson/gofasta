@@ -113,235 +113,281 @@ func indelWindows(slots []cdsSlot) []indelWindow {
 // indel window is joined with the indels after it that restore the frame
 const restoreWithin = 3
 
+// indelCDS is one CDS lined up with a query, base by base (slots), for getIndelAAsPair; handled are the codons
+// whose changes it has reported, which getAAsPair must skip
+type indelCDS struct {
+	region  Region
+	query   []byte
+	offsets []int // offsetRefCoord, from reference positions to alignment columns
+	slots   []cdsSlot
+	refAA   string // the reference's residues, one for each codon
+	handled map[int]bool
+}
+
 // getIndelAAsPair finds the amino acid changes caused by in-frame indels in one CDS: deleted residues
 // (aa:GENE:H69-), inserted residues (aa:GENE:214EPE, inserted after residue 214) and residues changed
 // next to them (aa:GENE:E156G). It returns those changes, the nucleotide changes in the codons the indels
 // touch that are not part of one of them, and the codons it has dealt with, which getAAsPair must skip.
-// Residues after a stop codon in the query are not reported. Indels that shift the reading frame are taken together with the indels that follow within
-// restoreWithin codons, until the frame is restored; the codons from the first to the last are then one
-// window, translated as a whole. Indels are left alone (no amino acid change is reported for them, and
-// their codons are not dealt with here) if they shift the reading frame and it is not restored, come after
-// one that does, run outside the CDS (at its ends, or
-// from one of its parts into the bases between two parts: an intron, which removes the splice site, or a
-// base skipped by a +1 frameshift), touch a missing stretch of the query (N, or uncovered ends), or touch
-// the start codon (a first residue M) or the stop codon (a last residue *). The changes are appended to dst,
-// which is returned with the codons.
+// Its steps: the windows of indels, frameshifts joined with the indels that restore the frame (windows); the
+// windows left alone (leftAlone); the query's residues over a window (queryResidues); and its changes (report).
+// The changes are appended to dst, which is returned with the codons.
 func getIndelAAsPair(dst []Variant, ref, query []byte, region Region, offsetRefCoord []int) ([]Variant, map[int]bool) {
-
 	buf := slotPool.Get().(*[]cdsSlot)
 	slots := cdsSlots(ref, query, region, offsetRefCoord, *buf)
 	defer func() {
 		*buf = slots
 		slotPool.Put(buf)
 	}()
+	c := indelCDS{region: region, query: query, offsets: offsetRefCoord, slots: slots, handled: make(map[int]bool)}
 	nCodons := len(slots) / 3
-	handled := make(map[int]bool)
 	variants := dst
 	if nCodons == 0 || len(region.Translation) < nCodons {
-		return variants, handled
+		return variants, c.handled
 	}
-	refAA := region.Translation[:nCodons]
+	c.refAA = region.Translation[:nCodons]
+	for _, w := range c.windows() {
+		if !c.leftAlone(w) {
+			variants = c.report(variants, w)
+		}
+	}
+	return variants, c.handled
+}
 
-	// clean reports whether codon j is exactly as in the reference (so an indel may be shifted across it)
-	clean := func(j int) bool {
-		for k := 3 * j; k < 3*j+3; k++ {
-			s := slots[k]
-			if s.queBase == "" || s.missing || s.snp || (k < 3*j+2 && s.inserted != "") {
-				return false
-			}
-		}
-		return !handled[j]
-	}
-
-	// outside reports whether a deletion at the 5' or 3' end of the CDS carries on beyond it
-	outside := func(w indelWindow) bool {
-		ends := []int{}
-		if w.first == 0 && slots[0].queBase == "" {
-			ends = append(ends, region.Positions[0]-region.Strand)
-		}
-		if w.last == nCodons-1 && slots[len(slots)-1].queBase == "" {
-			ends = append(ends, region.Positions[len(slots)-1]+region.Strand)
-		}
-		for _, p := range ends {
-			if p < 1 || p > len(offsetRefCoord) {
-				return true
-			}
-			if query[(p-1)+offsetRefCoord[p-1]] == 244 {
-				return true
-			}
-		}
-		return false
-	}
-
-	// deletedAt reports whether reference position p is deleted in the query
-	deletedAt := func(p int) bool {
-		return p >= 1 && p <= len(offsetRefCoord) && query[(p-1)+offsetRefCoord[p-1]] == 244
-	}
-	// crossesJunction reports whether a deletion in w runs from a part of the CDS into the reference bases
-	// between it and the next part (parts that follow each other directly, or read a base twice, have none)
-	crossesJunction := func(w indelWindow) bool {
-		for k := max(0, 3*w.first-1); k < min(3*w.last+3, len(slots)-1); k++ {
-			p, q := region.Positions[k], region.Positions[k+1]
-			if (q-p)*region.Strand <= 1 {
-				continue
-			}
-			if (slots[k].queBase == "" && !slots[k].missing && deletedAt(p+region.Strand)) ||
-				(slots[k+1].queBase == "" && !slots[k+1].missing && deletedAt(q-region.Strand)) {
-				return true
-			}
-		}
-		return false
-	}
-
-	// count returns the bases deleted and inserted in w, and whether it touches missing data
-	count := func(w indelWindow) (deleted, inserted int, missing bool) {
-		for k := 3 * w.first; k < 3*w.last+3; k++ {
-			if slots[k].missing {
-				missing = true
-			} else if slots[k].queBase == "" {
-				deleted++
-			}
-			if k < 3*w.last+2 {
-				inserted += len(slots[k].inserted)
-			}
-		}
-		return deleted, inserted, missing
-	}
-
-	frameshifted := false
-	windows := indelWindows(slots)
-	for i := 0; i < len(windows); i++ {
-		w := windows[i]
+// windows returns the CDS's indel windows (indelWindows), each frameshifting one joined with the windows that
+// follow while the next starts within restoreWithin codons of it, until the frame is restored. The windows stop
+// at the first whose frame is not restored: its indels, and all those after it, are left alone (no amino acid
+// change is reported for them, and their codons are left to getAAsPair).
+func (c *indelCDS) windows() []indelWindow {
+	nCodons := len(c.refAA)
+	all := indelWindows(c.slots)
+	out := make([]indelWindow, 0, len(all))
+	for i := 0; i < len(all); i++ {
+		w := all[i]
 		if w.last >= nCodons {
 			continue
 		}
-		deleted, inserted, missing := count(w)
-		// a window that shifts the frame is joined with the next one while that starts within
-		// restoreWithin codons of it, until the frame is restored; if it is not, the frame stays shifted
-		for (inserted-deleted)%3 != 0 && i+1 < len(windows) && windows[i+1].first-w.last <= restoreWithin &&
-			windows[i+1].last < nCodons {
+		for c.shiftsFrame(w) && i+1 < len(all) && all[i+1].first-w.last <= restoreWithin && all[i+1].last < nCodons {
 			i++
-			w.last = windows[i].last
-			deleted, inserted, missing = count(w)
+			w.last = all[i].last
 		}
-		if (inserted-deleted)%3 != 0 {
-			frameshifted = true
+		if c.shiftsFrame(w) {
+			break
 		}
-		if frameshifted || missing || outside(w) || crossesJunction(w) ||
-			(w.first == 0 && refAA[0] == 'M' && !region.Partial5) || (w.last == nCodons-1 && refAA[nCodons-1] == '*') {
+		out = append(out, w)
+	}
+	return out
+}
+
+// count returns the bases deleted and inserted in w, and whether it touches missing data
+func (c *indelCDS) count(w indelWindow) (deleted, inserted int, missing bool) {
+	for k := 3 * w.first; k < 3*w.last+3; k++ {
+		if c.slots[k].missing {
+			missing = true
+		} else if c.slots[k].queBase == "" {
+			deleted++
+		}
+		if k < 3*w.last+2 {
+			inserted += len(c.slots[k].inserted)
+		}
+	}
+	return deleted, inserted, missing
+}
+
+// shiftsFrame reports whether the indels of w shift the reading frame
+func (c *indelCDS) shiftsFrame(w indelWindow) bool {
+	deleted, inserted, _ := c.count(w)
+	return (inserted-deleted)%3 != 0
+}
+
+// leftAlone reports whether no amino acid change is reported for the indels of w, which leaves its codons to
+// getAAsPair: if it touches a missing stretch of the query (N, or uncovered ends), runs outside the CDS (at its
+// ends, or from one of its parts into the bases between two parts: an intron, which removes the splice site, or a
+// base skipped by a +1 frameshift), or touches the start codon (a first residue M, unless the CDS is partial at
+// its 5' end) or the stop codon (a last residue *)
+func (c *indelCDS) leftAlone(w indelWindow) bool {
+	last := len(c.refAA) - 1
+	_, _, missing := c.count(w)
+	return missing || c.outside(w) || c.crossesJunction(w) ||
+		(w.first == 0 && c.refAA[0] == 'M' && !c.region.Partial5) || (w.last == last && c.refAA[last] == '*')
+}
+
+// deletedAt reports whether reference position p is deleted in the query
+func (c *indelCDS) deletedAt(p int) bool {
+	return p >= 1 && p <= len(c.offsets) && c.query[(p-1)+c.offsets[p-1]] == 244
+}
+
+// outside reports whether a deletion at the 5' or 3' end of the CDS carries on beyond it
+func (c *indelCDS) outside(w indelWindow) bool {
+	r := c.region
+	ends := []int{}
+	if w.first == 0 && c.slots[0].queBase == "" {
+		ends = append(ends, r.Positions[0]-r.Strand)
+	}
+	if w.last == len(c.refAA)-1 && c.slots[len(c.slots)-1].queBase == "" {
+		ends = append(ends, r.Positions[len(c.slots)-1]+r.Strand)
+	}
+	for _, p := range ends {
+		if p < 1 || p > len(c.offsets) || c.deletedAt(p) {
+			return true
+		}
+	}
+	return false
+}
+
+// crossesJunction reports whether a deletion in w runs from a part of the CDS into the reference bases between
+// it and the next part (parts that follow each other directly, or read a base twice, have none)
+func (c *indelCDS) crossesJunction(w indelWindow) bool {
+	r, slots := c.region, c.slots
+	for k := max(0, 3*w.first-1); k < min(3*w.last+3, len(slots)-1); k++ {
+		p, q := r.Positions[k], r.Positions[k+1]
+		if (q-p)*r.Strand <= 1 {
 			continue
 		}
+		if (slots[k].queBase == "" && !slots[k].missing && c.deletedAt(p+r.Strand)) ||
+			(slots[k+1].queBase == "" && !slots[k+1].missing && c.deletedAt(q-r.Strand)) {
+			return true
+		}
+	}
+	return false
+}
 
-		// the query's bases over the window's codons, translated in the CDS's frame
-		var q strings.Builder
-		for k := 3 * w.first; k < 3*w.last+3; k++ {
-			q.WriteString(slots[k].queBase)
-			if k < 3*w.last+2 {
-				q.WriteString(slots[k].inserted)
-			}
+// clean reports whether codon j is exactly as in the reference (so an indel may be shifted across it)
+func (c *indelCDS) clean(j int) bool {
+	for k := 3 * j; k < 3*j+3; k++ {
+		s := c.slots[k]
+		if s.queBase == "" || s.missing || s.snp || (k < 3*j+2 && s.inserted != "") {
+			return false
 		}
-		qNuc := q.String()
-		if region.Strand == -1 {
-			qNuc = alphabet.Complement(qNuc)
-		}
-		qAA := ""
-		for i := 0; i+3 <= len(qNuc); i += 3 {
-			if aa := region.Code.TranslateCodon(qNuc[i], qNuc[i+1], qNuc[i+2]); aa != 0 {
-				qAA += string(rune(aa))
-			} else {
-				qAA += "X"
-			}
-		}
-		// translation stops at a stop codon, so nothing after one is part of the change
-		if i := strings.IndexByte(qAA, '*'); i >= 0 {
-			qAA = qAA[:i+1]
-		}
-		rAA := refAA[w.first : w.last+1]
+	}
+	return !c.handled[j]
+}
 
-		// trim the residues they share, first at the N-terminal end, then at the C-terminal end
-		a := 0
-		for a < len(rAA) && a < len(qAA) && rAA[a] == qAA[a] {
-			a++
+// queryResidues translates the query's bases over the codons of w (with the bases inserted between them) in
+// the CDS's frame and genetic code: X for a codon with no amino acid, and nothing after a stop codon, as
+// translation stops there
+func (c *indelCDS) queryResidues(w indelWindow) string {
+	var q strings.Builder
+	for k := 3 * w.first; k < 3*w.last+3; k++ {
+		q.WriteString(c.slots[k].queBase)
+		if k < 3*w.last+2 {
+			q.WriteString(c.slots[k].inserted)
 		}
-		b := 0
-		for b < len(rAA)-a && b < len(qAA)-a && rAA[len(rAA)-1-b] == qAA[len(qAA)-1-b] {
-			b++
+	}
+	nuc := q.String()
+	if c.region.Strand == -1 {
+		nuc = alphabet.Complement(nuc)
+	}
+	var aa strings.Builder
+	for i := 0; i+3 <= len(nuc); i += 3 {
+		a := c.region.Code.TranslateCodon(nuc[i], nuc[i+1], nuc[i+2])
+		if a == 0 {
+			a = 'X'
 		}
-		rChanged := rAA[a : len(rAA)-b]
-		qChanged := qAA[a : len(qAA)-b]
-		firstChanged := w.first + a // codon index of the first reference residue in rChanged
+		aa.WriteByte(a)
+		if a == '*' {
+			break
+		}
+	}
+	return aa.String()
+}
 
-		for j := w.first; j <= w.last; j++ {
-			handled[j] = true
-		}
+// shiftRight moves a pure deletion or insertion of the residues x, whose first residue would otherwise be
+// followed by codon next, towards the C-terminus while the next residue is x's first, so is the same residue
+// again (a run of a residue, or of a motif), and its codon is exactly as in the reference and not a stop
+// codon; x rotates by one each step. It returns the rotated x and the number of steps.
+func (c *indelCDS) shiftRight(x string, next int) (string, int) {
+	steps := 0
+	for next < len(c.refAA) && c.refAA[next] != '*' && x[0] == c.refAA[next] && c.clean(next) {
+		x = x[1:] + x[:1]
+		next++
+		steps++
+	}
+	return x, steps
+}
 
-		// the nucleotide indels in the window, for --append-nuc
-		indelNotes := windowIndels(slots, w, region.Strand)
+// report appends the changes of window w: the residues that differ between the reference and the query over its
+// codons, after trimming the residues they share at either end (first at the N-terminal end, then at the
+// C-terminal end), as substitutions, deletions and inserted residues; a pure deletion or insertion moved as far
+// towards the C-terminus as it can go (shiftRight); and, for each SNP in its codons, a note in the parentheses of
+// the changes (--append-nuc) if its codon has a reported change, or else a nucleotide change of its own. It marks
+// the window's codons handled.
+func (c *indelCDS) report(variants []Variant, w indelWindow) []Variant {
+	r, slots, refAA := c.region, c.slots, c.refAA
+	qAA := c.queryResidues(w)
+	rAA := refAA[w.first : w.last+1]
+	a := 0
+	for a < len(rAA) && a < len(qAA) && rAA[a] == qAA[a] {
+		a++
+	}
+	b := 0
+	for b < len(rAA)-a && b < len(qAA)-a && rAA[len(rAA)-1-b] == qAA[len(qAA)-1-b] {
+		b++
+	}
+	rChanged := rAA[a : len(rAA)-b]
+	qChanged := qAA[a : len(qAA)-b]
+	firstChanged := w.first + a // codon index of the first reference residue in rChanged
 
-		// residue firstChanged+i of the reference: changed to qChanged[i], or deleted if i >= len(qChanged)
-		reported := make(map[int]bool) // codon indices with a reported change
-		paired := min(len(rChanged), len(qChanged))
-		newVariants := make([]Variant, 0)
-		for i := 0; i < len(rChanged); i++ {
-			j := firstChanged + i
-			que := "-"
-			if i < paired {
-				que = string(qChanged[i])
-				// (no substitution from or to an unknown residue; a deleted unknown residue is still reported)
-				if que == "X" || rChanged[i] == 'X' || que == string(rChanged[i]) {
-					continue
-				}
-			}
-			reported[j] = true
-			newVariants = append(newVariants, Variant{Kind: KindAA, Feature: region.Name, RefAl: string(rChanged[i]), QueAl: que, Position: region.Positions[3*j], Codon: codonPositions(region, j), Residue: j + 1})
-		}
-		if len(qChanged) > paired {
-			ins := qChanged[paired:]
-			after := firstChanged + paired - 1 // codon index of the residue the insertion follows
-			// a pure deletion or insertion in a run of residues is placed as far C-terminal as possible
-			if len(rChanged) == 0 {
-				for after+1 < nCodons && refAA[after+1] != '*' && ins[0] == refAA[after+1] && clean(after+1) {
-					ins = ins[1:] + ins[:1]
-					after++
-				}
-			}
-			if after >= 0 { // (an insertion before the first residue can't be numbered)
-				newVariants = append(newVariants, Variant{Kind: KindAA, Feature: region.Name, QueAl: ins, Position: region.Positions[3*after], Codon: codonPositions(region, after), Residue: after + 1})
-			}
-		} else if len(qChanged) == 0 && len(rChanged) > 0 {
-			start, end := firstChanged, firstChanged+len(rChanged)-1
-			for end+1 < nCodons && refAA[end+1] != '*' && refAA[start] == refAA[end+1] && clean(end+1) {
-				start++
-				end++
-			}
-			if start != firstChanged {
-				newVariants = newVariants[:0]
-				for j := start; j <= end; j++ {
-					newVariants = append(newVariants, Variant{Kind: KindAA, Feature: region.Name, RefAl: string(refAA[j]), QueAl: "-", Position: region.Positions[3*j], Codon: codonPositions(region, j), Residue: j + 1})
-				}
-			}
-		}
+	for j := w.first; j <= w.last; j++ {
+		c.handled[j] = true
+	}
 
-		// SNPs in codons with a reported change are part of it; the others are reported as nucleotide changes
-		notes := append([]string{}, indelNotes...)
-		for k := 3 * w.first; k < 3*w.last+3; k++ {
-			s := slots[k]
-			if !s.snp {
+	entry := func(j int, refAl, queAl string) Variant {
+		return Variant{Kind: KindAA, Feature: r.Name, RefAl: refAl, QueAl: queAl, Position: r.Positions[3*j], Codon: codonPositions(r, j), Residue: j + 1}
+	}
+	// residue firstChanged+i of the reference: changed to qChanged[i], or deleted if i >= len(qChanged)
+	reported := make(map[int]bool) // codon indices with a reported change (before any shift: the SNP notes)
+	paired := min(len(rChanged), len(qChanged))
+	newVariants := make([]Variant, 0)
+	for i := 0; i < len(rChanged); i++ {
+		j := firstChanged + i
+		que := "-"
+		if i < paired {
+			que = string(qChanged[i])
+			// (no substitution from or to an unknown residue; a deleted unknown residue is still reported)
+			if que == "X" || rChanged[i] == 'X' || que == string(rChanged[i]) {
 				continue
 			}
-			if reported[k/3] {
-				notes = append(notes, "nuc:"+s.refBase+strconv.Itoa(s.refPos)+s.queBase)
-			} else {
-				variants = append(variants, Variant{Kind: KindNuc, RefAl: s.refBase, QueAl: s.queBase, Position: s.refPos})
+		}
+		reported[j] = true
+		newVariants = append(newVariants, entry(j, string(rChanged[i]), que))
+	}
+	switch {
+	case len(qChanged) > paired: // inserted residues, after residue after (a codon index)
+		ins, after := qChanged[paired:], firstChanged+paired-1
+		if len(rChanged) == 0 {
+			var steps int
+			ins, steps = c.shiftRight(ins, after+1)
+			after += steps
+		}
+		if after >= 0 { // (an insertion before the first residue can't be numbered)
+			newVariants = append(newVariants, entry(after, "", ins))
+		}
+	case len(qChanged) == 0 && len(rChanged) > 0: // deleted residues only
+		if _, steps := c.shiftRight(rChanged, firstChanged+len(rChanged)); steps > 0 {
+			newVariants = newVariants[:0]
+			for j := firstChanged + steps; j < firstChanged+steps+len(rChanged); j++ {
+				newVariants = append(newVariants, entry(j, string(refAA[j]), "-"))
 			}
 		}
-		for i := range newVariants {
-			newVariants[i].SNPs = strings.Join(notes, ";")
-		}
-		groupWindow(newVariants, region, refAA, firstChanged, qChanged)
-		variants = append(variants, newVariants...)
 	}
-	return variants, handled
+
+	notes := windowIndels(slots, w, r.Strand) // the nucleotide indels in the window, for --append-nuc
+	for k := 3 * w.first; k < 3*w.last+3; k++ {
+		s := slots[k]
+		if !s.snp {
+			continue
+		}
+		if reported[k/3] {
+			notes = append(notes, "nuc:"+s.refBase+strconv.Itoa(s.refPos)+s.queBase)
+		} else {
+			variants = append(variants, Variant{Kind: KindNuc, RefAl: s.refBase, QueAl: s.queBase, Position: s.refPos})
+		}
+	}
+	for i := range newVariants {
+		newVariants[i].SNPs = strings.Join(notes, ";")
+	}
+	groupWindow(newVariants, r, refAA, firstChanged, qChanged)
+	return append(variants, newVariants...)
 }
 
 // groupWindow gives the entries of one indel window, if there are several, the grouped entry that stands
