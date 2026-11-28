@@ -29,6 +29,7 @@ import (
 // A Region is one CDS of the annotation
 type Region struct {
 	Name        string // the name changes in it are reported under ("" for a GFF CDS without one: not reported)
+	ID          string // its unique identifier, if it has one (its protein accession), for CDSs that share a Name
 	Start       int    // the lowest of Positions
 	Stop        int    // the highest of Positions
 	Translation string // the reference's residues: GenBank's /translation with '*' added, or the GFF CDS translated
@@ -389,6 +390,7 @@ func RegionsFromGFF(anno gff.GFF, refSeqDegapped string) ([]Region, []int, error
 		}
 		cds = append(cds, r)
 	}
+	nameApart(cds)
 
 	// sort by start position
 	sort.SliceStable(cds, func(j, k int) bool {
@@ -404,6 +406,7 @@ func RegionsFromGFF(anno gff.GFF, refSeqDegapped string) ([]Region, []int, error
 func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string, circular bool) (Region, error) {
 	r := Region{}
 	r.Name = gffFeatureName(fs[0])
+	r.ID = gffFeatureID(fs[0])
 	label := gffCDSLabel(fs)
 	n := len(refSeqDegapped)
 	maxEnd := n
@@ -504,12 +507,12 @@ func gffIsCircular(anno gff.GFF) bool {
 	return false
 }
 
-// gffCDSLabel names a CDS (its rows) in messages: gff CDS, its Name (or else its ID), and the coordinates
-// of its rows in file order, e.g. gff CDS "g1" at 12..21,33..40
+// gffCDSLabel names a CDS (its rows) in messages: gff CDS, its name (gffFeatureName, or else its ID), and
+// the coordinates of its rows in file order, e.g. gff CDS "g1" at 12..21,33..40
 func gffCDSLabel(fs []gff.Feature) string {
 	label := "gff CDS"
-	if v := fs[0].Attributes["Name"]; len(v) > 0 {
-		label += " " + strconv.Quote(v[0])
+	if name := gffFeatureName(fs[0]); name != "" {
+		label += " " + strconv.Quote(name)
 	} else if v := fs[0].Attributes["ID"]; len(v) > 0 {
 		label += " " + strconv.Quote(v[0])
 	}
@@ -547,11 +550,30 @@ func codingPositions(pos []int, offset int, partial3 bool) ([]int, error) {
 	return coding, nil
 }
 
-// gffFeatureName is the name used to report a CDS: its Name attribute, or "" if it has none
-// (a CDS without a Name is not reported). Only the first segment of a multi-segment CDS is consulted.
+// gffFeatureName is the name used to report a CDS, as for GenBank (genbankCDSName): a CDS row's gene, or else
+// its locus_tag, or else its Name (in NCBI's GFF3, the protein accession); a mature_protein_region_of_CDS
+// row's Name. It is "" if there is none of them: such a CDS is not reported. Only the first row of a CDS in
+// several rows is consulted.
 func gffFeatureName(f gff.Feature) string {
-	if v := f.Attributes["Name"]; len(v) > 0 {
-		return v[0]
+	tags := []string{"gene", "locus_tag", "Name"}
+	if f.Type != "CDS" {
+		tags = tags[2:]
+	}
+	for _, tag := range tags {
+		if v := f.Attributes[tag]; len(v) > 0 && v[0] != "" {
+			return v[0]
+		}
+	}
+	return ""
+}
+
+// gffFeatureID is a CDS's unique identifier (Region.ID): its protein_id, or else its Name (in NCBI's GFF3,
+// the protein accession), or "" if it has neither
+func gffFeatureID(f gff.Feature) string {
+	for _, tag := range []string{"protein_id", "Name"} {
+		if v := f.Attributes[tag]; len(v) > 0 && v[0] != "" {
+			return v[0]
+		}
 	}
 	return ""
 }
@@ -586,6 +608,8 @@ func RegionsFromGenbank(gb genbank.Genbank, refLength int) ([]Region, []int, err
 		}
 	}
 
+	nameApart(cds)
+
 	// Get a slice of the intergenic regions
 	inter := codes(cds, refLength)
 
@@ -610,6 +634,7 @@ func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 
 	r := Region{
 		Name:        name,
+		ID:          f.Value("protein_id"),
 		Translation: f.Value("translation") + "*",
 	}
 
@@ -683,6 +708,47 @@ func genbankCDSName(f genbank.GenbankFeature) string {
 		}
 	}
 	return ""
+}
+
+// nameApart gives CDSs that share a name but start at different positions (or on different strands) their
+// unique identifiers (Region.ID) as their names, so that their changes, numbered from different first codons,
+// can be told apart; it says so on stderr. CDSs that share a name and a first codon number their residues
+// alike and keep the name. If the CDSs of a name don't all have different identifiers, they keep the name,
+// with a warning.
+func nameApart(cds []Region) {
+	type first struct{ pos, strand int }
+	starts := make(map[string][]first)
+	order := make([]string, 0)
+	for _, r := range cds {
+		f := first{r.Positions[0], r.Strand}
+		if _, ok := starts[r.Name]; !ok {
+			order = append(order, r.Name)
+		}
+		if !slices.Contains(starts[r.Name], f) {
+			starts[r.Name] = append(starts[r.Name], f)
+		}
+	}
+	for _, name := range order {
+		if len(starts[name]) < 2 {
+			continue
+		}
+		ids := make([]string, 0)
+		for _, r := range cds {
+			if r.Name == name {
+				ids = append(ids, r.ID)
+			}
+		}
+		if slices.Contains(ids, "") || len(slices.Compact(slices.Sorted(slices.Values(ids)))) < len(ids) {
+			io.WriteString(gfio.Stderr, "warning: CDSs named "+strconv.Quote(name)+" start at different positions, but have no unique protein IDs to tell them apart: their changes are all reported under "+strconv.Quote(name)+"\n")
+			continue
+		}
+		for i := range cds {
+			if cds[i].Name == name {
+				cds[i].Name = cds[i].ID
+			}
+		}
+		io.WriteString(gfio.Stderr, "info: CDSs named "+strconv.Quote(name)+" start at different positions, so their changes are reported under their protein IDs: "+strings.Join(ids, ", ")+"\n")
+	}
 }
 
 // codes returns the 1-based positions of a reference refLength bases long that none of the CDSs proteincoding

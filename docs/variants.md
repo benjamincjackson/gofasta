@@ -292,20 +292,38 @@ not protein-coding, so changes in it are reported as `nuc` (unless another CDS c
 ## GFF3
 
 Feature lines whose type (column 3) is `CDS` or `mature_protein_region_of_CDS` are CDSs; lines that share an `ID`
-are one CDS. A CDS is reported under its `Name=` attribute.
+are one CDS.
 
-A CDS without a `Name=` still counts as protein-coding, but its changes are not reported, neither as `aa` nor as
-`nuc`. So a `CDS` line can define a region as protein-coding (orf1ab in SARS-CoV-2, say) while the amino acid
+A `CDS` line is reported under its `gene=`, or, if it has none, its `locus_tag=`, or else its `Name=` (in NCBI's
+GFF3, the protein accession), as for GenBank, so NCBI's GenBank and GFF3 files for a genome give the same output. A
+`mature_protein_region_of_CDS` line is reported under its `Name=` only (NCBI's have none).
+
+A CDS without any of these still counts as protein-coding, but its changes are not reported, neither as `aa` nor
+as `nuc`. So a `CDS` line can define a region as protein-coding (orf1ab in SARS-CoV-2, say) while the amino acid
 changes are reported in its products, the `mature_protein_region_of_CDS` lines with `Name=` attributes ([see the
 example](../resources/sarscov2-reduced.gff)); a change in a base that only the unnamed line covers (the stop codon
-of a polyprotein whose named products do not include it, for example) is then not reported at all. Give such a line
-a `Name=` to have its changes reported.
-
-Other attributes such as `gene=` are not used, so with NCBI's GFF3 files, whose `Name=` is the protein accession,
-amino acid changes are reported as, for example, `aa:YP_009724390.1:D614G`: edit the `Name=` values, or use the
-GenBank file, to report gene names instead.
+of a polyprotein whose named products do not include it, for example) is then not reported at all.
 
 A `CDS` line marked as a pseudogene (`pseudo=true`, as in NCBI's files) is not protein-coding, as in GenBank.
+
+## CDSs that share a name
+
+Several CDSs can have the same name: the products of one gene that start at different codons (the large, middle
+and small envelope proteins of hepatitis B virus are all `S`), or copies of a gene in the two copies of a repeat
+(herpes simplex virus 1, mpox).
+
+CDSs that share a name but start at different positions number their residues from different codons, so they are
+reported under their protein accessions instead (the GenBank `/protein_id`; in GFF3, `protein_id=`, or else
+`Name=`), and a line on stderr says so:
+
+```
+gofasta variants: info: CDSs named "S" start at different positions, so their changes are reported under their protein IDs: YP_009173869.1, YP_009173870.1, YP_009173871.1
+```
+
+If they don't all have different accessions, they keep the name, with a warning.
+
+CDSs that share a name and start at the same codon number their residues alike (ORF1a and ORF1ab of SARS-CoV-2,
+both `ORF1ab` in some GenBank files), so they keep the name, and a change that both give is reported once.
 
 # How coding sequences are read
 

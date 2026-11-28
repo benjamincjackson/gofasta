@@ -74,6 +74,7 @@ var e2eCases = []e2eCase{
 	{name: "variants_reference_fasta_stdin", args: []string{"variants", "-q", "msa.fasta", "-r", "stdin"}, stdin: "ref.fasta"},
 	{name: "variants_reference_fasta_badrow", args: []string{"variants", "-q", "msa_badrow.fasta", "-r", "ref.fasta"}},
 	{name: "variants_reference_fasta_gb", args: []string{"variants", "-q", "msa.fasta", "-r", "ref.fasta", "-a", "ref.gb"}},
+	{name: "variants_gb_same_name", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref_samename.gb"}},
 	{name: "variants_reference_fasta_aligned", args: []string{"variants", "-q", "aligned.fasta", "-r", "ref.fasta", "-a", "ref.gb"}},
 	{name: "variants_reference_fasta_short_gb", args: []string{"variants", "-q", "msa.fasta", "-r", "ref_short.fasta", "-a", "ref.gb"}},
 	{name: "sam_variants_reference_fasta_short_gb", args: []string{"sam", "variants", "-s", "aln.sam", "-r", "ref_short.fasta", "-a", "ref.gb"}},

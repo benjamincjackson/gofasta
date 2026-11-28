@@ -2,10 +2,12 @@ package variants
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/virus-evolution/gofasta/internal/encoding"
+	"github.com/virus-evolution/gofasta/internal/gfio"
 )
 
 // annotateRegions runs GetVariantsPair on one pairwise alignment against the CDSs regions
@@ -87,6 +89,49 @@ func TestSameNameSameStartAggregate(t *testing.T) {
 	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n")[1:] {
 		if !strings.HasSuffix(line, ",0.500000000") {
 			t.Errorf("every change is in one of the two queries: got %q", line)
+		}
+	}
+}
+
+// CDSs that share a name but start at different positions are reported under their protein IDs, with a
+// note on stderr; CDSs that share a name and a first codon, or have no unique IDs, keep the name
+func TestNameApart(t *testing.T) {
+	cds := func(name, id string, first, strand int) Region {
+		return Region{Name: name, ID: id, Strand: strand, Positions: []int{first, first + 1, first + 2}}
+	}
+	for _, tc := range []struct {
+		name   string
+		in     []Region
+		want   []string
+		stderr string
+	}{
+		{"different starts", []Region{cds("S", "YP_1.1", 10, 1), cds("S", "YP_2.1", 40, 1), cds("X", "YP_3.1", 70, 1)},
+			[]string{"YP_1.1", "YP_2.1", "X"}, `info: CDSs named "S" start at different positions, so their changes are reported under their protein IDs: YP_1.1, YP_2.1`},
+		{"same start", []Region{cds("ORF1ab", "YP_1.1", 10, 1), cds("ORF1ab", "YP_2.1", 10, 1)},
+			[]string{"ORF1ab", "ORF1ab"}, ""},
+		{"same start, other strand", []Region{cds("g", "YP_1.1", 10, 1), cds("g", "YP_2.1", 10, -1)},
+			[]string{"YP_1.1", "YP_2.1"}, "info: "},
+		{"some share a start", []Region{cds("P", "YP_1.1", 10, 1), cds("P", "YP_2.1", 10, 1), cds("P", "YP_3.1", 31, 1)},
+			[]string{"YP_1.1", "YP_2.1", "YP_3.1"}, "info: "},
+		{"no ID", []Region{cds("S", "YP_1.1", 10, 1), cds("S", "", 40, 1)},
+			[]string{"S", "S"}, `warning: CDSs named "S" start at different positions, but have no unique protein IDs`},
+		{"the same ID", []Region{cds("S", "YP_1.1", 10, 1), cds("S", "YP_1.1", 40, 1)},
+			[]string{"S", "S"}, "warning: "},
+	} {
+		var stderr bytes.Buffer
+		old := gfio.Stderr
+		gfio.Stderr = &stderr
+		nameApart(tc.in)
+		gfio.Stderr = old
+		got := make([]string, len(tc.in))
+		for i, r := range tc.in {
+			got[i] = r.Name
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s: got names %q, want %q", tc.name, got, tc.want)
+		}
+		if (tc.stderr == "") != (stderr.Len() == 0) || !strings.Contains(stderr.String(), tc.stderr) {
+			t.Errorf("%s: got stderr %q, want it to contain %q", tc.name, stderr.String(), tc.stderr)
 		}
 	}
 }

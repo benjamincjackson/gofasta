@@ -85,8 +85,9 @@ updating:
   `updown list` and `variants` do, instead of `80TC`.
 - `gofasta snps` is gone: `variants` without an annotation does the same, faster, and also reports indels.
 - `variants` and `sam variants` report the amino acid changes from in-frame insertions and deletions, read more
-  of GenBank and GFF3 annotations (joins, partial and circular CDSs, translation tables), and can report only
-  some kinds of mutation (`--type`). `sam variants` works without an annotation.
+  of GenBank and GFF3 annotations (joins, partial and circular CDSs, translation tables), name CDSs in the same
+  way for both (so NCBI's GFF3 gives gene names rather than protein accessions), and can report only some kinds of
+  mutation (`--type`). `sam variants` works without an annotation.
 - The `sam` commands combine a query's primary and supplementary records by a fixed priority, with a warning
   where they disagree.
 - Every message on stderr starts with the command's name and `error:`, `warning:` or `info:`.

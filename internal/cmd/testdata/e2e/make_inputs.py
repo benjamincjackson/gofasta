@@ -92,6 +92,9 @@ def genbank(extra=(), seq=None):
 write("ref.gb", genbank())
 write("ref_tworecords.gb", genbank() + genbank())
 write("ref_locustag.gb", genbank().replace('/gene="geneB"', '/locus_tag="REF_002"'))  # reported under its /locus_tag
+# both CDSs named geneA, starting at different positions: reported under their /protein_id
+write("ref_samename.gb", genbank().replace('/gene="geneA"', '/gene="geneA"\n                     /protein_id="REF_A.1"')
+      .replace('/gene="geneB"', '/gene="geneA"\n                     /protein_id="REF_B.1"'))
 write("ref.gff", "\n".join([
     "##gff-version 3",
     "##sequence-region ref 1 120",

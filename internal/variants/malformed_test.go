@@ -61,15 +61,21 @@ func TestMalformedGFFCDSGivesError(t *testing.T) {
 	}
 }
 
-// A CDS is reported, under its Name, only if it has a Name attribute; gene= is not used.
+// A CDS row is reported under its gene, or else its locus_tag, or else its Name, as a GenBank CDS is; a
+// mature_protein_region_of_CDS row only under its Name. A CDS with none of them is not reported.
 func TestGFFCDSNaming(t *testing.T) {
-	for attrs, want := range map[string]string{
-		"ID=cds-YP_1.1;Name=YP_1.1;gene=OPG001": "YP_1.1",
-		"Name=S":                                "S",
-		"ID=x;gene=N":                           "",
-		"ID=x":                                  "",
+	for _, tc := range []struct{ typ, attrs, want string }{
+		{"CDS", "ID=cds-YP_1.1;Name=YP_1.1;gene=OPG001;locus_tag=MPXV-1", "OPG001"},
+		{"CDS", "ID=cds-YP_1.1;Name=YP_1.1;locus_tag=MPXV-1", "MPXV-1"},
+		{"CDS", "Name=S", "S"},
+		{"CDS", "ID=x;gene=N", "N"},
+		{"CDS", "ID=x;gene=;Name=S", "S"},
+		{"CDS", "ID=x", ""},
+		{"mature_protein_region_of_CDS", "ID=x;Name=nsp1;gene=ORF1ab", "nsp1"},
+		{"mature_protein_region_of_CDS", "ID=x;gene=ORF1ab;product=nsp1;protein_id=YP_2.1", ""},
 	} {
-		g, err := gff.ReadGFF(strings.NewReader("##gff-version 3\ns\t.\tCDS\t1\t9\t.\t+\t0\t" + attrs + "\n"))
+		attrs, want := tc.attrs, tc.want
+		g, err := gff.ReadGFF(strings.NewReader("##gff-version 3\ns\t.\t" + tc.typ + "\t1\t9\t.\t+\t0\t" + attrs + "\n"))
 		if err != nil {
 			t.Fatal(err)
 		}
