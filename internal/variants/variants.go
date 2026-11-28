@@ -848,8 +848,35 @@ func GetVariantsPair(dst []Variant, ref, query []byte, refBases, queryID string,
 		return cmp.Compare(a.Kind, b.Kind)
 	})
 
-	// there might be duplicates (adjacent, once sorted) if there was a snp in the region of a join()
-	return AnnoStructs{Queryname: queryID, Vs: slices.Compact(variants), Idx: idx}, nil
+	return AnnoStructs{Queryname: queryID, Vs: dropRepeats(variants), Idx: idx}, nil
+}
+
+// dropRepeats removes the changes that repeat an earlier one at the same position, keeping the rest in
+// order: the same change from a base that a join reads twice, or from two CDSs with the same name and first
+// codon. Changes are compared by value, their groups (Variant.Group) included.
+func dropRepeats(vs []Variant) []Variant {
+	out := vs[:0]
+	run := 0 // the start, in out, of the changes at the current position
+	for _, v := range vs {
+		if len(out) > 0 && (out[len(out)-1].Position != v.Position || out[len(out)-1].Kind != v.Kind) {
+			run = len(out)
+		}
+		if !slices.ContainsFunc(out[run:], func(w Variant) bool { return sameVariant(&w, &v) }) {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// sameVariant reports whether two changes are the same: equal in every field, with their groups equal by value
+func sameVariant(a, b *Variant) bool {
+	ga, gb := a.Group, b.Group
+	if (ga == nil) != (gb == nil) || (ga != nil && *ga != *gb) {
+		return false
+	}
+	x, y := *a, *b
+	x.Group, y.Group = nil, nil
+	return x == y
 }
 
 // FormatVariant returns a string representation of a single mutation, the format
