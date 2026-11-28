@@ -158,15 +158,11 @@ func getIndelAAsPair(dst []Variant, ref, query []byte, region Region, offsetRefC
 // at the first whose frame is not restored: its indels, and all those after it, are left alone (no amino acid
 // change is reported for them, and their codons are left to getAAsPair).
 func (c *indelCDS) windows() []indelWindow {
-	nCodons := len(c.refAA)
 	all := indelWindows(c.slots)
 	out := make([]indelWindow, 0, len(all))
 	for i := 0; i < len(all); i++ {
 		w := all[i]
-		if w.last >= nCodons {
-			continue
-		}
-		for c.shiftsFrame(w) && i+1 < len(all) && all[i+1].first-w.last <= restoreWithin && all[i+1].last < nCodons {
+		for c.shiftsFrame(w) && i+1 < len(all) && all[i+1].first-w.last <= restoreWithin {
 			i++
 			w.last = all[i].last
 		}
@@ -337,9 +333,14 @@ func (c *indelCDS) report(variants []Variant, w indelWindow) []Variant {
 	entry := func(j int, refAl, queAl string) Variant {
 		return Variant{Kind: KindAA, Feature: r.Name, RefAl: refAl, QueAl: queAl, Position: r.Positions[3*j], Codon: codonPositions(r, j), Residue: j + 1}
 	}
-	// residue firstChanged+i of the reference: changed to qChanged[i], or deleted if i >= len(qChanged)
-	reported := make(map[int]bool) // codon indices with a reported change (before any shift: the SNP notes)
 	paired := min(len(rChanged), len(qChanged))
+	shift := 0 // the codons a pure deletion moves by
+	if len(qChanged) == 0 && len(rChanged) > 0 {
+		_, shift = c.shiftRight(rChanged, firstChanged+len(rChanged), true)
+	}
+	// residue firstChanged+i of the reference: changed to qChanged[i], or deleted if i >= len(qChanged); reported
+	// marks the window's codons with a reported change, as placed before any shift (for the SNP notes)
+	reported := make([]bool, w.last-w.first+1)
 	newVariants := make([]Variant, 0)
 	for i := 0; i < len(rChanged); i++ {
 		j := firstChanged + i
@@ -351,11 +352,10 @@ func (c *indelCDS) report(variants []Variant, w indelWindow) []Variant {
 				continue
 			}
 		}
-		reported[j] = true
-		newVariants = append(newVariants, entry(j, string(rChanged[i]), que))
+		reported[j-w.first] = true
+		newVariants = append(newVariants, entry(j+shift, string(refAA[j+shift]), que))
 	}
-	switch {
-	case len(qChanged) > paired: // inserted residues, after residue after (a codon index)
+	if len(qChanged) > paired { // inserted residues, after residue after (a codon index)
 		ins, after := qChanged[paired:], firstChanged+paired-1
 		if len(rChanged) == 0 {
 			var steps int
@@ -365,13 +365,6 @@ func (c *indelCDS) report(variants []Variant, w indelWindow) []Variant {
 		if after >= 0 { // (an insertion before the first residue can't be numbered)
 			newVariants = append(newVariants, entry(after, "", ins))
 		}
-	case len(qChanged) == 0 && len(rChanged) > 0: // deleted residues only
-		if _, steps := c.shiftRight(rChanged, firstChanged+len(rChanged), true); steps > 0 {
-			newVariants = newVariants[:0]
-			for j := firstChanged + steps; j < firstChanged+steps+len(rChanged); j++ {
-				newVariants = append(newVariants, entry(j, string(refAA[j]), "-"))
-			}
-		}
 	}
 
 	notes := windowIndels(slots, w, r.Strand) // the nucleotide indels in the window, for --append-nuc
@@ -380,7 +373,7 @@ func (c *indelCDS) report(variants []Variant, w indelWindow) []Variant {
 		if !s.snp {
 			continue
 		}
-		if reported[k/3] {
+		if reported[k/3-w.first] {
 			notes = append(notes, "nuc:"+s.refBase+strconv.Itoa(s.refPos)+s.queBase)
 		} else {
 			variants = append(variants, Variant{Kind: KindNuc, RefAl: s.refBase, QueAl: s.queBase, Position: s.refPos})
