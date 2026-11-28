@@ -163,6 +163,11 @@ func TestIndelsAtTheEnds(t *testing.T) {
 		{"ACGTAC", "ACGT--", ""},     // and trailing gap
 		{"--ACGTAC", "----GTAC", ""}, // (other queries' insertion columns are not bases)
 		{"ACGTAC--", "ACGT----", ""},
+		// inserted bases end a deletion, so one next to them is reported even if the other side of the
+		// insertion runs to the end
+		{"GA-C", "G-T-", "del:2:1|ins:2:1"},
+		{"C-AG", "-T-G", "ins:1:1|del:2:1"},
+		{"GA-CG", "G-T-G", "del:2:1|ins:2:1|del:3:1"},
 	} {
 		ref, err := fasta.Record{Seq: tc.ref}.Encode()
 		if err != nil {

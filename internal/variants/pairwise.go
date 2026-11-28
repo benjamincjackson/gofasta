@@ -10,7 +10,8 @@ import (
 // getIndelsPair finds the insertions and deletions in query relative to ref (an aligned pair, encoded). An
 // insertion is reported at the reference base before it, a deletion at its first missing base; a deletion
 // at the start or end of the alignment, with no query base before or after it (the query's own leading or
-// trailing gaps), is not reported. Query bases before the reference's first base or after its last (an
+// trailing gaps), is not reported. Inserted bases end a deletion, so deletions either side of an insertion
+// are two. Query bases before the reference's first base or after its last (an
 // insertion there) make a deletion next to them part of the query's alignment, so it is reported. A
 // deletion's RefAl is the deleted bases, a substring of refBases (the reference's bases, from
 // ungappedBases); an insertion's QueAl is the inserted bases. The indels are appended to dst, which is
@@ -43,6 +44,13 @@ func getIndelsPair(dst []Variant, ref, query []byte, refBases string) []Variant 
 		if ref[pos] == 244 { // a gap in the reference: an insertion, if the query has a base here
 			if query[pos] != 244 {
 				if !insOpen {
+					// the inserted bases end an open deletion: the query has a base after it
+					if delOpen {
+						if delRefPos != 0 || delAfterBase {
+							variants = append(variants, Variant{Kind: KindDel, RefAl: refBases[delRefPos : delRefPos+delLength], Position: delRefPos + 1, Length: delLength})
+						}
+						delOpen = false
+					}
 					insRefPos, insLength, insCol, insOpen = refPos, 0, pos, true
 				}
 				insLength++
@@ -71,11 +79,8 @@ func getIndelsPair(dst []Variant, ref, query []byte, refBases string) []Variant 
 		refPos++
 	}
 
-	// an insertion at the end of the alignment is reported, and so is a deletion just before it (query bases
-	// follow it); a deletion at the end with no query base after it is not
-	if delOpen && insOpen && (delRefPos != 0 || delAfterBase) {
-		variants = append(variants, Variant{Kind: KindDel, RefAl: refBases[delRefPos : delRefPos+delLength], Position: delRefPos + 1, Length: delLength})
-	}
+	// an insertion at the end of the alignment is reported; a deletion at the end (with no query base after
+	// it) is not
 	if insOpen {
 		variants = append(variants, Variant{Kind: KindIns, QueAl: insertedBases(ref, query, insCol, len(ref), insLength), Position: insRefPos, Length: insLength})
 	}

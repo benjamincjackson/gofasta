@@ -115,7 +115,8 @@ genome that starts at a different point can) does cover the ends, so a deletion 
 A deletion or insertion is reported where the alignment puts it: `del:` and `ins:` positions are not moved
 (left-aligned, as in VCF, or normalised in any other way). In a run of repeated bases, where an indel could be
 placed in several equivalent ways, the position is the one the aligner chose, so the same indel aligned differently
-in two queries is reported at different positions.
+in two queries is reported at different positions. Inserted bases end a deletion, so deleted bases either side of
+an insertion are two deletions.
 
 Amino acid changes from in-frame indels are different: they are placed as far towards the C-terminus as possible
 (see [In-frame insertions and deletions](#in-frame-insertions-and-deletions)).
