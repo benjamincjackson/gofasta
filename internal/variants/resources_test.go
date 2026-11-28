@@ -50,8 +50,8 @@ func TestBundledAnnotations(t *testing.T) {
 	}
 	others := []string{"S", "ORF3a", "E", "M", "ORF6", "ORF7a", "ORF7b", "ORF8", "N", "ORF10"}
 	// T21553C, in pp1ab's stop codon, which no nsp covers: not reported with the hand-written nsps, whose
-	// polyproteins are unnamed CDS lines (protein-coding, not reported), nor with NCBI's annotation, whose stop
-	// codon is reported under the CDS
+	// polyproteins are unnamed CDS lines (protein-coding, their amino acid changes not reported); under the CDS
+	// with the others
 	stop := refRow[:21552] + "C" + refRow[21553:]
 	for _, tc := range []struct{ file, format, want string }{
 		{"NC_045512.2_nsps.gff3", "gff", ""},
@@ -61,6 +61,18 @@ func TestBundledAnnotations(t *testing.T) {
 		a, _ := load(tc.file, tc.format, fasta.EncodedRecord{})
 		if got := annotate(a, stop); got != tc.want {
 			t.Errorf("%s: T21553C is %q, want %q", tc.file, got, tc.want)
+		}
+	}
+
+	// A21554G, in the same stop codon but synonymous (TAA to TGA): nuc:, with every annotation, as a change
+	// that leaves the amino acid unchanged is in any CDS, named or not
+	synonymous := refRow[:21553] + "G" + refRow[21554:]
+	for _, tc := range []struct{ file, format string }{
+		{"NC_045512.2_nsps.gff3", "gff"}, {"NC_045512.2_ORF1a_ORF1b.gff3", "gff"}, {"NC_045512.2.gb", "gb"},
+	} {
+		a, _ := load(tc.file, tc.format, fasta.EncodedRecord{})
+		if got, want := annotate(a, synonymous), "nuc:A21554G"; got != want {
+			t.Errorf("%s: A21554G is %q, want %q", tc.file, got, want)
 		}
 	}
 
@@ -88,6 +100,9 @@ func TestBundledAnnotations(t *testing.T) {
 		}
 		var got []string
 		for _, r := range a.cds {
+			if r.Name == "" {
+				continue // an unnamed CDS line: coding, not reported
+			}
 			got = append(got, r.Name)
 		}
 		if !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(tc.want))) {

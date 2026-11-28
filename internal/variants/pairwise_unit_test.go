@@ -110,7 +110,7 @@ func TestGetAAsPair(t *testing.T) {
 
 	offsetRefCoord, _ := GetMSAOffsets(refSeq)
 
-	AAs := getAAsPair(nil, refSeq, queSeq, r, offsetRefCoord, nil)
+	AAs := getAAsPair(nil, refSeq, queSeq, r, offsetRefCoord, nil, nil)
 
 	desiredResultV := []Variant{
 		Variant{RefAl: "S", QueAl: "C", Position: 4, Codon: [3]int{4, 5, 6}, Kind: KindAA, SNPs: "nuc:C5G", Residue: 2, Feature: "nspX"},

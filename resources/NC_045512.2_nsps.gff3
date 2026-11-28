@@ -4,8 +4,9 @@
 # each numbered from its own start (as in Nextclade's SARS-CoV-2 "proteins" dataset), and nsp12 in two rows across
 # the ribosomal slip site; the other CDSs as in NCBI's annotation.
 # A hand-written annotation for gofasta: each CDS row is a protein to report, under its Name.
-# The polyproteins pp1ab (two rows across the slip site) and pp1a have no Name: they are not reported, but their
-# bases count as protein-coding, so that a change in a base no nsp covers (their stop codons) is not reported as nuc:.
+# The polyproteins pp1ab (two rows across the slip site) and pp1a have no Name: their amino acid changes are not
+# reported, but their bases count as protein-coding, so that a change in a base no nsp covers (their stop codons)
+# is reported only if it leaves the amino acid unchanged, as nuc:.
 NC_045512.2	hand-made	CDS	266	13468	.	+	0	ID=pp1ab
 NC_045512.2	hand-made	CDS	13468	21555	.	+	0	ID=pp1ab
 NC_045512.2	hand-made	CDS	266	13483	.	+	0	ID=pp1a

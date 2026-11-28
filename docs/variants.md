@@ -299,11 +299,12 @@ Feature lines whose type (column 3) is `CDS` are CDSs; lines that share an `ID` 
 A `CDS` line is reported under its `gene=`, or, if it has none, its `locus_tag=`, or else its `Name=` (in NCBI's
 GFF3, the protein accession), as for GenBank, so NCBI's GenBank and GFF3 files for a genome give the same output.
 
-A CDS without any of these still counts as protein-coding, but its changes are not reported under it, neither as
-`aa` nor as `nuc`. So a `CDS` line can define a region as protein-coding while the amino acid changes are reported
-in its products, its `mature_protein_region_of_CDS` lines (see [Proteins](#proteins)); a change in a base that
-only the unnamed line covers (the stop codon of a polyprotein whose products do not include it, for example) is
-then not reported at all.
+A CDS without any of these still counts as protein-coding, but its amino acid changes are not reported; a change
+in it that leaves the amino acid unchanged is reported as `nuc`, as in any CDS. So a `CDS` line can define a
+region as protein-coding while the amino acid changes are reported in its products, its
+`mature_protein_region_of_CDS` lines (see [Proteins](#proteins)); a change in a base that only the unnamed line
+covers (the stop codon of a polyprotein whose products do not include it, for example) is then reported only if
+it leaves the amino acid unchanged.
 
 A `CDS` line marked as a pseudogene (`pseudo=true`, as in NCBI's files) is not protein-coding, as in GenBank.
 
@@ -432,10 +433,10 @@ protein is a `CDS` line, named by its `Name=`:
 - a protein in several parts (across a frameshift, or spliced) is several `CDS` lines with the same `ID`;
 - leave out what you don't want reported: only `CDS` lines are proteins of their own, and a peptide line is only
   used inside one (see [Proteins](#proteins));
-- to have bases count as protein-coding without reporting changes under them, give them a `CDS` line with no name
-  (no `Name=`, `gene=` or `locus_tag=`): a change in a base that only such a line covers is not reported, neither
-  under a protein nor as `nuc:`. This keeps a polyprotein's bases coding while only its mature proteins are
-  reported;
+- to have bases count as protein-coding without reporting their amino acid changes, give them a `CDS` line with
+  no name (no `Name=`, `gene=` or `locus_tag=`): a change in a base that only such a line covers is reported only
+  if it leaves the amino acid unchanged, as `nuc:`, as in any CDS. This keeps a polyprotein's bases coding while
+  only its mature proteins are reported;
 - add the reference sequence in a `##FASTA` section so that `--reference` is not needed.
 
 Such a file is read like any other annotation: changes are reported at the lowest level it describes, which, if it
@@ -451,8 +452,9 @@ written from NCBI's NC_045512.2:
   reported under by default, under short names instead of NCBI's products (`RNA-dependent RNA polymerase`).
 
 Bases that no `CDS` line covers, named or not, are not coding, so changes there are reported as `nuc:`.
-`NC_045512.2_nsps.gff3` gives the two polyproteins, pp1ab and pp1a, `CDS` lines with no name, so that a change in
-their stop codons, which no nsp covers, is not reported as `nuc:`.
+`NC_045512.2_nsps.gff3` gives the two polyproteins, pp1ab and pp1a, `CDS` lines with no name, so that their stop
+codons, which no nsp covers, are coding: a change from TAA to TGA there is `nuc:A21554G`, as with NCBI's
+annotation, and one to an amino acid is not reported.
 
 # How coding sequences are read
 

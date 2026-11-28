@@ -28,7 +28,7 @@ import (
 
 // A Region is one CDS of the annotation
 type Region struct {
-	Name        string // the name changes in it are reported under ("" for a GFF CDS without one: not reported)
+	Name        string // the name changes in it are reported under ("" for a GFF CDS without one: see unreported)
 	ID          string // its unique identifier, if it has one (its protein accession), for CDSs that share a Name
 	Product     string // its product, for --protein-names id when it has no ID
 	Start       int    // the lowest of Positions
@@ -51,6 +51,10 @@ type Region struct {
 	// itself); both nil if every codon is reported under the CDS (see attachProteins and remap)
 	proteins      []protein
 	codonProteins [][]int32
+	// shared marks, for each codon, whether another CDS reads it identically, and followers gives, for each
+	// slot this CDS takes another's result for, its codon (see shareCodons); both nil if none is shared
+	shared    []sharedCodon
+	followers map[int32]int32
 }
 
 // A Variant is one change between the reference and a query: a nucleotide change, an amino acid change, an
@@ -339,8 +343,8 @@ func findReference(msaIn io.Reader, referenceID string) (fasta.EncodedRecord, er
 	}
 }
 
-// RegionsFromGFF returns the reported CDSs of a GFF3 annotation, sorted by start, and the positions of the
-// reference (refSeqDegapped) that no CDS covers, reported or not. CDS rows are CDSs; rows that share an ID are
+// RegionsFromGFF returns the CDSs of a GFF3 annotation, sorted by start (a CDS with no name and no peptides is
+// unreported: see Region.unreported), and the positions of the reference (refSeqDegapped) that no CDS covers. CDS rows are CDSs; rows that share an ID are
 // one CDS. Peptide rows (mature_protein_region_of_CDS, signal_peptide_region_of_CDS, propeptide_region_of_CDS)
 // are reported as the options say (see ProteinOptions); one that lies in no CDS is skipped with a warning. A
 // pseudogene's rows (pseudo=true) are left out, and a CDS that is not a whole number of codons is skipped with
@@ -366,15 +370,17 @@ func RegionsFromGFF(anno gff.GFF, refSeqDegapped string, opts ProteinOptions) ([
 	if err != nil {
 		return nil, nil, err
 	}
-	cds, all := finishRegions(tempcds, peps, opts)
+	cds := tempcds
+	finishRegions(cds, peps, opts)
 
 	// the positions that are not coding: those that no CDS covers, named or not
-	inter := codes(all, len(refSeqDegapped))
+	inter := codes(cds, len(refSeqDegapped))
 
 	// sort by start position
 	sort.SliceStable(cds, func(j, k int) bool {
 		return cds[j].Start < cds[k].Start
 	})
+	shareCodons(cds)
 
 	return cds, inter, nil
 }
@@ -577,8 +583,8 @@ func codingPositions(pos []int, offset int, partial3 bool) ([]int, error) {
 
 // gffFeatureName is the name used to report a CDS, as for GenBank (genbankCDSName): a CDS row's gene, or else
 // its locus_tag, or else its Name (in NCBI's GFF3, the protein accession); a mature_protein_region_of_CDS
-// row's Name. It is "" if there is none of them: such a CDS is not reported. Only the first row of a CDS in
-// several rows is consulted.
+// row's Name. It is "" if there is none of them: such a CDS's amino acid changes are not reported. Only the
+// first row of a CDS in several rows is consulted.
 func gffFeatureName(f gff.Feature) string {
 	tags := []string{"gene", "locus_tag", "Name"}
 	if f.Type != "CDS" {
@@ -639,10 +645,11 @@ func RegionsFromGenbank(gb genbank.Genbank, refLength int, opts ProteinOptions) 
 	if err != nil {
 		return nil, nil, err
 	}
-	cds, all := finishRegions(cds, peps, opts)
+	finishRegions(cds, peps, opts)
+	shareCodons(cds)
 
 	// Get a slice of the intergenic regions
-	inter := codes(all, refLength)
+	inter := codes(cds, refLength)
 
 	return cds, inter, nil
 }
@@ -931,17 +938,20 @@ func GetVariantsPair(dst []Variant, ref, query []byte, refBases, queryID string,
 	variants := getIndelsPair(dst[:0], ref, query, refBases)
 	indels := variants[:len(variants):len(variants)]
 	variants = getNucsPair(variants, ref, query, intregions, offsetRefCoord)
-	for k := range cdsregions {
-		r := &cdsregions[k]
+	// the codons that several CDSs read identically are worked out once, by their owner (see shareCodons)
+	var share codonShare
+	inSharingOrder(cdsregions, func(r *Region) {
 		from := len(variants)
 		var handled map[int]bool
 		if indelInSpan(indels, r.Start, r.Stop) {
 			variants, handled = getIndelAAsPair(variants, ref, query, *r, offsetRefCoord)
 		}
-		variants = getAAsPair(variants, ref, query, *r, offsetRefCoord, handled)
+		r.noteSkipped(handled, &share)
+		variants = getAAsPair(variants, ref, query, *r, offsetRefCoord, handled, &share)
+		variants = r.useShared(variants, handled, &share)
 		// under the CDS's proteins, at the lowest level
 		variants = r.remap(variants, from)
-	}
+	})
 
 	slices.SortStableFunc(variants, func(a, b Variant) int {
 		if c := cmp.Compare(a.Position, b.Position); c != 0 {
