@@ -61,8 +61,6 @@ Table of relationships
 
 // resultsStruct is one target as a neighbour of one query
 type resultsStruct struct {
-	qname    string // name of the query
-	qidx     int    // query's position in the input file
 	tname    string // name of the target
 	distance int    // snp distance between query and target
 	ambCount int    // number of non-ATGC characters in the target
