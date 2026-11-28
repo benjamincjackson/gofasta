@@ -1,0 +1,13 @@
+args: sam variants -s aln.sam -r ref.fasta -a ref_peptides.gb
+exit: 0
+--- stdout
+query	mutations
+s1	aa:pepA1:I2V|aa:geneB:M8I
+s2	del:31:3|aa:pepA2:V1-|ins:73:2
+s3	nuc:A60G|nuc:A100G
+s4	aa:geneB:L5P
+s7	nuc:T40C
+s8	aa:pepA2:T5N|aa:pepA2:5A|ins:44:3
+--- stderr
+gofasta sam variants: info: skipping unmapped read: s5
+gofasta sam variants: info: ignoring secondary mapping: s6

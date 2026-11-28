@@ -88,6 +88,10 @@ updating:
   of GenBank and GFF3 annotations (joins, partial and circular CDSs, translation tables), name CDSs in the same
   way for both (so NCBI's GFF3 gives gene names rather than protein accessions), and can report only some kinds of
   mutation (`--type`). `sam variants` works without an annotation.
+- Where the annotation cuts a CDS's product into smaller proteins (mature peptides, signal peptides), amino acid
+  changes are reported under them, numbered from their own start: under HIV-1's reverse transcriptase rather than
+  gag-pol, or SARS-CoV-2's RNA-dependent RNA polymerase rather than ORF1ab. `--protein-level cds` reports them
+  under the CDS, as v1.2.3 did, and `--protein-names id` names proteins by their protein IDs.
 - The `sam` commands combine a query's primary and supplementary records by a fixed priority, with a warning
   where they disagree.
 - Every message on stderr starts with the command's name and `error:`, `warning:` or `info:`.

@@ -17,9 +17,10 @@ import (
 // sequence from pairwise alignments in sam format. Genome annotations are
 // derived from a annotation file in genbank or gff version 3 format
 //
-// A query whose records can't be used is reported on stderr and skipped, unless strict, when it stops the run.
-// threads is the number of goroutines that process records (fewer than 1 means 1).
-func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSuffix string, out io.Writer, sep byte, start, end int, kinds variants.Kinds, aggregate bool, threshold float64, appendNuc, groupAA bool, threads int, strict bool) error {
+// proteins says how amino acid changes are reported under the annotation's proteins (see
+// variants.ProteinOptions). A query whose records can't be used is reported on stderr and skipped, unless
+// strict, when it stops the run. threads is the number of goroutines that process records (fewer than 1 means 1).
+func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSuffix string, proteins variants.ProteinOptions, out io.Writer, sep byte, start, end int, kinds variants.Kinds, aggregate bool, threshold float64, appendNuc, groupAA bool, threads int, strict bool) error {
 
 	var ref fasta.EncodedRecord
 	if refFromFile {
@@ -42,7 +43,7 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 		if !refFromFile {
 			return errors.New("without an annotation (--annotation, --genbank or --gff), give the reference with --reference")
 		}
-	} else if ref, cdsregions, intregions, err = variants.LoadAnnotation(annoIn, annoSuffix, ref); err != nil {
+	} else if ref, cdsregions, intregions, err = variants.LoadAnnotation(annoIn, annoSuffix, ref, proteins); err != nil {
 		return err
 	}
 

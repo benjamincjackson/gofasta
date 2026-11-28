@@ -56,7 +56,7 @@ func TestLoadAnnotation(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			ref, cds, _, err := LoadAnnotation(strings.NewReader(tc.anno), tc.format, tc.ref)
+			ref, cds, _, err := LoadAnnotation(strings.NewReader(tc.anno), tc.format, tc.ref, ProteinOptions{})
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("got error %v, want one containing %q", err, tc.wantErr)

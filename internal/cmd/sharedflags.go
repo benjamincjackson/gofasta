@@ -48,6 +48,14 @@ type variantsOutputOptions struct {
 	types      []string
 	appendNuc  bool
 	groupAA    bool
+	// proteinLevel and proteinNames are --protein-level and --protein-names (see variants.ProteinOptions)
+	proteinLevel, proteinNames string
+}
+
+// proteins is the choice of --protein-level and --protein-names (checkVariantsOutputFlags has checked them)
+func (o variantsOutputOptions) proteins() variants.ProteinOptions {
+	p, _ := variants.ParseProteinOptions(o.proteinLevel, o.proteinNames)
+	return p
 }
 
 // addVariantsOutputFlags adds the flags of variantsOutputOptions to c (variants and sam variants), bound to o
@@ -60,6 +68,8 @@ func addVariantsOutputFlags(c *cobra.Command, o *variantsOutputOptions) {
 	c.Flags().Float64Var(&o.threshold, "threshold", 0.0, "If --aggregate, only report mutations with a freq greater than or equal to this value")
 	c.Flags().BoolVar(&o.appendNuc, "append-nuc", false, "Report, in parentheses after each amino acid change, the nucleotide changes behind it (nuc:, del: or ins:)")
 	c.Flags().BoolVar(&o.groupAA, "group-aa", false, "Report the amino acid changes from one indel as one entry (aa:S:HV69-- instead of aa:S:H69-|aa:S:V70-)")
+	c.Flags().StringVar(&o.proteinLevel, "protein-level", "lowest", "Report each amino acid change under the smallest annotated protein that contains its codon (lowest: a mature or signal peptide or precursor, where the annotation has them, else the CDS), or under its CDS (cds)")
+	c.Flags().StringVar(&o.proteinNames, "protein-names", "annotation", "Name proteins as the annotation does (annotation: a CDS by its gene, a peptide by its product), or by their protein IDs (id)")
 	hideDefault(c, "start", "end")
 }
 
@@ -69,6 +79,7 @@ func checkVariantsOutputFlags(cmd *cobra.Command, csv bool) error {
 		floatAtLeast(cmd, 0, "threshold"),
 		startNotAfterEnd(cmd),
 		mutationKinds(cmd),
+		proteinFlags(cmd),
 		aminoAcidFlagsWithoutAnnotation(cmd),
 		tableFormat(cmd, csv),
 	)
@@ -148,6 +159,14 @@ func mutationKinds(cmd *cobra.Command) error {
 	return nil
 }
 
+// proteinFlags checks the values of --protein-level and --protein-names (see variants.ParseProteinOptions)
+func proteinFlags(cmd *cobra.Command) error {
+	level, _ := cmd.Flags().GetString("protein-level")
+	names, _ := cmd.Flags().GetString("protein-names")
+	_, err := variants.ParseProteinOptions(level, names)
+	return err
+}
+
 // annotationGiven reports whether one of the annotation flags (--annotation, --genbank, --gff) was given
 func annotationGiven(cmd *cobra.Command) bool {
 	return cmd.Flags().Changed("annotation") || cmd.Flags().Changed("genbank") || cmd.Flags().Changed("gff")
@@ -159,14 +178,15 @@ func kinds(types []string) variants.Kinds {
 	return k
 }
 
-// aminoAcidFlagsWithoutAnnotation writes a warning for each of --append-nuc and --group-aa given without an
-// annotation: they change how amino acid changes are written, and there are none without one. It is not an
+// aminoAcidFlagsWithoutAnnotation writes a warning for each of --append-nuc, --group-aa, --protein-level and
+// --protein-names given without an annotation: they change how amino acid changes are written, and there are
+// none without one. It is not an
 // error, as the output is still what was asked for otherwise.
 func aminoAcidFlagsWithoutAnnotation(cmd *cobra.Command) error {
 	if annotationGiven(cmd) {
 		return nil
 	}
-	for _, f := range []string{"append-nuc", "group-aa"} {
+	for _, f := range []string{"append-nuc", "group-aa", "protein-level", "protein-names"} {
 		if cmd.Flags().Changed(f) {
 			io.WriteString(gfio.Stderr, "warning: --"+f+" has no effect without an annotation (it changes how amino acid changes are written)\n")
 		}

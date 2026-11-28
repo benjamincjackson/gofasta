@@ -70,13 +70,13 @@ func runVariants(msa []byte, stdin bool, refID string, o fuzzOptions, threads in
 	var err error
 	switch {
 	case refIn == nil && annoIn == nil:
-		err = Variants(bytes.NewReader(msa), stdin, refID, nil, nil, "", &out, ',', o.start, o.end, AllKinds, o.aggregate, 0, o.appendNuc, o.groupAA, threads, false)
+		err = Variants(bytes.NewReader(msa), stdin, refID, nil, nil, "", ProteinOptions{}, &out, ',', o.start, o.end, AllKinds, o.aggregate, 0, o.appendNuc, o.groupAA, threads, false)
 	case refIn == nil:
-		err = Variants(bytes.NewReader(msa), stdin, refID, nil, annoIn, o.annoSuffix, &out, ',', o.start, o.end, AllKinds, o.aggregate, 0, o.appendNuc, o.groupAA, threads, false)
+		err = Variants(bytes.NewReader(msa), stdin, refID, nil, annoIn, o.annoSuffix, ProteinOptions{}, &out, ',', o.start, o.end, AllKinds, o.aggregate, 0, o.appendNuc, o.groupAA, threads, false)
 	case annoIn == nil:
-		err = Variants(bytes.NewReader(msa), stdin, refID, refIn, nil, "", &out, ',', o.start, o.end, AllKinds, o.aggregate, 0, o.appendNuc, o.groupAA, threads, false)
+		err = Variants(bytes.NewReader(msa), stdin, refID, refIn, nil, "", ProteinOptions{}, &out, ',', o.start, o.end, AllKinds, o.aggregate, 0, o.appendNuc, o.groupAA, threads, false)
 	default:
-		err = Variants(bytes.NewReader(msa), stdin, refID, refIn, annoIn, o.annoSuffix, &out, ',', o.start, o.end, AllKinds, o.aggregate, 0, o.appendNuc, o.groupAA, threads, false)
+		err = Variants(bytes.NewReader(msa), stdin, refID, refIn, annoIn, o.annoSuffix, ProteinOptions{}, &out, ',', o.start, o.end, AllKinds, o.aggregate, 0, o.appendNuc, o.groupAA, threads, false)
 	}
 	return out.String(), err
 }

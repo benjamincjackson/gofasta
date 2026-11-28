@@ -27,15 +27,15 @@ func TestMalformedGenbankCDSGivesError(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if _, _, err := RegionsFromGenbank(gb, 9); err == nil {
+		if _, _, err := RegionsFromGenbank(gb, 9, ProteinOptions{}); err == nil {
 			t.Errorf("%s: expected an error", name)
 		}
 	}
 	gb, _ := genbank.ReadGenBank(strings.NewReader(cds("1..9", good)))
-	if _, _, err := RegionsFromGenbank(gb, 9); err != nil {
+	if _, _, err := RegionsFromGenbank(gb, 9, ProteinOptions{}); err != nil {
 		t.Errorf("well-formed CDS: %v", err)
 	}
-	if _, _, err := RegionsFromGenbank(gb, -1); err == nil {
+	if _, _, err := RegionsFromGenbank(gb, -1, ProteinOptions{}); err == nil {
 		t.Errorf("negative reference length: expected an error")
 	}
 }
@@ -55,14 +55,15 @@ func TestMalformedGFFCDSGivesError(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if _, _, err := RegionsFromGFF(g, "ATGAAATAA"); err == nil {
+		if _, _, err := RegionsFromGFF(g, "ATGAAATAA", ProteinOptions{}); err == nil {
 			t.Errorf("%s: expected an error", name)
 		}
 	}
 }
 
 // A CDS row is reported under its gene, or else its locus_tag, or else its Name, as a GenBank CDS is; a
-// mature_protein_region_of_CDS row only under its Name. A CDS with none of them is not reported.
+// mature_protein_region_of_CDS row that lies in no CDS (a CDS of its own) under its Name, else its product,
+// else its protein_id. A CDS with none of them is not reported.
 func TestGFFCDSNaming(t *testing.T) {
 	for _, tc := range []struct{ typ, attrs, want string }{
 		{"CDS", "ID=cds-YP_1.1;Name=YP_1.1;gene=OPG001;locus_tag=MPXV-1", "OPG001"},
@@ -72,14 +73,16 @@ func TestGFFCDSNaming(t *testing.T) {
 		{"CDS", "ID=x;gene=;Name=S", "S"},
 		{"CDS", "ID=x", ""},
 		{"mature_protein_region_of_CDS", "ID=x;Name=nsp1;gene=ORF1ab", "nsp1"},
-		{"mature_protein_region_of_CDS", "ID=x;gene=ORF1ab;product=nsp1;protein_id=YP_2.1", ""},
+		{"mature_protein_region_of_CDS", "ID=x;gene=ORF1ab;product=nsp1;protein_id=YP_2.1", "nsp1"},
+		{"mature_protein_region_of_CDS", "ID=x;gene=ORF1ab;protein_id=YP_2.1", "YP_2.1"},
+		{"mature_protein_region_of_CDS", "ID=x;gene=ORF1ab", ""},
 	} {
 		attrs, want := tc.attrs, tc.want
 		g, err := gff.ReadGFF(strings.NewReader("##gff-version 3\ns\t.\t" + tc.typ + "\t1\t9\t.\t+\t0\t" + attrs + "\n"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		cds, _, err := RegionsFromGFF(g, "atgaaataa")
+		cds, _, err := RegionsFromGFF(g, "atgaaataa", ProteinOptions{})
 		if err != nil {
 			t.Fatalf("%s: %v", attrs, err)
 		}
@@ -114,7 +117,7 @@ func TestCDSErrorsNameTheCDS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := RegionsFromGenbank(gb, 9); err == nil || err.Error() != tc.want {
+		if _, _, err := RegionsFromGenbank(gb, 9, ProteinOptions{}); err == nil || err.Error() != tc.want {
 			t.Errorf("got error %v, want %s", err, tc.want)
 		}
 	}
@@ -127,7 +130,7 @@ func TestCDSErrorsNameTheCDS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := RegionsFromGFF(g, "ATGAAATAA"); err == nil || err.Error() != tc.want {
+		if _, _, err := RegionsFromGFF(g, "ATGAAATAA", ProteinOptions{}); err == nil || err.Error() != tc.want {
 			t.Errorf("got error %v, want %s", err, tc.want)
 		}
 	}
@@ -144,7 +147,7 @@ func TestGenbankCDSNotWholeCodonsIsSkipped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cds, inter, err := RegionsFromGenbank(gb, 18)
+	cds, inter, err := RegionsFromGenbank(gb, 18, ProteinOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +177,7 @@ func TestGenbankCDSNaming(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cds, _, err := RegionsFromGenbank(gb, 9)
+		cds, _, err := RegionsFromGenbank(gb, 9, ProteinOptions{})
 		if err != nil {
 			t.Fatalf("%q: %v", quals, err)
 		}
@@ -197,7 +200,7 @@ func TestGenbankPseudogeneCDSIsSkipped(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cds, inter, err := RegionsFromGenbank(gb, 18)
+		cds, inter, err := RegionsFromGenbank(gb, 18, ProteinOptions{})
 		if err != nil {
 			t.Fatalf("%s: %v", pseudo, err)
 		}
@@ -205,7 +208,7 @@ func TestGenbankPseudogeneCDSIsSkipped(t *testing.T) {
 			t.Errorf("%s: got %v and non-coding positions %v, want only a and 10..18", pseudo, cds, inter)
 		}
 		notPseudo, _ := genbank.ReadGenBank(strings.NewReader(strings.Replace(in, pseudo+"\n", "", 1)))
-		if _, _, err := RegionsFromGenbank(notPseudo, 18); err == nil {
+		if _, _, err := RegionsFromGenbank(notPseudo, 18, ProteinOptions{}); err == nil {
 			t.Errorf("%s removed: want an error, got none", pseudo)
 		}
 	}
@@ -229,7 +232,7 @@ func TestGFFPseudogeneCDSIsNotCoding(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, inter, err := RegionsFromGFF(g, "ATGAAATAAATGAAATAA")
+		_, inter, err := RegionsFromGFF(g, "ATGAAATAAATGAAATAA", ProteinOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}

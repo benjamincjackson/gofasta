@@ -93,8 +93,8 @@ func TestSameNameSameStartAggregate(t *testing.T) {
 	}
 }
 
-// CDSs that share a name but start at different positions are reported under their protein IDs, with a
-// note on stderr; CDSs that share a name and a first codon, or have no unique IDs, keep the name
+// Proteins that share a name but start at different positions are reported under their protein IDs, with a
+// note on stderr; proteins that share a name and a first codon, or have no unique IDs, keep the name
 func TestNameApart(t *testing.T) {
 	cds := func(name, id string, first, strand int) Region {
 		return Region{Name: name, ID: id, Strand: strand, Positions: []int{first, first + 1, first + 2}}
@@ -106,7 +106,7 @@ func TestNameApart(t *testing.T) {
 		stderr string
 	}{
 		{"different starts", []Region{cds("S", "YP_1.1", 10, 1), cds("S", "YP_2.1", 40, 1), cds("X", "YP_3.1", 70, 1)},
-			[]string{"YP_1.1", "YP_2.1", "X"}, `info: CDSs named "S" start at different positions, so their changes are reported under their protein IDs: YP_1.1, YP_2.1`},
+			[]string{"YP_1.1", "YP_2.1", "X"}, `info: proteins named "S" start at different positions, so their changes are reported under their protein IDs: YP_1.1, YP_2.1`},
 		{"same start", []Region{cds("ORF1ab", "YP_1.1", 10, 1), cds("ORF1ab", "YP_2.1", 10, 1)},
 			[]string{"ORF1ab", "ORF1ab"}, ""},
 		{"same start, other strand", []Region{cds("g", "YP_1.1", 10, 1), cds("g", "YP_2.1", 10, -1)},
@@ -114,14 +114,18 @@ func TestNameApart(t *testing.T) {
 		{"some share a start", []Region{cds("P", "YP_1.1", 10, 1), cds("P", "YP_2.1", 10, 1), cds("P", "YP_3.1", 31, 1)},
 			[]string{"YP_1.1", "YP_2.1", "YP_3.1"}, "info: "},
 		{"no ID", []Region{cds("S", "YP_1.1", 10, 1), cds("S", "", 40, 1)},
-			[]string{"S", "S"}, `warning: CDSs named "S" start at different positions, but have no unique protein IDs`},
+			[]string{"S", "S"}, `warning: proteins named "S" start at different positions, but have no unique protein IDs`},
 		{"the same ID", []Region{cds("S", "YP_1.1", 10, 1), cds("S", "YP_1.1", 40, 1)},
 			[]string{"S", "S"}, "warning: "},
 	} {
 		var stderr bytes.Buffer
 		old := gfio.Stderr
 		gfio.Stderr = &stderr
-		nameApart(tc.in)
+		items := make([]nameItem, len(tc.in))
+		for i := range tc.in {
+			items[i] = nameItem{&tc.in[i].Name, tc.in[i].ID, tc.in[i].Positions[0], tc.in[i].Strand}
+		}
+		nameApart(items)
 		gfio.Stderr = old
 		got := make([]string, len(tc.in))
 		for i, r := range tc.in {

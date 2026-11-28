@@ -76,7 +76,7 @@ func genbankRegions(t *testing.T, text string, refLen int) ([]Region, []int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cds, intergenic, err := RegionsFromGenbank(gb, refLen)
+	cds, intergenic, err := RegionsFromGenbank(gb, refLen, ProteinOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func gffRegions(t *testing.T, rows string, seq string) ([]Region, []int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cds, intergenic, err := RegionsFromGFF(g, seq)
+	cds, intergenic, err := RegionsFromGFF(g, seq, ProteinOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -395,7 +395,7 @@ func TestGFFCDSAcrossTheOrigin(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := RegionsFromGFF(g, seq); err == nil {
+		if _, _, err := RegionsFromGFF(g, seq, ProteinOptions{}); err == nil {
 			t.Errorf("%s: want an error, got none", name)
 		}
 	}

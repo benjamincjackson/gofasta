@@ -20,7 +20,7 @@ func TestGetRegionsGenbank(t *testing.T) {
 		t.Error(err)
 	}
 
-	cdsregions, intregions, err := RegionsFromGenbank(gb, 23)
+	cdsregions, intregions, err := RegionsFromGenbank(gb, 23, ProteinOptions{})
 	if err != nil {
 		t.Error(err)
 	}
@@ -48,7 +48,7 @@ func TestGetRegionsGFF(t *testing.T) {
 		t.Error(err)
 	}
 
-	cdsregions, intregions, err := RegionsFromGFF(GFF, GFF.FASTA["somefakething"].Seq)
+	cdsregions, intregions, err := RegionsFromGFF(GFF, GFF.FASTA["somefakething"].Seq, ProteinOptions{})
 	if err != nil {
 		t.Error(err)
 	}
@@ -74,7 +74,7 @@ func TestGetRegionsGFF(t *testing.T) {
 		t.Error(err)
 	}
 
-	cdsregions, intregions, err = RegionsFromGFF(GFF, GFF.FASTA["somefakething"].Seq)
+	cdsregions, intregions, err = RegionsFromGFF(GFF, GFF.FASTA["somefakething"].Seq, ProteinOptions{})
 	if err != nil {
 		t.Error(err)
 	}
@@ -195,7 +195,7 @@ ACGTAATGATGAG-TAG-TAAA-T
 	refToMSA, _ := GetMSAOffsets(ref.Seq)
 	refLenDegapped := len(ref.Decode().Degap().Seq)
 
-	cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped)
+	cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped, ProteinOptions{})
 	if err != nil {
 		t.Error(err)
 	}
@@ -290,7 +290,7 @@ ACGTAATGATGAG-TAG-TAAA-T
 	refToMSA, _ := GetMSAOffsets(ref.Seq)
 	refLenDegapped := len(ref.Decode().Degap().Seq)
 
-	cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped)
+	cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped, ProteinOptions{})
 	if err != nil {
 		t.Error(err)
 	}

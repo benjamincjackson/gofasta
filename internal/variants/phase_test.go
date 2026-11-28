@@ -21,7 +21,7 @@ func regionsFromGFFRows(t *testing.T, rows ...string) ([]Region, []int, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return RegionsFromGFF(anno, phaseTestRef)
+	return RegionsFromGFF(anno, phaseTestRef, ProteinOptions{})
 }
 
 // A CDS with phase 2 is translated from its third base, and the partial codon at its 3' end is left out.
@@ -36,7 +36,7 @@ func TestGFFPhaseIsApplied(t *testing.T) {
 	msa := []byte(">q\nGGGGCTCAACCCATTTTTTT\n")
 
 	out := new(bytes.Buffer)
-	err := Variants(bytes.NewReader(msa), false, "", nil, bytes.NewReader(gffText), "gff", out, ',', -1, -1, AllKinds, false, 0.0, false, false, 1, true)
+	err := Variants(bytes.NewReader(msa), false, "", nil, bytes.NewReader(gffText), "gff", ProteinOptions{}, out, ',', -1, -1, AllKinds, false, 0.0, false, false, 1, true)
 	if err != nil {
 		t.Fatal(err)
 	}

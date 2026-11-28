@@ -30,6 +30,7 @@ import (
 type Region struct {
 	Name        string // the name changes in it are reported under ("" for a GFF CDS without one: not reported)
 	ID          string // its unique identifier, if it has one (its protein accession), for CDSs that share a Name
+	Product     string // its product, for --protein-names id when it has no ID
 	Start       int    // the lowest of Positions
 	Stop        int    // the highest of Positions
 	Translation string // the reference's residues: GenBank's /translation with '*' added, or the GFF CDS translated
@@ -45,6 +46,11 @@ type Region struct {
 	// Partial5 is true for a CDS whose 5' end is not in the annotation (GenBank "<" or ">" there, GFF
 	// start_range or end_range): its first codon is not a start codon, so the start-codon rules do not apply
 	Partial5 bool
+	// proteins are the peptides of the CDS that its codons are reported under at the lowest level, and
+	// codonProteins, for each codon (0-based), the indices in proteins of those that report it (none: the CDS
+	// itself); both nil if every codon is reported under the CDS (see attachProteins and remap)
+	proteins      []protein
+	codonProteins [][]int32
 }
 
 // A Variant is one change between the reference and a query: a nucleotide change, an amino acid change, an
@@ -94,11 +100,11 @@ type AnnoStructs struct {
 // relative to a reference sequence: the record refID in the alignment, else the one record of refIn (if
 // not nil), else the sequence in the annotation. annoSuffix is the annotation's format, "gb" or "gff", or
 // "" for no annotation, when only nucleotide changes, deletions and insertions are reported (and a
-// reference must be given). A record that can't be processed (an invalid character, or a different
+// reference must be given); proteins says how amino acid changes are reported under the annotation's proteins. A record that can't be processed (an invalid character, or a different
 // width from the reference) is reported on stderr and skipped, unless strict, when it stops the run with
 // an error.
 // threads is the number of goroutines that process records (fewer than 1 means 1).
-func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn io.Reader, annoSuffix string, out io.Writer, sep byte, start int, end int, kinds Kinds, aggregate bool, threshold float64, appendNuc, groupAA bool, threads int, strict bool) error {
+func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn io.Reader, annoSuffix string, proteins ProteinOptions, out io.Writer, sep byte, start int, end int, kinds Kinds, aggregate bool, threshold float64, appendNuc, groupAA bool, threads int, strict bool) error {
 
 	var (
 		ref fasta.EncodedRecord
@@ -168,7 +174,7 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 			return errors.New("no reference sequence: give --reference, --reference-id or an annotation that contains the reference sequence")
 		}
 	} else {
-		ref, cdsregions, intregions, err = LoadAnnotation(annoIn, annoSuffix, ref)
+		ref, cdsregions, intregions, err = LoadAnnotation(annoIn, annoSuffix, ref, proteins)
 		if err != nil {
 			return err
 		}
@@ -231,11 +237,11 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 }
 
 // LoadAnnotation reads an annotation in format "gb" (GenBank) or "gff" (GFF3) and returns the reference
-// sequence and the annotation's CDS and intergenic regions. The reference is ref, unless ref has no
+// sequence and the annotation's CDS and intergenic regions, with its proteins as opts says. The reference is ref, unless ref has no
 // sequence, when it is the annotation's own sequence (with a note on stderr). Without its gaps, the
 // reference must be as long as the annotation's sequence and as its ##sequence-region, where the
 // annotation has them.
-func LoadAnnotation(annoIn io.Reader, format string, ref fasta.EncodedRecord) (fasta.EncodedRecord, []Region, []int, error) {
+func LoadAnnotation(annoIn io.Reader, format string, ref fasta.EncodedRecord, opts ProteinOptions) (fasta.EncodedRecord, []Region, []int, error) {
 	fail := func(err error) (fasta.EncodedRecord, []Region, []int, error) {
 		return fasta.EncodedRecord{}, nil, nil, err
 	}
@@ -255,7 +261,7 @@ func LoadAnnotation(annoIn io.Reader, format string, ref fasta.EncodedRecord) (f
 		if refLenDegapped != len(gb.ORIGIN) {
 			return fail(errors.New("the degapped reference sequence (" + ref.ID + ", " + strconv.Itoa(refLenDegapped) + " bases) is not the same length as the genbank annotation's sequence (" + strconv.Itoa(len(gb.ORIGIN)) + " bases)"))
 		}
-		cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped)
+		cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped, opts)
 		if err != nil {
 			return fail(err)
 		}
@@ -295,7 +301,7 @@ func LoadAnnotation(annoIn io.Reader, format string, ref fasta.EncodedRecord) (f
 				return fail(errors.New("the degapped reference sequence (" + ref.ID + ") is not the same length as the gff annotation"))
 			}
 		}
-		cdsregions, intregions, err := RegionsFromGFF(gff, refSeqDegapped)
+		cdsregions, intregions, err := RegionsFromGFF(gff, refSeqDegapped, opts)
 		if err != nil {
 			return fail(err)
 		}
@@ -333,22 +339,67 @@ func findReference(msaIn io.Reader, referenceID string) (fasta.EncodedRecord, er
 	}
 }
 
-// RegionsFromGFF returns the named CDSs of a GFF3 annotation, sorted by start, and the positions of the
-// reference (refSeqDegapped) that no CDS covers, named or not. CDS and mature_protein_region_of_CDS rows are
-// CDSs; rows that share an ID are one CDS. A pseudogene's rows (pseudo=true) are left out, and a CDS that is not
-// a whole number of codons is skipped with a warning.
-func RegionsFromGFF(anno gff.GFF, refSeqDegapped string) ([]Region, []int, error) {
+// RegionsFromGFF returns the reported CDSs of a GFF3 annotation, sorted by start, and the positions of the
+// reference (refSeqDegapped) that no CDS covers, reported or not. CDS rows are CDSs; rows that share an ID are
+// one CDS. Peptide rows (mature_protein_region_of_CDS, signal_peptide_region_of_CDS, propeptide_region_of_CDS)
+// are reported as the options say (see ProteinOptions); one that lies in no CDS is a CDS of its own. A
+// pseudogene's rows (pseudo=true) are left out, and a CDS that is not a whole number of codons is skipped with
+// a warning.
+func RegionsFromGFF(anno gff.GFF, refSeqDegapped string, opts ProteinOptions) ([]Region, []int, error) {
+	cdsGroups := gffGroups(anno, func(t string) bool { return t == "CDS" })
+	pepGroups := gffGroups(anno, func(t string) bool { return slices.Contains(gffPeptideTypes, t) })
 
-	// rows sharing an ID are one CDS, a row without an ID is a CDS by itself; CDSs are kept in order of
-	// their first row, so that CDSs with the same start are reported in file order
+	circular := gffIsCircular(anno)
+	tempcds := make([]Region, 0)
+	for _, fs := range cdsGroups {
+		r, err := CDSRegionfromGFF(fs, refSeqDegapped, circular)
+		if errors.Is(err, errNotWholeCodons) {
+			skipCDS(err)
+			continue
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		tempcds = append(tempcds, r)
+	}
+	peps, err := gffPeptides(pepGroups, refSeqDegapped, circular, opts.Names)
+	if err != nil {
+		return nil, nil, err
+	}
+	// a peptide that lies in no CDS is a CDS of its own, under its own name
+	asCDS := func(p peptide) (Region, error) {
+		r, err := CDSRegionfromGFF(p.gffRows, refSeqDegapped, circular)
+		r.Name, r.ID = p.name, p.id
+		return r, err
+	}
+	cds, all, err := finishRegions(tempcds, peps, opts, asCDS)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	// the positions that are not coding: those that no CDS covers, named or not
+	inter := codes(all, len(refSeqDegapped))
+
+	// sort by start position
+	sort.SliceStable(cds, func(j, k int) bool {
+		return cds[j].Start < cds[k].Start
+	})
+
+	return cds, inter, nil
+}
+
+// gffGroups returns the rows of a GFF3 annotation whose type is one that keep says to keep, grouped: rows
+// that share an ID are one group, a row without an ID is a group by itself; groups are in order of their
+// first row, so that CDSs with the same start are reported in file order. A pseudogene's rows (pseudo=true,
+// as NCBI's GFF3 marks them) are left out: changes there are reported as if they were not annotated, as for
+// a GenBank /pseudo CDS.
+func gffGroups(anno gff.GFF, keep func(string) bool) [][]gff.Feature {
 	groups := make([][]gff.Feature, 0)
 	groupOfID := make(map[string]int)
 	for _, f := range anno.Features {
-		if !(f.Type == "CDS" || f.Type == "mature_protein_region_of_CDS") {
+		if !keep(f.Type) {
 			continue
 		}
-		// a pseudogene's CDS rows (pseudo=true, as NCBI's GFF3 marks them) are not protein-coding: changes
-		// there are reported as if they were not annotated, as for a GenBank /pseudo CDS
 		if v := f.Attributes["pseudo"]; len(v) > 0 && strings.EqualFold(v[0], "true") {
 			continue
 		}
@@ -364,40 +415,7 @@ func RegionsFromGFF(anno gff.GFF, refSeqDegapped string) ([]Region, []int, error
 		groupOfID[id[0]] = len(groups)
 		groups = append(groups, []gff.Feature{f})
 	}
-
-	circular := gffIsCircular(anno)
-	tempcds := make([]Region, 0)
-	for _, fs := range groups {
-		r, err := CDSRegionfromGFF(fs, refSeqDegapped, circular)
-		if errors.Is(err, errNotWholeCodons) {
-			skipCDS(err)
-			continue
-		}
-		if err != nil {
-			return nil, nil, err
-		}
-		tempcds = append(tempcds, r)
-	}
-
-	// get a slide of positions that are not coding based on everything above
-	inter := codes(tempcds, len(refSeqDegapped))
-
-	// then make the final coding regions based on what has a name
-	cds := make([]Region, 0)
-	for _, r := range tempcds {
-		if r.Name == "" {
-			continue
-		}
-		cds = append(cds, r)
-	}
-	nameApart(cds)
-
-	// sort by start position
-	sort.SliceStable(cds, func(j, k int) bool {
-		return cds[j].Start < cds[k].Start
-	})
-
-	return cds, inter, nil
+	return groups
 }
 
 // CDSRegionfromGFF makes the Region of the CDS whose rows are fs. On a circular sequence (circular), a row
@@ -407,52 +425,22 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string, circular bool) (R
 	r := Region{}
 	r.Name = gffFeatureName(fs[0])
 	r.ID = gffFeatureID(fs[0])
+	if v := fs[0].Attributes["product"]; len(v) > 0 {
+		r.Product = v[0]
+	}
 	label := gffCDSLabel(fs)
-	n := len(refSeqDegapped)
-	maxEnd := n
-	if circular {
-		maxEnd = 2 * n
+	pos, strand, err := gffPositions(fs, label, len(refSeqDegapped), circular)
+	if err != nil {
+		return r, err
 	}
-	// every feature must lie within the reference (start on it, end at most once round a circular one)
-	for _, f := range fs {
-		if f.Start < 1 || f.End < f.Start || f.Start > n || f.End > maxEnd {
-			return r, errors.New(label + ": not within the reference sequence (length " + strconv.Itoa(n) + ")")
-		}
-	}
-	wrap := func(i int) int { return (i-1)%n + 1 }
-	// the segments in coordinate order, whatever their order in the file (NCBI writes a minus-strand CDS's
-	// 5' segment first); then the positions in 5' to 3' order, and the phase of the 5' segment (the first
-	// on the plus strand, the last on the minus strand); the phases of the other segments are not used
+	r.Strand = strand
+	// the phase of the 5' segment (the first on the plus strand, the last on the minus strand); the phases of
+	// the other segments are not used
 	fs = slices.Clone(fs)
 	slices.SortStableFunc(fs, func(a, b gff.Feature) int { return cmp.Compare(a.Start, b.Start) })
-	pos := make([]int, 0)
-	var phase int
-	switch fs[0].Strand {
-	case "+":
-		for _, f := range fs {
-			if f.Strand != "+" {
-				return r, errors.New(label + ": its rows are on different strands")
-			}
-			for i := f.Start; i <= f.End; i++ {
-				pos = append(pos, wrap(i))
-			}
-		}
-		r.Strand = 1
-		phase = fs[0].Phase
-	case "-":
-		for j := len(fs) - 1; j >= 0; j-- {
-			f := fs[j]
-			if f.Strand != "-" {
-				return r, errors.New(label + ": its rows are on different strands")
-			}
-			for i := f.End; i >= f.Start; i-- {
-				pos = append(pos, wrap(i))
-			}
-		}
-		r.Strand = -1
+	phase := fs[0].Phase
+	if strand == -1 {
 		phase = fs[len(fs)-1].Phase
-	default:
-		return r, errors.New(label + ": its strand must be + or -, got \"" + fs[0].Strand + "\"")
 	}
 
 	// partial ends (NCBI's GFF3: start_range on the row with the lowest start, end_range on the one with the
@@ -471,7 +459,6 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string, circular bool) (R
 	if r.Strand == -1 {
 		partial3, r.Partial5 = low, high
 	}
-	var err error
 	r.Positions, err = codingPositions(pos, phase, partial3)
 	if err != nil {
 		return r, fmt.Errorf("%s: %w", label, err)
@@ -494,6 +481,53 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string, circular bool) (R
 	}
 
 	return r, nil
+}
+
+// gffPositions returns the positions of a feature in the rows fs (one or several), 5' to 3', and its strand (1
+// or -1); label names it in errors. On a circular sequence (circular), a row that crosses the origin ends past
+// the sequence's end (GFF3: its end plus the sequence's length, n), and its positions after the last base
+// continue from the first.
+func gffPositions(fs []gff.Feature, label string, n int, circular bool) ([]int, int, error) {
+	maxEnd := n
+	if circular {
+		maxEnd = 2 * n
+	}
+	// every feature must lie within the reference (start on it, end at most once round a circular one)
+	for _, f := range fs {
+		if f.Start < 1 || f.End < f.Start || f.Start > n || f.End > maxEnd {
+			return nil, 0, errors.New(label + ": not within the reference sequence (length " + strconv.Itoa(n) + ")")
+		}
+	}
+	wrap := func(i int) int { return (i-1)%n + 1 }
+	// the segments in coordinate order, whatever their order in the file (NCBI writes a minus-strand CDS's
+	// 5' segment first); then the positions in 5' to 3' order
+	fs = slices.Clone(fs)
+	slices.SortStableFunc(fs, func(a, b gff.Feature) int { return cmp.Compare(a.Start, b.Start) })
+	pos := make([]int, 0)
+	switch fs[0].Strand {
+	case "+":
+		for _, f := range fs {
+			if f.Strand != "+" {
+				return nil, 0, errors.New(label + ": its rows are on different strands")
+			}
+			for i := f.Start; i <= f.End; i++ {
+				pos = append(pos, wrap(i))
+			}
+		}
+		return pos, 1, nil
+	case "-":
+		for j := len(fs) - 1; j >= 0; j-- {
+			f := fs[j]
+			if f.Strand != "-" {
+				return nil, 0, errors.New(label + ": its rows are on different strands")
+			}
+			for i := f.End; i >= f.Start; i-- {
+				pos = append(pos, wrap(i))
+			}
+		}
+		return pos, -1, nil
+	}
+	return nil, 0, errors.New(label + ": its strand must be + or -, got \"" + fs[0].Strand + "\"")
 }
 
 // gffIsCircular reports whether the annotation's sequence is circular: a feature (NCBI: its region) has
@@ -579,9 +613,11 @@ func gffFeatureID(f gff.Feature) string {
 }
 
 // RegionsFromGenbank returns the CDSs of a GenBank record, in file order, and the positions of the reference
-// (refLength bases long) that no CDS covers. A pseudogene's CDS (/pseudo or /pseudogene) is left out, a CDS that
-// is not a whole number of codons is skipped with a warning, and one outside the reference is an error.
-func RegionsFromGenbank(gb genbank.Genbank, refLength int) ([]Region, []int, error) {
+// (refLength bases long) that no CDS covers. Its peptides (mat_peptide, sig_peptide, proprotein) are reported
+// as the options say (see ProteinOptions); one that lies in no CDS is skipped with a warning. A pseudogene's
+// CDS (/pseudo or /pseudogene) is left out, a CDS that is not a whole number of codons is skipped with a
+// warning, and one outside the reference is an error.
+func RegionsFromGenbank(gb genbank.Genbank, refLength int, opts ProteinOptions) ([]Region, []int, error) {
 
 	if refLength < 0 {
 		return nil, nil, errors.New("negative reference length")
@@ -608,10 +644,17 @@ func RegionsFromGenbank(gb genbank.Genbank, refLength int) ([]Region, []int, err
 		}
 	}
 
-	nameApart(cds)
+	peps, err := genbankPeptides(gb, refLength, opts.Names)
+	if err != nil {
+		return nil, nil, err
+	}
+	cds, all, err := finishRegions(cds, peps, opts, nil)
+	if err != nil {
+		return nil, nil, err
+	}
 
 	// Get a slice of the intergenic regions
-	inter := codes(cds, refLength)
+	inter := codes(all, refLength)
 
 	return cds, inter, nil
 }
@@ -635,6 +678,7 @@ func CDSRegionfromGenbank(f genbank.GenbankFeature) (Region, error) {
 	r := Region{
 		Name:        name,
 		ID:          f.Value("protein_id"),
+		Product:     f.Value("product"),
 		Translation: f.Value("translation") + "*",
 	}
 
@@ -710,22 +754,22 @@ func genbankCDSName(f genbank.GenbankFeature) string {
 	return ""
 }
 
-// nameApart gives CDSs that share a name but start at different positions (or on different strands) their
-// unique identifiers (Region.ID) as their names, so that their changes, numbered from different first codons,
-// can be told apart; it says so on stderr. CDSs that share a name and a first codon number their residues
-// alike and keep the name. If the CDSs of a name don't all have different identifiers, they keep the name,
-// with a warning.
-func nameApart(cds []Region) {
+// nameApart gives proteins (CDSs, and peptides at the lowest level) that share a name but start at different
+// positions (or on different strands) their unique identifiers (their protein IDs) as their names, so that their
+// changes, numbered from different first codons, can be told apart; it says so on stderr. Proteins that share a
+// name and a first codon number their residues alike and keep the name. If the proteins of a name don't all have
+// different identifiers, they keep the name, with a warning.
+func nameApart(items []nameItem) {
 	type first struct{ pos, strand int }
 	starts := make(map[string][]first)
 	order := make([]string, 0)
-	for _, r := range cds {
-		f := first{r.Positions[0], r.Strand}
-		if _, ok := starts[r.Name]; !ok {
-			order = append(order, r.Name)
+	for _, it := range items {
+		f := first{it.first, it.strand}
+		if _, ok := starts[*it.name]; !ok {
+			order = append(order, *it.name)
 		}
-		if !slices.Contains(starts[r.Name], f) {
-			starts[r.Name] = append(starts[r.Name], f)
+		if !slices.Contains(starts[*it.name], f) {
+			starts[*it.name] = append(starts[*it.name], f)
 		}
 	}
 	for _, name := range order {
@@ -733,21 +777,21 @@ func nameApart(cds []Region) {
 			continue
 		}
 		ids := make([]string, 0)
-		for _, r := range cds {
-			if r.Name == name {
-				ids = append(ids, r.ID)
+		for _, it := range items {
+			if *it.name == name {
+				ids = append(ids, it.id)
 			}
 		}
 		if slices.Contains(ids, "") || len(slices.Compact(slices.Sorted(slices.Values(ids)))) < len(ids) {
-			io.WriteString(gfio.Stderr, "warning: CDSs named "+strconv.Quote(name)+" start at different positions, but have no unique protein IDs to tell them apart: their changes are all reported under "+strconv.Quote(name)+"\n")
+			io.WriteString(gfio.Stderr, "warning: proteins named "+strconv.Quote(name)+" start at different positions, but have no unique protein IDs to tell them apart: their changes are all reported under "+strconv.Quote(name)+"\n")
 			continue
 		}
-		for i := range cds {
-			if cds[i].Name == name {
-				cds[i].Name = cds[i].ID
+		for _, it := range items {
+			if *it.name == name {
+				*it.name = it.id
 			}
 		}
-		io.WriteString(gfio.Stderr, "info: CDSs named "+strconv.Quote(name)+" start at different positions, so their changes are reported under their protein IDs: "+strings.Join(ids, ", ")+"\n")
+		io.WriteString(gfio.Stderr, "info: proteins named "+strconv.Quote(name)+" start at different positions, so their changes are reported under their protein IDs: "+strings.Join(ids, ", ")+"\n")
 	}
 }
 
@@ -899,12 +943,16 @@ func GetVariantsPair(dst []Variant, ref, query []byte, refBases, queryID string,
 	variants := getIndelsPair(dst[:0], ref, query, refBases)
 	indels := variants[:len(variants):len(variants)]
 	variants = getNucsPair(variants, ref, query, intregions, offsetRefCoord)
-	for _, r := range cdsregions {
+	for k := range cdsregions {
+		r := &cdsregions[k]
+		from := len(variants)
 		var handled map[int]bool
 		if indelInSpan(indels, r.Start, r.Stop) {
-			variants, handled = getIndelAAsPair(variants, ref, query, r, offsetRefCoord)
+			variants, handled = getIndelAAsPair(variants, ref, query, *r, offsetRefCoord)
 		}
-		variants = getAAsPair(variants, ref, query, r, offsetRefCoord, handled)
+		variants = getAAsPair(variants, ref, query, *r, offsetRefCoord, handled)
+		// under the CDS's proteins, at the lowest level
+		variants = r.remap(variants, from)
 	}
 
 	slices.SortStableFunc(variants, func(a, b Variant) int {
