@@ -9,7 +9,7 @@ import (
 
 	"os"
 
-	"github.com/virus-evolution/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/internal/gfio"
 
 	"github.com/spf13/cobra"
 )

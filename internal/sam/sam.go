@@ -16,9 +16,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/virus-evolution/gofasta/internal/gfio"
-	"github.com/virus-evolution/gofasta/internal/pipeline"
-	"github.com/virus-evolution/gofasta/internal/samfile"
+	"github.com/benjamincjackson/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/internal/pipeline"
+	"github.com/benjamincjackson/gofasta/internal/samfile"
 )
 
 // samRecords is a struct that carries a group of sam lines (belonging to the

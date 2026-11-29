@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virus-evolution/gofasta/internal/encoding"
-	"github.com/virus-evolution/gofasta/internal/genbank"
-	"github.com/virus-evolution/gofasta/internal/gff"
+	"github.com/benjamincjackson/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/internal/genbank"
+	"github.com/benjamincjackson/gofasta/internal/gff"
 )
 
 // Spliced CDSs, joins that skip or reuse a base (ribosomal frameshifts, as in influenza PA-X, HIV-1 vpr

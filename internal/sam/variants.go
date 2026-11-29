@@ -5,11 +5,11 @@ import (
 	"errors"
 	"io"
 
-	"github.com/virus-evolution/gofasta/internal/encoding"
-	"github.com/virus-evolution/gofasta/internal/fasta"
-	"github.com/virus-evolution/gofasta/internal/gfio"
-	"github.com/virus-evolution/gofasta/internal/pipeline"
-	"github.com/virus-evolution/gofasta/internal/variants"
+	"github.com/benjamincjackson/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/internal/fasta"
+	"github.com/benjamincjackson/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/internal/pipeline"
+	"github.com/benjamincjackson/gofasta/internal/variants"
 )
 
 // Variants annotates amino acid, insertion, deletion, and nucleotide (anything

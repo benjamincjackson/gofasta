@@ -4,8 +4,8 @@ import (
 	"github.com/spf13/cobra"
 	"io"
 
-	"github.com/virus-evolution/gofasta/internal/gfio"
-	"github.com/virus-evolution/gofasta/internal/variants"
+	"github.com/benjamincjackson/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/internal/variants"
 )
 
 // variantsOptions holds the values of the flags of the command newVariantsCmd returns
@@ -42,7 +42,7 @@ the sequence in the annotation file (--annotation, --genbank or --gff) is used, 
 alignment must be in the same coordinates. Without an annotation, --reference or --reference-id is required,
 and only nucleotide changes, deletions and insertions are reported (nuc:, del: and ins:).
 
-gff-format annotations must be valid version 3 files. See github.com/virus-evolution/gofasta for more details
+gff-format annotations must be valid version 3 files. See github.com/benjamincjackson/gofasta for more details
 of the format.
 
 You can use --aggregate to report the frequency of each mutation in the alignment, and --threshold

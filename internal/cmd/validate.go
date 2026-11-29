@@ -3,7 +3,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
-	"github.com/virus-evolution/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/internal/gfio"
 	"math"
 	"os"
 	"path/filepath"

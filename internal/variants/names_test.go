@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virus-evolution/gofasta/internal/encoding"
-	"github.com/virus-evolution/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/internal/gfio"
 )
 
 // annotateRegions runs GetVariantsPair on one pairwise alignment against the CDSs regions

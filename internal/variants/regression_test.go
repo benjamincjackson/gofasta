@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/virus-evolution/gofasta/internal/fasta"
+	"github.com/benjamincjackson/gofasta/internal/fasta"
 )
 
 func encodeForTest(t *testing.T, s string) []byte {

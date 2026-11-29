@@ -13,10 +13,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/virus-evolution/gofasta/internal/fasta"
-	"github.com/virus-evolution/gofasta/internal/gfio"
-	"github.com/virus-evolution/gofasta/internal/pipeline"
-	"github.com/virus-evolution/gofasta/internal/samfile"
+	"github.com/benjamincjackson/gofasta/internal/fasta"
+	"github.com/benjamincjackson/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/internal/pipeline"
+	"github.com/benjamincjackson/gofasta/internal/samfile"
 )
 
 // alignPair is a struct for storing an aligned reference & query sequence pair

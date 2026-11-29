@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virus-evolution/gofasta/internal/alphabet"
-	"github.com/virus-evolution/gofasta/internal/encoding"
-	"github.com/virus-evolution/gofasta/internal/fasta"
+	"github.com/benjamincjackson/gofasta/internal/alphabet"
+	"github.com/benjamincjackson/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/internal/fasta"
 )
 
 // withoutSharing returns a copy of the CDSs with no codon shared, so that every CDS works out all its codons

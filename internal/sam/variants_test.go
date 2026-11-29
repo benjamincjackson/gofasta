@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/virus-evolution/gofasta/internal/variants"
+	"github.com/benjamincjackson/gofasta/internal/variants"
 )
 
 func TestVariants(t *testing.T) {
