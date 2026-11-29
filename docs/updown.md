@@ -43,7 +43,7 @@ independently and the bins become unreliable.
 This can be faster than [traditional distance measures](closest.md), as only the SNPs are compared, not every
 site.
 
-### Output
+### Usage
 
 ```
 gofasta updown topranking -q query.fasta -t target.fasta -r ref.fasta --size-total 4 -o catchment.tsv
