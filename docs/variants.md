@@ -99,10 +99,12 @@ Each mutation is one of:
 | `aa:S:H69-` | residue 69 of S is H in the reference and is deleted in the query |
 | `aa:S:214EPE` | the residues EPE are inserted immediately after residue 214 of S |
 
-Positions are 1-based, in reference coordinates, and residues are numbered within their protein: the CDS, or the
-mature or signal peptide that the codon is in (see [Proteins](#proteins)). `aa` entries need an annotation. With
-one, `nuc` is a change that is not part of an amino acid change: in intergenic sequence, or synonymous in a CDS
-(see [Annotations](#annotations)).
+Positions are 1-based, in reference coordinates, and residues are numbered within their protein: the CDS, or the mature
+or signal peptide that the codon is in (see [Proteins](#proteins)). `aa` entries need an annotation. With an annotation,
+changes in a CDS are worked out codon by codon: if the query's codon codes for a different amino acid, every changed
+base in it is part of the `aa` entry; if it codes for the same one, each changed base is a `nuc` entry, as is every
+change outside the CDSs ([`--type`](#--type) lists the exceptions). Without an annotation, every nucleotide change is a
+`nuc` entry.
 
 Only changes that are certain are reported: an ambiguity code in the query is the set of bases it can be, so
 `nuc:A101S` (S is C or G) is possible, but `nuc:A101W` (W is A or T) is not.
