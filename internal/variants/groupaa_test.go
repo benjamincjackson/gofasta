@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virus-evolution/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/internal/encoding"
 )
 
 // annotatePair runs GetVariantsPair on one pairwise alignment against the CDS r

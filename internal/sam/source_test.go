@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virus-evolution/gofasta/internal/pipeline"
-	"github.com/virus-evolution/gofasta/internal/samfile"
+	"github.com/benjamincjackson/gofasta/internal/pipeline"
+	"github.com/benjamincjackson/gofasta/internal/samfile"
 )
 
 // samLineFor returns a sam alignment line for query name with the given flag and position

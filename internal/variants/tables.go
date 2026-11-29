@@ -1,8 +1,8 @@
 package variants
 
 import (
-	"github.com/virus-evolution/gofasta/internal/alphabet"
-	"github.com/virus-evolution/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/internal/alphabet"
+	"github.com/benjamincjackson/gofasta/internal/encoding"
 )
 
 // Lookup tables, built once and only read (so they are safe to share between goroutines)

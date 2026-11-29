@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virus-evolution/gofasta/internal/gfio"
-	"github.com/virus-evolution/gofasta/internal/variants"
+	"github.com/benjamincjackson/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/internal/variants"
 )
 
 const fuzzRef = "ATGAAACCCGGGTTTAAACCCGGGTTTAAACCCGGGTTTAAATAA"

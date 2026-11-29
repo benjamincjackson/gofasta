@@ -5,8 +5,8 @@ import (
 	"math/rand"
 	"testing"
 
-	"github.com/virus-evolution/gofasta/internal/encoding"
-	"github.com/virus-evolution/gofasta/internal/fasta"
+	"github.com/benjamincjackson/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/internal/fasta"
 )
 
 // Straightforward branching versions of the distance measures, to check the branch-free ones against

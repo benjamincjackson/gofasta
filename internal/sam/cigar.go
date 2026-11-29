@@ -6,7 +6,7 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/virus-evolution/gofasta/internal/samfile"
+	"github.com/benjamincjackson/gofasta/internal/samfile"
 )
 
 // alignRecord builds the aligned query row of a SAM record from its CIGAR, in reference coordinates:

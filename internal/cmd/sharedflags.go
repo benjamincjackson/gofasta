@@ -9,8 +9,8 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/virus-evolution/gofasta/internal/gfio"
-	"github.com/virus-evolution/gofasta/internal/variants"
+	"github.com/benjamincjackson/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/internal/variants"
 )
 
 // threadsUsage is the description of every command's -T, --threads flag, whose default, 0, means all CPUs

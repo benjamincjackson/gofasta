@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virus-evolution/gofasta/internal/genbank"
-	"github.com/virus-evolution/gofasta/internal/gff"
-	"github.com/virus-evolution/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/internal/genbank"
+	"github.com/benjamincjackson/gofasta/internal/gff"
+	"github.com/benjamincjackson/gofasta/internal/gfio"
 )
 
 // peptidesRef has a CDS g at 1..36 (ATG CCA TTT AGC CGC GGC AAT ACA TCG GAG ACG TAA: M P F S R G N T S E T *)

@@ -7,8 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/virus-evolution/gofasta/internal/closest"
-	"github.com/virus-evolution/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/internal/closest"
+	"github.com/benjamincjackson/gofasta/internal/gfio"
 )
 
 // closestOptions holds the values of the flags of the command newClosestCmd returns

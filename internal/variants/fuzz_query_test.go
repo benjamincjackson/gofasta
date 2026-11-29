@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virus-evolution/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/internal/gfio"
 )
 
 // fuzzRef is the reference of the variants fuzz targets, with fuzzGenbank and fuzzGFF its annotation: a

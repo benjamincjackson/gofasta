@@ -3,7 +3,7 @@ package main
 import (
 	_ "embed"
 
-	"github.com/virus-evolution/gofasta/internal/cmd"
+	"github.com/benjamincjackson/gofasta/internal/cmd"
 )
 
 //go:generate go run ./internal/notice/gen

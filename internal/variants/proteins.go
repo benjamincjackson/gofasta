@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/virus-evolution/gofasta/internal/genbank"
-	"github.com/virus-evolution/gofasta/internal/gff"
-	"github.com/virus-evolution/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/internal/genbank"
+	"github.com/benjamincjackson/gofasta/internal/gff"
+	"github.com/benjamincjackson/gofasta/internal/gfio"
 )
 
 // ProteinLevel is the level amino acid changes are reported at

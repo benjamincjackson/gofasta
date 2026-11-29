@@ -6,8 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/virus-evolution/gofasta/internal/gfio"
-	"github.com/virus-evolution/gofasta/internal/sam"
+	"github.com/benjamincjackson/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/internal/sam"
 )
 
 // samVariantsOptions holds the values of the flags of the command newSamVariantsCmd returns
@@ -41,7 +41,7 @@ The reference is a fasta file of its own, the sequence that was used to make the
 and either way it must be in the same coordinates as the annotation. Without an annotation, --reference is
 required, and only nucleotide changes, deletions and insertions are reported (nuc:, del: and ins:).
 
-gff-format annotations must be valid version 3 files. See github.com/virus-evolution/gofasta for more details
+gff-format annotations must be valid version 3 files. See github.com/benjamincjackson/gofasta for more details
 of the format.
 
 You can use --aggregate to report the frequency of each mutation in the SAM file, and --threshold

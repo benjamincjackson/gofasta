@@ -1,4 +1,4 @@
-module github.com/virus-evolution/gofasta
+module github.com/benjamincjackson/gofasta
 
 go 1.23
 

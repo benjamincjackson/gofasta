@@ -6,10 +6,10 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/virus-evolution/gofasta/internal/encoding"
-	"github.com/virus-evolution/gofasta/internal/fasta"
-	"github.com/virus-evolution/gofasta/internal/genbank"
-	"github.com/virus-evolution/gofasta/internal/gff"
+	"github.com/benjamincjackson/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/internal/fasta"
+	"github.com/benjamincjackson/gofasta/internal/genbank"
+	"github.com/benjamincjackson/gofasta/internal/gff"
 )
 
 // TO DO: maybe move this to the genbank package?

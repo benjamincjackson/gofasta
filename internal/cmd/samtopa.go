@@ -3,7 +3,7 @@ package cmd
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/virus-evolution/gofasta/internal/sam"
+	"github.com/benjamincjackson/gofasta/internal/sam"
 )
 
 // toPairAlignOptions holds the values of the flags of the command newToPairAlignCmd returns

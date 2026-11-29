@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/virus-evolution/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/internal/gfio"
 )
 
 // fuzzMode is one set of topranking's selection flags, taken from the bits of mode

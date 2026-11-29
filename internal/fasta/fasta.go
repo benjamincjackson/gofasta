@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/virus-evolution/gofasta/internal/alphabet"
-	"github.com/virus-evolution/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/internal/alphabet"
+	"github.com/benjamincjackson/gofasta/internal/encoding"
 )
 
 // A Record is one fasta record

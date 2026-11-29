@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virus-evolution/gofasta/internal/genbank"
-	"github.com/virus-evolution/gofasta/internal/gff"
+	"github.com/benjamincjackson/gofasta/internal/genbank"
+	"github.com/benjamincjackson/gofasta/internal/gff"
 )
 
 // allProteinOptions are every combination of --protein-level and --protein-names, for the fuzz targets

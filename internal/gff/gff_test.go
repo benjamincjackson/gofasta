@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virus-evolution/gofasta/internal/fasta"
+	"github.com/benjamincjackson/gofasta/internal/fasta"
 )
 
 func TestVersionStringFromHeader(t *testing.T) {

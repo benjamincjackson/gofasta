@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/virus-evolution/gofasta/internal/samfile"
+	"github.com/benjamincjackson/gofasta/internal/samfile"
 )
 
 // Where the records of one query overlap in reference coordinates, the alignment of the record that comes

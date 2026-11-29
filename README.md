@@ -15,14 +15,14 @@ From Bioconda:
 conda install bioconda::gofasta
 ```
 
-With [Go](https://go.dev/) installed, `go install github.com/virus-evolution/gofasta@latest` builds the latest
+With [Go](https://go.dev/) installed, `go install github.com/benjamincjackson/gofasta@latest` builds the latest
 release (into `~/go/bin/`, unless you have set `GOBIN`). Branches, commits or tags other than `latest` can be built
 in the same way.
 
 Or build this repository:
 
 ```
-git clone https://github.com/virus-evolution/gofasta.git
+git clone https://github.com/benjamincjackson/gofasta.git
 cd gofasta
 go build -o gofasta
 ```
