@@ -549,7 +549,7 @@ With `--group-aa`, the amino acid changes from one indel (or from indels taken t
 the reference residues from the first changed one to the last, the number of the first, and the query's residues
 over them, with `-` for each deleted residue and any inserted residues at the end. A residue that is unchanged
 between two changed ones is included, and repeated. For example, Delta's deletion is `aa:S:EFR156G--|del:22029:6`,
-and the 6-base deletion at 21765 in Alpha is `aa:S:HV69--|del:21765:6` instead of `aa:S:H69-|aa:S:V70-`. A single
+and the 6-base deletion at 21765 in Alpha is `del:21765:6|aa:S:HV69--` instead of `aa:S:H69-|aa:S:V70-`. A single
 changed residue, and an insertion with no changed residue next to it, are written as without the flag.
 
 With `--aggregate`, each grouped entry is counted as one mutation.
