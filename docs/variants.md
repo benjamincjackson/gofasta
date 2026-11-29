@@ -174,11 +174,14 @@ It selects whole entries, not the changes behind them. Every query that is not s
 none of its entries is selected. `aa` needs an annotation, and `ins` can only report insertions where the reference
 has gap columns in the alignment, so not in the output of `sam toMultiAlign` (a warning says so).
 
-With an annotation, a SNP can be an `aa` entry, a `nuc` entry or both, so `--type nuc` is neither "every SNP" nor
-"every change that leaves the protein unchanged" (above, `q5`'s only SNP, T50C, is part of `aa:geneA:Y14H`):
+With an annotation, `--type nuc` gives the SNPs outside the CDSs and the SNPs in a CDS whose codon still codes for
+the same amino acid (see [The notation](#the-notation)). That is not every SNP: one in a codon that codes for a
+different amino acid is part of the `aa` entry instead (above, `q5`'s only SNP, T50C, is part of `aa:geneA:Y14H`,
+so its row is empty). Nor is it exactly the changes that leave the proteins unchanged. In detail:
 
-- a SNP that changes an amino acid is part of that `aa` entry; one in the codons of an in-frame indel is part of
-  the indel's `aa` entry, so `--type nuc,del` leaves it out altogether;
+- a SNP in a codon that codes for a different amino acid is part of that `aa` entry, even one that would be
+  synonymous on its own; one in the codons of an in-frame indel is part of the indel's `aa` entry, so
+  `--type nuc,del` leaves it out altogether;
 - a SNP that is synonymous in one CDS and changes an amino acid in another (overlapping genes, or a base that a
   join reads twice) is both an `aa` and a `nuc` entry;
 - a change to an ambiguity code that excludes the reference base (C to R, say) in a CDS makes a codon that can't
