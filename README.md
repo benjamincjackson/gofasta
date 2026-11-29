@@ -1,9 +1,9 @@
 # gofasta
 
-gofasta is a set of command-line tools for consensus genomes of closely related pathogens, aligned to one reference
-sequence. It converts pairwise alignments in SAM format (from [minimap2](https://github.com/lh3/minimap2), say) to
-fasta, reports the nucleotide, insertion, deletion and amino acid changes of each genome relative to the reference,
-and finds each genome's nearest neighbours by genetic distance. It is designed for datasets of millions of genomes.
+gofasta is a set of command-line tools for handling consensus genomes of pathogens. It helps make pairwise alignments in
+fasta format, reports the nucleotide, insertion, deletion and amino acid changes of genomes relative to a reference, and
+finds nearest neighbours by genetic distance for use in outbreak investigations and other cases. It is designed for
+datasets of millions of genomes.
 
 If you use gofasta in your work, please cite [https://doi.org/10.1093/bioinformatics/btac424](https://doi.org/10.1093/bioinformatics/btac424).
 
@@ -30,7 +30,7 @@ go build -o gofasta
 ## Quick start
 
 ```
-# align genomes to the reference, and convert the alignment to fasta
+# align genomes to the reference, and convert the alignment from sam to fasta
 minimap2 -a -x asm20 --score-N=0 reference.fasta genomes.fasta | gofasta sam toMultiAlign > aligned.fasta
 
 # each genome's nucleotide, indel and amino acid changes
@@ -39,10 +39,10 @@ gofasta variants -q aligned.fasta -r reference.fasta -a reference.gb -o variants
 # the same straight from minimap2, keeping insertions
 minimap2 -a -x asm20 --score-N=0 reference.fasta genomes.fasta | gofasta sam variants -r reference.fasta -a reference.gff
 
-# the 10 closest genomes in aligned.fasta to each genome in queries.fasta (aligned in the same way)
+# the 10 closest genomes in aligned.fasta to each genome in queries.fasta (which has been aligned in the same way)
 gofasta closest -q queries.fasta -t aligned.fasta -n 10
 
-# the closest genomes in each direction relative to a root (only appropriate for very closely related sequences)
+# the closest genomes in pseudo-phylogenetic space (only appropriate for very closely related sequences)
 gofasta updown list -r reference.fasta -q aligned.fasta -o aligned.tsv
 gofasta updown topranking -q queries.fasta -t aligned.tsv -r reference.fasta --size-total 20
 ```
@@ -53,19 +53,20 @@ SARS-CoV-2 annotations as examples: NCBI's GenBank and GFF3 files of the RefSeq 
 [NC_045512.2](https://www.ncbi.nlm.nih.gov/nuccore/NC_045512.2), which include its mature peptides (nsp1 to nsp16),
 and the GenBank file of [MN908947.3](https://www.ncbi.nlm.nih.gov/nuccore/MN908947.3), the same sequence without
 them. It also has two hand-written GFF3 files of SARS-CoV-2 that report ORF1ab as ORF1a and ORF1b, or as nsp1 to
-nsp16, under short names (see [Your own annotation](docs/variants.md#your-own-annotation)). Every command and
-subcommand describes itself with `-h`: `gofasta -h`, `gofasta sam variants -h`, and so on.
+nsp16, under short names (see [Your own annotation](docs/variants.md#your-own-annotation)).
+
+Every command and subcommand describes itself with `-h`: `gofasta -h`, `gofasta sam variants -h`, and so on.
 
 ## Commands
 
 | Command | What it does | Documentation |
 |---|---|---|
 | `sam toMultiAlign` | SAM to a single fasta alignment, every sequence the reference's length | [docs/sam.md](docs/sam.md) |
-| `sam toPairAlign` | SAM to pairwise fasta alignments with the reference, insertions kept | [docs/sam.md](docs/sam.md) |
+| `sam toPairAlign` | SAM to pairwise fasta alignments with the reference, insertions kept by default | [docs/sam.md](docs/sam.md) |
 | `variants` | the mutations in a fasta alignment, relative to a reference, with or without an annotation | [docs/variants.md](docs/variants.md) |
 | `sam variants` | the same, from a SAM file | [docs/variants.md](docs/variants.md) |
 | `closest` | nearest neighbours by raw, SNP or TN93 distance | [docs/closest.md](docs/closest.md) |
-| `updown list`, `updown topranking` | nearest neighbours by SNP distance, binned by direction relative to a root | [docs/updown.md](docs/updown.md) |
+| `updown list`, `updown topranking` | nearest neighbours by SNP distance, binned by direction relative to a root sequence | [docs/updown.md](docs/updown.md) |
 | `licences` | the licences of gofasta and of the software it includes | |
 
 [docs/conventions.md](docs/conventions.md) describes what all the commands share: files and stdin/stdout, gzipped
@@ -78,20 +79,24 @@ input, tables, coordinates, threads, and what happens to records that can't be p
 Version 2 changes some flags and output formats, so command lines and scripts written for v1.2.3 may need
 updating:
 
-- Flags are the same across commands: `-r` is always a fasta file, of the reference (`--reference`) or, for
-  `updown`, of the root (`--root`; `variants`' reference record in the alignment is `--reference-id`),
-  `-q, --query` is the input alignment (`variants --msa` is now `--query`), `-t, --target` is `closest`'s and
-  `updown topranking`'s targets, and `-T, --threads` sets the threads, which default to all CPUs. `updown`'s
-  `--reference` is now `--root`, `sam toMultiAlign` no longer takes `--reference`, and `--append-snps` is now
-  `--append-nuc`.
+- Flags are reconciled across commands:
+  * `updown`'s `--reference` is now `--root`
+  * `-r` is always a fasta file, of the reference (`--reference`) or, for `updown`, of the root (`--root`)
+  * `sam toMultiAlign` no longer takes (or needs) `--reference`
+  * the reference record in `variants --query` is given by `--reference-id`, not `--reference` or `-r`
+  * the input fasta-format alignment for every command is given by `-q, --query` (so, e.g. `variants --msa` is now
+    `variants --query`)
+  * every `--target` now has the shorthand `-t` (so, e.g. `closest --target` can now be given as `closest -t`)
+  * `-T, --threads` sets the threads for every command, and always defaults to all CPUs
+  * `variants --append-snps` is now `variants --append-nuc`
 - Output tables are tab-separated, unless `--outfile` ends in `.csv` or `--csv` is given.
 - `closest`'s `SNPs` column writes each site as `C80T` (the target's base, the position, the query's base), as
   `updown list` and `variants` do, instead of `80TC`.
 - `gofasta snps` is gone: `variants` without an annotation does the same, faster, and also reports indels.
-- `variants` and `sam variants` report the amino acid changes from in-frame insertions and deletions, read more
-  of GenBank and GFF3 annotations (joins, partial and circular CDSs, translation tables), name CDSs in the same
-  way for both (so NCBI's GFF3 gives gene names rather than protein accessions), and can report only some kinds of
-  mutation (`--type`). `sam variants` works without an annotation.
+- `variants` and `sam variants` report the amino acid changes from in-frame insertions and deletions, read more of
+  GenBank and GFF3 annotations (joins, partial and circular CDSs, translation tables), name CDSs in the same way for
+  both (so NCBI's GFF3 gives gene names rather than protein accessions), and can restrict reporting to only some kinds
+  of mutation (`--type`). `sam variants` works without an annotation.
 - Where the annotation cuts a CDS's product into smaller proteins (mature peptides, signal peptides), amino acid
   changes are reported under them, numbered from their own start: under HIV-1's reverse transcriptase rather than
   gag-pol, or SARS-CoV-2's RNA-dependent RNA polymerase rather than ORF1ab. `--protein-level cds` reports them
@@ -102,9 +107,8 @@ updating:
 
 ### Speed
 
-Every command is faster. The time in seconds to run each command with v1.2.3 and with v2, and how many times
-faster v2 is, on the same machine (a 2-core, 4-thread Intel Core i5-7360U laptop with 16 GB of memory), using all
-four threads; the faster of two or three runs:
+Every command is faster (number of genomes in the header, timings in seconds, v1.2.3 → v2 (**speedup**) on the same
+machine, with 4 threads; the faster of two or three runs):
 
 | Command | SARS-CoV-2, 9,996 | mpox, 2,000 | HIV-1, 5,000 | Influenza HA, 40,822 |
 |---|---|---|---|---|
@@ -117,10 +121,9 @@ four threads; the faster of two or three runs:
 | `updown list` | 1.3 → 0.47 (**2.6×**) | 1.4 → 0.42 (**3.3×**) | 0.92 → 0.84 (**1.1×**) | 0.67 → 0.54 (**1.2×**) |
 | `updown topranking --size-total 10`, 50 queries | 2.9 → 0.55 (**5.3×**) | 7.4 → 0.66 (**11×**) | 21.6 → 1.9 (**11×**) | 3.8 → 0.84 (**4.5×**) |
 
-The data: SARS-CoV-2 against MN908947.3, mpox ([Nextstrain](https://nextstrain.org/)) against NC_063383.1,
-HIV-1 (NCBI) against NC_001802.1, and influenza A(H1N1)pdm09 HA (Nextstrain) against NC_026433.1, all aligned with
-`minimap2 -a -x asm20`. v1.2.3's `sam variants` fails on the mpox and HIV-1 data. Peak memory is similar for both
-versions, tens of megabytes. Output differs only where v2 changed by design (see above).
+The data: SARS-CoV-2 against MN908947.3, mpox against NC_063383.1, HIV-1 against NC_001802.1, and influenza A(H1N1)pdm09
+HA against NC_026433.1, all aligned with `minimap2 -a -x asm20`. Peak memory is similar for both versions, tens of
+megabytes. Output differs only where v2 changed by design (see above).
 
 ## Acknowledgements and third-party licences
 
