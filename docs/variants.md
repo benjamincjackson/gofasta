@@ -34,8 +34,8 @@ One row per query: its name, then its mutations, separated by `|` (see [The nota
 The reference is one of:
 
 - a fasta file of its own, the same width as the `--query` alignment (aligned to the same thing): `--reference`;
-- a record of the `--query` alignment, by its ID: `--reference-id`. If the alignment is read from stdin, the
-  reference must be its first record. The reference's own row is then left out of the output;
+- a record of the `--query` alignment, by its ID: `--reference-id`. Its own row is left out of the output. If the
+  alignment is read from stdin, the reference must be its first record;
 - without either, the sequence in the annotation file, in which case the alignment must be in the annotation's
   coordinates.
 
@@ -99,10 +99,12 @@ Each mutation is one of:
 | `aa:S:H69-` | residue 69 of S is H in the reference and is deleted in the query |
 | `aa:S:214EPE` | the residues EPE are inserted immediately after residue 214 of S |
 
-Positions are 1-based, in reference coordinates, and residues are numbered within their protein: the CDS, or the
-mature or signal peptide that the codon is in (see [Proteins](#proteins)). `aa` entries need an annotation. With
-one, `nuc` is a change that is not part of an amino acid change: in intergenic sequence, or synonymous in a CDS
-(see [Annotations](#annotations)).
+Positions are 1-based, in reference coordinates, and residues are numbered within their protein: the CDS, or the mature
+or signal peptide that the codon is in (see [Proteins](#proteins)). `aa` entries need an annotation. With an annotation,
+changes in a CDS are worked out codon by codon: if the query's codon codes for a different amino acid, every changed
+base in it is part of the `aa` entry; if it codes for the same one, each changed base is a `nuc` entry, as is every
+change outside the CDSs ([`--type`](#--type) lists the exceptions). Without an annotation, every nucleotide change is a
+`nuc` entry.
 
 Only changes that are certain are reported: an ambiguity code in the query is the set of bases it can be, so
 `nuc:A101S` (S is C or G) is possible, but `nuc:A101W` (W is A or T) is not.
@@ -172,11 +174,14 @@ It selects whole entries, not the changes behind them. Every query that is not s
 none of its entries is selected. `aa` needs an annotation, and `ins` can only report insertions where the reference
 has gap columns in the alignment, so not in the output of `sam toMultiAlign` (a warning says so).
 
-With an annotation, a SNP can be an `aa` entry, a `nuc` entry or both, so `--type nuc` is neither "every SNP" nor
-"every change that leaves the protein unchanged" (above, `q5`'s only SNP, T50C, is part of `aa:geneA:Y14H`):
+With an annotation, `--type nuc` gives the SNPs outside the CDSs and the SNPs in a CDS whose codon still codes for
+the same amino acid (see [The notation](#the-notation)). That is not every SNP: one in a codon that codes for a
+different amino acid is part of the `aa` entry instead (above, `q5`'s only SNP, T50C, is part of `aa:geneA:Y14H`,
+so its row is empty). Nor is it exactly the changes that leave the proteins unchanged. In detail:
 
-- a SNP that changes an amino acid is part of that `aa` entry; one in the codons of an in-frame indel is part of
-  the indel's `aa` entry, so `--type nuc,del` leaves it out altogether;
+- a SNP in a codon that codes for a different amino acid is part of that `aa` entry, even one that would be
+  synonymous on its own; one in the codons of an in-frame indel is part of the indel's `aa` entry, so
+  `--type nuc,del` leaves it out altogether;
 - a SNP that is synonymous in one CDS and changes an amino acid in another (overlapping genes, or a base that a
   join reads twice) is both an `aa` and a `nuc` entry;
 - a change to an ambiguity code that excludes the reference base (C to R, say) in a CDS makes a codon that can't
@@ -505,8 +510,9 @@ start codon of the CDS's genetic code is read as M too, so a kept GTG start is n
 start codon is reported (`M1V`, say). A CDS that starts with ATG is translated as usual, so a lost ATG start is
 reported (`M1L` for TTG).
 
-A GFF3 annotation has no translation and no genetic code, so the reference sequence itself is translated, with the
-standard code; the two can differ at such codons, and wherever a CDS's genetic code is not the standard one.
+A GFF3 annotation has no translation, and gofasta does not read a genetic code from it (NCBI's give one as
+`transl_table=`, which is not used), so the reference sequence itself is translated, with the standard code; the two can
+differ at such codons, and wherever a CDS's genetic code is not the standard one.
 
 **Unknown residues.** A reference residue that is unknown (X in `/translation`, or a reference codon with an
 ambiguity code or `N`, which GFF3 translates as X) gives no amino acid change, whatever the query has there, and
@@ -543,7 +549,7 @@ With `--group-aa`, the amino acid changes from one indel (or from indels taken t
 the reference residues from the first changed one to the last, the number of the first, and the query's residues
 over them, with `-` for each deleted residue and any inserted residues at the end. A residue that is unchanged
 between two changed ones is included, and repeated. For example, Delta's deletion is `aa:S:EFR156G--|del:22029:6`,
-and the 6-base deletion at 21765 in Alpha is `aa:S:HV69--|del:21765:6` instead of `aa:S:H69-|aa:S:V70-`. A single
+and the 6-base deletion at 21765 in Alpha is `del:21765:6|aa:S:HV69--` instead of `aa:S:H69-|aa:S:V70-`. A single
 changed residue, and an insertion with no changed residue next to it, are written as without the flag.
 
 With `--aggregate`, each grouped entry is counted as one mutation.

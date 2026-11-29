@@ -34,7 +34,7 @@ For `raw` and `snp`, an ambiguity code is the set of bases it can be (see
 Ties are broken by completeness, a score that is higher the more of a sequence's bases are known, and then by the
 order of the targets.
 
-## Output
+## Usage
 
 The single closest target to each query:
 
