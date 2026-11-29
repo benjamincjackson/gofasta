@@ -103,6 +103,10 @@ updating:
   under the CDS, as v1.2.3 did, and `--protein-names id` names proteins by their protein IDs.
 - The `sam` commands combine a query's primary and supplementary records by a fixed priority, with a warning
   where they disagree.
+- A record that can't be processed (an invalid character, a different width from the rest of the alignment, a SAM
+  record that doesn't follow the specification) is skipped with a warning instead of stopping the command, which
+  then exits 0 as long as at least one record was processed. `--strict` stops at the first one, as v1.2.3 did (see
+  [docs/conventions.md](docs/conventions.md#records-that-cant-be-processed)).
 - Every message on stderr starts with the command's name and `error:`, `warning:` or `info:`.
 
 ### Speed
