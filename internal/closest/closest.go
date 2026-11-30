@@ -325,7 +325,7 @@ func writeClosest(results []resultsStruct, measure string, w io.Writer, sep byte
 		return err
 	}
 	for _, result := range results {
-		if err := gfio.WriteRow(w, sep, result.qname, result.tname, formatDistance(result.distance, measure), strings.Join(result.snps, ";")); err != nil {
+		if err := gfio.WriteRow(w, sep, result.qname, result.tname, formatDistance(result.distance, measure), strings.Join(result.snps, "|")); err != nil {
 			return err
 		}
 	}

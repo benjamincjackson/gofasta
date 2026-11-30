@@ -30,9 +30,10 @@ Every command that writes a table (`variants`, `sam variants`, `closest`, `updow
 A field that contains the delimiter, a double quote or a newline (a sequence name with a comma in it, say), or
 that begins with white space, is put in double quotes, as is standard for CSV.
 
-Lists inside a field are separated with `|` (mutations, ambiguity tracts) or `;` (the neighbours in `closest`
-and `updown topranking`), and mutations use `:`, so a sequence name that contains one of these characters can't
-be read back unambiguously from such a list.
+Lists inside a field are separated with `|` when they are of sites (mutations, SNPs, ambiguity tracts) and with `;`
+when they are of sequence names (the neighbours in `closest` and `updown topranking`). The changes listed in an `aa:`
+entry's parentheses, which are inside a `|` list, are separated with `;` too. Mutations use `:`, so a sequence name
+that contains one of these characters can't be read back unambiguously from such a list.
 
 ## Sequences
 
