@@ -120,26 +120,11 @@ func ToPairAlign(samIn, ref io.Reader, outpath string, wrap int, trimStart int, 
 // writePair writes a pairwise alignment, with the reference first unless omitRef
 func writePair(w io.Writer, AP alignPair, wrapWidth int, omitRef bool) error {
 	if !omitRef {
-		if _, err := io.WriteString(w, ">"+AP.refname+"\n"+wrap(string(AP.ref), wrapWidth)); err != nil {
+		if err := fasta.WriteRecord(w, fasta.Record{ID: AP.refname, Seq: string(AP.ref)}, wrapWidth); err != nil {
 			return err
 		}
 	}
-	_, err := io.WriteString(w, ">"+AP.queryname+"\n"+wrap(string(AP.query), wrapWidth))
-	return err
-}
-
-// wrap returns seq with a newline after every width characters and at the end (one line if width <= 0;
-// nothing for an empty seq if width > 0)
-func wrap(seq string, width int) string {
-	if width <= 0 {
-		return seq + "\n"
-	}
-	var b strings.Builder
-	for i := 0; i < len(seq); i += width {
-		b.WriteString(seq[i:min(i+width, len(seq))])
-		b.WriteByte('\n')
-	}
-	return b.String()
+	return fasta.WriteRecord(w, fasta.Record{ID: AP.queryname, Seq: string(AP.query)}, wrapWidth)
 }
 
 // writePairToFile writes a pairwise alignment to its own file in directory p, named after the query
