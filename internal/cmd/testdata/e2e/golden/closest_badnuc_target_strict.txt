@@ -1,5 +1,4 @@
 args: closest --query query.fasta --target msa_badnuc.fasta -n 1 --strict
 exit: 1
 --- stderr
-gofasta closest: info: number of sequences in query alignment: 3
 gofasta closest: error: badnuc (target 4): invalid nucleotide in fasta record ("J")
