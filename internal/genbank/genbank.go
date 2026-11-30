@@ -11,8 +11,8 @@ import (
 )
 
 var (
-	errFeaturesBeforeFeature = errors.New("Error parsing Genbank FEATURES: qualifier before the first feature")
-	errMultipleRecords       = errors.New("Error parsing Genbank file: it has more than one record (only one reference is supported)")
+	errFeaturesBeforeFeature = errors.New("genbank FEATURES: a qualifier before the first feature")
+	errMultipleRecords       = errors.New("the genbank file has more than one record (only one reference is supported)")
 )
 
 // maxLineLength is the longest line ReadGenBank accepts

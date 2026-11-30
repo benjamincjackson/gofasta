@@ -11,5 +11,5 @@ q6	nuc:G5A|aa:geneA:I2V
 q7	aa:geneA:I2V|nuc:T40C|nuc:C115T
 q8	
 --- stderr
-gofasta variants: warning: skipping short (record 4): Gapped reference sequence and alignment are not the same width
+gofasta variants: warning: skipping short (record 4): not the same width as the reference
 gofasta variants: warning: skipped 1 of 10 records

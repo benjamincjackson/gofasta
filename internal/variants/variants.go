@@ -205,7 +205,7 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 		// nothing found from the encoded query refers to it, so its array is handed back for the next one
 		defer seqBufs.Put(record.Seq)
 		if len(record.Seq) != len(ref.Seq) {
-			return AnnoStructs{}, pipeline.Named(raw.ID, errors.New("Gapped reference sequence and alignment are not the same width"))
+			return AnnoStructs{}, pipeline.Named(raw.ID, errors.New("not the same width as the reference"))
 		}
 		if annoSuffix == "" {
 			return AnnoStructs{Queryname: record.ID, Vs: getVariantsNoAnnotation(bufs.Get(), ref.Seq, record.Seq, refBases), Idx: record.Idx}, nil

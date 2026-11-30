@@ -8,7 +8,7 @@ import (
 )
 
 // errLocation is the error for a location that cannot be parsed
-var errLocation = errors.New("Error parsing Genbank location")
+var errLocation = errors.New("bad genbank location")
 
 // Location is a feature's location, as written in the GenBank file (for example "complement(join(1..5,9..12))")
 type Location struct {
