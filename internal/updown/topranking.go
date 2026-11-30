@@ -103,9 +103,19 @@ func (nS *updownCatchmentSubStruct) consider(rs resultsStruct, size int) {
 		}
 	case rs.distance < nS.maxDist,
 		rs.distance == nS.maxDist && rs.ambCount < nS.minAmbig:
-		nS.catchment = append(nS.catchment, rs)
-		rearrangeCatchment(nS, size)
+		nS.insert(rs, size)
 	}
+}
+
+// insert puts rs into a full catchment, which is sorted (see byDistance), after every member at least as
+// close (where sorting the catchment with rs added last would put it), drops the furthest, and updates the
+// distance and ambiguity fields, as rearrangeCatchment does
+func (nS *updownCatchmentSubStruct) insert(rs resultsStruct, catchmentSize int) {
+	c := nS.catchment
+	i := sort.Search(len(c), func(i int) bool { return closer(rs, c[i]) })
+	nS.catchment = slices.Insert(c, i, rs)[:catchmentSize]
+	nS.maxDist = nS.catchment[catchmentSize-1].distance
+	nS.minAmbig = nS.catchment[catchmentSize-1].ambCount
 }
 
 // search collects the neighbours of one query, one target at a time
@@ -652,9 +662,9 @@ func isSiteAmb(pos int, a []int) bool {
 	return false
 }
 
-// rearrangeCatchment sorts the catchment slice in an updownCatchmentSubStruct, pops the last item from it, and updates
-// the distance and ambiguity fields in preparation for deciding what to do with the next target. It should only be
-// called when the updownCatchmentSubStruct is over its capacity (catchmentSize)
+// rearrangeCatchment sorts the catchment slice in an updownCatchmentSubStruct, cuts it to catchmentSize, and updates
+// the distance and ambiguity fields in preparation for deciding what to do with the next target. It is called when
+// the catchment fills up, and on one that never filled up when the search finishes
 func rearrangeCatchment(nS *updownCatchmentSubStruct, catchmentSize int) {
 	byDistance(nS.catchment)
 	nS.catchment = nS.catchment[0:catchmentSize]
@@ -662,11 +672,16 @@ func rearrangeCatchment(nS *updownCatchmentSubStruct, catchmentSize int) {
 	nS.minAmbig = nS.catchment[catchmentSize-1].ambCount
 }
 
-// byDistance sorts a catchment by snp distance, then by number of ambiguities, keeping ties in their order
+// byDistance sorts a catchment by snp distance, then by number of ambiguities (see closer), keeping ties in
+// their order
 func byDistance(c []resultsStruct) {
-	sort.SliceStable(c, func(i, j int) bool {
-		return c[i].distance < c[j].distance || (c[i].distance == c[j].distance && c[i].ambCount < c[j].ambCount)
-	})
+	sort.SliceStable(c, func(i, j int) bool { return closer(c[i], c[j]) })
+}
+
+// closer reports whether a is closer than b: at a smaller snp distance, or at the same one with fewer
+// ambiguities
+func closer(a, b resultsStruct) bool {
+	return a.distance < b.distance || (a.distance == b.distance && a.ambCount < b.ambCount)
 }
 
 // refactorPushCatchment is like rearrangeCatchment but for pushCatchmentSubStructs. It either adds targets to snp distances that
