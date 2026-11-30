@@ -80,18 +80,15 @@ func randomQuerySam(rng *rand.Rand) (string, string) {
 }
 
 // After resolveOverlaps no two records of a query align something at the same reference position, so
-// paintRecords always builds the row, and the alignments built from it are exactly those built from one row
-// per record and flattened (seqFromRows, pairFromRows), with and without insertions.
+// paintRecords always builds the row (it panics otherwise), and the alignments built from it are exactly
+// those built from one row per record and flattened (seqFromRows, pairFromRows), with and without insertions.
 func TestPaintedRowsMatchFlattenedRows(t *testing.T) {
 	rng := rand.New(rand.NewSource(20261121))
 	for iter := 0; iter < 5000; iter++ {
 		text, ref := randomQuerySam(rng)
 		h, recs := readTestSam(t, text)
 		recs, _ = resolveOverlaps(recs)
-		if _, _, ok, err := paintRecords(recs, len(ref)); err != nil || !ok {
-			t.Fatalf("iteration %d: records overlap after resolveOverlaps (err %v)\n%s", iter, err, text)
-		}
-		got, _, err := getSeqFromBlock(recs, len(ref), false)
+		got, _, err := paintRecords(recs, len(ref))
 		if err != nil {
 			t.Fatal(err)
 		}

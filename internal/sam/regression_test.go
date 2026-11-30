@@ -19,9 +19,9 @@ func pairAlignFromSam(t *testing.T, samText string, ref string) alignPair {
 	return pairAlignFromSamWith(t, samText, ref, true)
 }
 
-// pairAlignFromSamUnresolved is as pairAlignFromSam but without resolving overlaps between the records, so
-// that blockToSeqPair is given overlapping rows. resolveOverlaps normally prevents that, but blockToSeqPair
-// must be correct for any block.
+// pairAlignFromSamUnresolved is as pairAlignFromSam but without resolving overlaps between the records, and
+// with one row per record (pairFromRows, the tests' check of the commands' single row), so that
+// blockToSeqPair is given overlapping rows: it must be correct for any block.
 func pairAlignFromSamUnresolved(t *testing.T, samText string, ref string) alignPair {
 	t.Helper()
 	return pairAlignFromSamWith(t, samText, ref, false)
@@ -36,7 +36,11 @@ func pairAlignFromSamWith(t *testing.T, samText string, ref string, resolve bool
 		group.records, _ = resolveOverlaps(group.records)
 	}
 
-	pair, err := blockToPairwiseAlignment(group, []byte(ref), false)
+	build := blockToPairwiseAlignment
+	if !resolve {
+		build = pairFromRows
+	}
+	pair, err := build(group, []byte(ref), false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
