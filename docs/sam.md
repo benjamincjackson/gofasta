@@ -126,6 +126,33 @@ GAAATCCGATC---GTGTATTGCGACTTGTTACATTCGTTAATGAATGCTTTAGACTTACGACGAAGCATGATCTCCAGT
 There is no `--pad`, as the pairwise alignments are not expected to be the reference's length. Reference
 positions that a query's alignment does not cover, at its ends or between its records, are written as `N`.
 
+# A reference with gaps
+
+The reference can have gaps (`-`), as a row of a multiple alignment does. An aligner keeps each gap as a
+position, so the SAM file's positions count them (here five gaps after base 15: `LN:125` for 120 bases).
+
+`sam toPairAlign` and `sam variants`, which read the reference, work in ungapped reference coordinates: their
+`--start` and `--end`, and the positions `sam variants` reports, count the reference's bases and not its gaps:
+
+```
+gofasta sam toPairAlign -s aln_gapped.sam -r ref_gapped.fasta --start 10 --end 60 -o stdout
+```
+
+```
+>ref
+TATGAT-----CTCAGAAATCCGATCGGTGTGTATTGCGACTTGTTACATTCGTTA
+>g1
+TATGAT-----CTCAGAAATCCGATCGGTGTGTATTGCGACTTGTCACATTCGTTA
+```
+
+They say so on stderr:
+
+```
+gofasta sam toPairAlign: warning: --reference has 5 gap characters ('-'): --start and --end are in ungapped reference coordinates, which don't count them (the SAM file's do)
+```
+
+`sam toMultiAlign` reads no reference, so its `--start` and `--end` are SAM positions, which count the gaps.
+
 # Several records for one query
 
 minimap2 can split a query into several alignments: a primary record and supplementary records, which share the

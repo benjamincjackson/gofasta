@@ -273,6 +273,14 @@ odd = [records[0], rec("o1", 0, 1, [(120, "M")]), rec("o2", 0, 1, [(120, "M")])]
 odd[1] = odd[1][: odd[1].index("\t" + ref[:5])] + "\t" + ref[:10] + "-" * 5 + ref[15:59] + "_" + ref[60:] + "\t*"
 write("aln_otherseq.sam", header + "\n".join(odd) + "\n")
 
+# a reference with gaps: five "-" after base 15, as in a row of a multiple alignment. An aligner keeps each
+# gap as a position (LN 125), so the record's CIGAR deletes them; its one SNP is at ungapped position 50
+ref_gapped = ref[:15] + "-" * 5 + ref[15:]
+write("ref_gapped.fasta", fasta([("ref", ref_gapped)]))
+gapped_seq = ref[:49] + other(ref[49]) + ref[50:]
+write("aln_gapped.sam", "@HD\tVN:1.6\tSO:unsorted\n@SQ\tSN:ref\tLN:125\n" +
+      "\t".join(["g1", "0", "ref", "1", "60", "15M5D105M", "*", "0", "0", gapped_seq, "*"]) + "\n")
+
 
 # the annotations under names that don't say their format, for --genbank and --gff
 for src, dst in (("ref.gb", "annotation_gb.txt"), ("ref.gff", "annotation_gff.txt")):

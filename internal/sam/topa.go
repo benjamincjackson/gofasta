@@ -55,7 +55,10 @@ func ToPairAlign(samIn, ref io.Reader, outpath string, wrap int, trimStart int, 
 	}
 	refSeq := refs[0].Decode().Seq
 
-	trimStart, trimEnd, trim, err := checkArgs(len(refSeq), trimStart, trimEnd)
+	// --start and --end are in ungapped reference coordinates, so they are checked against the bases alone
+	gaps := strings.Count(refSeq, "-")
+	warnGappedReference(gaps, "--start and --end")
+	trimStart, trimEnd, trim, err := checkArgs(len(refSeq)-gaps, trimStart, trimEnd)
 	if err != nil {
 		return err
 	}

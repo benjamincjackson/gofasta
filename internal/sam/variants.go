@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 
 	"github.com/benjamincjackson/gofasta/internal/encoding"
 	"github.com/benjamincjackson/gofasta/internal/fasta"
@@ -67,6 +68,7 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 	if err := src.checkRefLength(len(refSeq)); err != nil {
 		return err
 	}
+	warnGappedReference(strings.Count(refSeq, "-"), "the reported positions")
 
 	EA := encoding.MakeEncodingArray()
 	refBytes := []byte(refSeq) // shared by the workers, which only read it

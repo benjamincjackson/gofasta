@@ -1,0 +1,9 @@
+args: sam toPairAlign -s aln_gapped.sam -r ref_gapped.fasta -o stdout --start 20
+exit: 0
+--- stdout
+>ref
+GAAATCCGATCGGTGTGTATTGCGACTTGTTACATTCGTTAATGAATGCTTTAGTTACGACGAAGCATGATCTCCAGTGAACTCGGCATACAGTGCGCCAA
+>g1
+GAAATCCGATCGGTGTGTATTGCGACTTGTCACATTCGTTAATGAATGCTTTAGTTACGACGAAGCATGATCTCCAGTGAACTCGGCATACAGTGCGCCAA
+--- stderr
+gofasta sam toPairAlign: warning: --reference has 5 gap characters ('-'): --start and --end are in ungapped reference coordinates, which don't count them (the SAM file's do)

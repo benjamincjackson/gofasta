@@ -424,6 +424,15 @@ func (s *samSource) checkRefLength(n int) error {
 	return nil
 }
 
+// warnGappedReference warns, if the reference has gaps ('-'), that what (such as "--start and --end") is
+// in ungapped reference coordinates. An aligner keeps each gap as a position, so the SAM file's coordinates
+// count them.
+func warnGappedReference(gaps int, what string) {
+	if gaps > 0 {
+		fmt.Fprintf(gfio.Stderr, "warning: --reference has %d gap characters ('-'): %s are in ungapped reference coordinates, which don't count them (the SAM file's do)\n", gaps, what)
+	}
+}
+
 // prepareQuery checks the records for one query against a reference of length refLen (its bases, ref, may be
 // nil), replaces each "=" in their SEQ by the reference base (or by N if ref is nil; group.equals says
 // whether there were any), and resolves the overlaps between them. The error, if any, carries the query's

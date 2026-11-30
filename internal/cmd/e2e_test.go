@@ -258,6 +258,11 @@ var e2eCases = []e2eCase{
 	{name: "sam_topa_badrecord", args: []string{"sam", "toPairAlign", "-s", "aln_badrecord.sam", "-r", "ref.fasta", "-o", "stdout"}},
 	{name: "sam_topa_empty", args: []string{"sam", "toPairAlign", "-s", "empty.sam", "-r", "ref.fasta", "-o", "stdout"}},
 	{name: "sam_topa_equals", args: []string{"sam", "toPairAlign", "-s", "aln_equals.sam", "-r", "ref.fasta", "-o", "stdout"}, threadsFlag: "-T"},
+	// a reference with gaps: --start and --end are in ungapped reference coordinates, with a warning
+	{name: "sam_topa_gapped_ref", args: []string{"sam", "toPairAlign", "-s", "aln_gapped.sam", "-r", "ref_gapped.fasta", "-o", "stdout"}},
+	{name: "sam_topa_gapped_ref_start_end", args: []string{"sam", "toPairAlign", "-s", "aln_gapped.sam", "-r", "ref_gapped.fasta", "-o", "stdout", "--start", "10", "--end", "60"}},
+	{name: "sam_topa_gapped_ref_start", args: []string{"sam", "toPairAlign", "-s", "aln_gapped.sam", "-r", "ref_gapped.fasta", "-o", "stdout", "--start", "20"}},
+	{name: "sam_topa_gapped_ref_end_past_bases", args: []string{"sam", "toPairAlign", "-s", "aln_gapped.sam", "-r", "ref_gapped.fasta", "-o", "stdout", "--end", "125"}},
 	{name: "sam_topa_no_outpath", args: []string{"sam", "toPairAlign", "-s", "aln.sam", "-r", "ref.fasta"}},
 
 	// sam variants
@@ -274,6 +279,7 @@ var e2eCases = []e2eCase{
 	{name: "sam_variants_twosq", args: []string{"sam", "variants", "-s", "aln_twosq.sam", "-r", "ref.fasta", "-a", "ref.gb"}},
 	{name: "sam_variants_empty", args: []string{"sam", "variants", "-s", "empty.sam", "-r", "ref.fasta", "-a", "ref.gb"}},
 	{name: "sam_variants_otherseq", args: []string{"sam", "variants", "-s", "aln_otherseq.sam", "-r", "ref.fasta", "-a", "ref.gb"}},
+	{name: "sam_variants_gapped_ref", args: []string{"sam", "variants", "-s", "aln_gapped.sam", "-r", "ref_gapped.fasta"}},
 	{name: "sam_variants_equals", args: []string{"sam", "variants", "-s", "aln_equals.sam", "-r", "ref.fasta", "-a", "ref.gb"}, threadsFlag: "-T"},
 }
 
