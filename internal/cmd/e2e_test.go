@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -23,7 +24,8 @@ import (
 // Regenerate the golden files with: go test ./cmd -run TestEndToEnd -update
 // The inputs are written by testdata/e2e/make_inputs.py (needs Biopython), except query.csv and
 // target.csv, which are the output of gofasta updown list for query.fasta and target.fasta, and
-// target_bad.csv, which is target.csv with two malformed lines added.
+// target_bad.csv, which is target.csv with two malformed lines added, and target_badfields.csv, which is
+// target.csv with lines of too few and too many fields added (the last one cut off).
 
 var updateGolden = flag.Bool("update", false, "rewrite the end-to-end golden files")
 
@@ -41,6 +43,7 @@ type e2eCase struct {
 	name  string
 	args  []string
 	stdin string // input file to use as stdin, if any
+	pipe  bool   // stdin is a pipe, not the file itself (so /dev/stdin, given as a path, is a pipe)
 	// threadsFlag, if set, names a threads flag: the case is also run with it set to 4 and
 	// must give exactly the same result
 	threadsFlag string
@@ -162,6 +165,14 @@ var e2eCases = []e2eCase{
 	{name: "variants_badrow_strict", args: []string{"variants", "-q", "msa_badrow.fasta", "--reference-id", "ref", "-a", "ref.gb", "--strict"}},
 	{name: "variants_aggregate_badrow", args: []string{"variants", "-q", "msa_badrow.fasta", "--reference-id", "ref", "-a", "ref.gb", "--aggregate"}, threadsFlag: "-T"},
 	{name: "variants_ref_after_bad", args: []string{"variants", "-q", "msa_badnuc.fasta", "--reference-id", "q8", "-a", "ref.gb"}},
+	// a record with an empty name is a query like any other, without --reference-id as with it
+	{name: "variants_empty_name", args: []string{"variants", "-q", "msa_emptyname.fasta", "-r", "ref.fasta"}},
+	{name: "variants_empty_name_aggregate", args: []string{"variants", "-q", "msa_emptyname.fasta", "-r", "ref.fasta", "--aggregate"}},
+	{name: "variants_empty_name_reference_id", args: []string{"variants", "-q", "msa_emptyname.fasta", "--reference-id", "ref"}},
+	// a GenBank file without a sequence (ORIGIN), with the reference given separately; without one, an error
+	{name: "variants_gb_no_origin", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref_noorigin.gb"}},
+	{name: "variants_gb_no_origin_no_reference", args: []string{"variants", "-q", "aligned.fasta", "-a", "ref_noorigin.gb"}},
+	{name: "sam_variants_gb_no_origin", args: []string{"sam", "variants", "-s", "aln.sam", "-r", "ref.fasta", "-a", "ref_noorigin.gb"}},
 	{name: "variants_stdin_badnuc", args: []string{"variants", "--reference-id", "ref", "-a", "ref.gb"}, stdin: "msa_badnuc.fasta"},
 	{name: "variants_empty", args: []string{"variants", "-q", "empty.fasta", "--reference-id", "ref", "-a", "ref.gb"}},
 	{name: "variants_bad_suffix", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ignore.txt"}},
@@ -191,6 +202,9 @@ var e2eCases = []e2eCase{
 	{name: "updown_topranking_bad_target", args: []string{"updown", "topranking", "-r", "ref.fasta", "--query", "query.fasta", "--target", "msa_badrow.fasta", "--size-total", "4"}},
 	{name: "updown_topranking_bad_csv_target", args: []string{"updown", "topranking", "--query", "query.csv", "--target", "target_bad.csv", "--size-total", "4"}},
 	{name: "updown_topranking_bad_csv_query", args: []string{"updown", "topranking", "--query", "target_bad.csv", "--target", "target.csv", "--size-total", "4"}},
+	{name: "updown_topranking_csv_wrong_fields", args: []string{"updown", "topranking", "--query", "query.csv", "--target", "target_badfields.csv", "--size-total", "4"}},
+	{name: "updown_topranking_csv_wrong_fields_query", args: []string{"updown", "topranking", "--query", "target_badfields.csv", "--target", "target.csv", "--size-total", "4"}},
+	{name: "updown_topranking_csv_wrong_fields_strict", args: []string{"updown", "topranking", "--query", "query.csv", "--target", "target_badfields.csv", "--size-total", "4", "--strict"}},
 	{name: "updown_topranking_bad_csv_strict", args: []string{"updown", "topranking", "--query", "query.csv", "--target", "target_bad.csv", "--size-total", "4", "--strict"}},
 	{name: "updown_topranking_fasta", args: []string{"updown", "topranking", "-r", "ref.fasta", "--query", "query.fasta", "--target", "target.fasta", "--size-total", "4"}},
 	{name: "updown_topranking_short_flags", args: []string{"updown", "topranking", "-r", "ref.fasta", "-q", "query.fasta", "-t", "target.fasta", "--size-total", "4"}},
@@ -217,6 +231,11 @@ var e2eCases = []e2eCase{
 	{name: "sam_toma", args: []string{"sam", "toMultiAlign", "-s", "aln.sam"}, threadsFlag: "-T"},
 	{name: "sam_toma_t_is_not_threads", args: []string{"sam", "toMultiAlign", "-s", "aln.sam", "-t", "4"}},
 	{name: "sam_toma_stdin", args: []string{"sam", "toMultiAlign"}, stdin: "aln.sam"},
+
+	// an input path that is a pipe is read like stdin, plain or gzipped
+	{name: "pipe_path_sam_variants", args: []string{"sam", "variants", "-s", "/dev/stdin", "-r", "ref.fasta", "-a", "ref.gb"}, stdin: "aln.sam", pipe: true},
+	{name: "pipe_path_gzip_sam_toma", args: []string{"sam", "toMultiAlign", "-s", "/dev/stdin"}, stdin: "aln.sam.gz", pipe: true},
+	{name: "pipe_path_variants_reference_id", args: []string{"variants", "-q", "/dev/stdin", "--reference-id", "ref", "-a", "ref.gb"}, stdin: "msa.fasta", pipe: true},
 	{name: "sam_toma_pad", args: []string{"sam", "toMultiAlign", "-s", "aln.sam", "--pad"}},
 	{name: "sam_toma_start_end_pad", args: []string{"sam", "toMultiAlign", "-s", "aln.sam", "--start", "20", "--end", "100", "--pad"}},
 	{name: "sam_toma_reference_rejected", args: []string{"sam", "toMultiAlign", "-s", "aln.sam", "-r", "ref.fasta"}},
@@ -251,6 +270,11 @@ var e2eCases = []e2eCase{
 	{name: "sam_topa_badrecord", args: []string{"sam", "toPairAlign", "-s", "aln_badrecord.sam", "-r", "ref.fasta", "-o", "stdout"}},
 	{name: "sam_topa_empty", args: []string{"sam", "toPairAlign", "-s", "empty.sam", "-r", "ref.fasta", "-o", "stdout"}},
 	{name: "sam_topa_equals", args: []string{"sam", "toPairAlign", "-s", "aln_equals.sam", "-r", "ref.fasta", "-o", "stdout"}, threadsFlag: "-T"},
+	// a reference with gaps: --start and --end are in ungapped reference coordinates, with a warning
+	{name: "sam_topa_gapped_ref", args: []string{"sam", "toPairAlign", "-s", "aln_gapped.sam", "-r", "ref_gapped.fasta", "-o", "stdout"}},
+	{name: "sam_topa_gapped_ref_start_end", args: []string{"sam", "toPairAlign", "-s", "aln_gapped.sam", "-r", "ref_gapped.fasta", "-o", "stdout", "--start", "10", "--end", "60"}},
+	{name: "sam_topa_gapped_ref_start", args: []string{"sam", "toPairAlign", "-s", "aln_gapped.sam", "-r", "ref_gapped.fasta", "-o", "stdout", "--start", "20"}},
+	{name: "sam_topa_gapped_ref_end_past_bases", args: []string{"sam", "toPairAlign", "-s", "aln_gapped.sam", "-r", "ref_gapped.fasta", "-o", "stdout", "--end", "125"}},
 	{name: "sam_topa_no_outpath", args: []string{"sam", "toPairAlign", "-s", "aln.sam", "-r", "ref.fasta"}},
 
 	// sam variants
@@ -267,11 +291,12 @@ var e2eCases = []e2eCase{
 	{name: "sam_variants_twosq", args: []string{"sam", "variants", "-s", "aln_twosq.sam", "-r", "ref.fasta", "-a", "ref.gb"}},
 	{name: "sam_variants_empty", args: []string{"sam", "variants", "-s", "empty.sam", "-r", "ref.fasta", "-a", "ref.gb"}},
 	{name: "sam_variants_otherseq", args: []string{"sam", "variants", "-s", "aln_otherseq.sam", "-r", "ref.fasta", "-a", "ref.gb"}},
+	{name: "sam_variants_gapped_ref", args: []string{"sam", "variants", "-s", "aln_gapped.sam", "-r", "ref_gapped.fasta"}},
 	{name: "sam_variants_equals", args: []string{"sam", "variants", "-s", "aln_equals.sam", "-r", "ref.fasta", "-a", "ref.gb"}, threadsFlag: "-T"},
 }
 
 // runE2E runs one command line in a fresh copy of the inputs and renders the result.
-func runE2E(t *testing.T, args []string, stdin string) string {
+func runE2E(t *testing.T, args []string, stdin string, pipe bool) string {
 	t.Helper()
 	inputs, err := filepath.Abs(filepath.Join("testdata", "e2e", "inputs"))
 	if err != nil {
@@ -312,6 +337,10 @@ func runE2E(t *testing.T, args []string, stdin string) string {
 		}
 		defer f.Close()
 		c.Stdin = f
+		if pipe {
+			// a reader that is not an *os.File is copied to the command through a pipe
+			c.Stdin = struct{ io.Reader }{f}
+		}
 	}
 	err = c.Run()
 	if ctx.Err() != nil {
@@ -328,7 +357,11 @@ func runE2E(t *testing.T, args []string, stdin string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "args: %s\n", strings.Join(args, " "))
 	if stdin != "" {
-		fmt.Fprintf(&b, "stdin: %s\n", stdin)
+		if pipe {
+			fmt.Fprintf(&b, "stdin: %s (through a pipe)\n", stdin)
+		} else {
+			fmt.Fprintf(&b, "stdin: %s\n", stdin)
+		}
 	}
 	fmt.Fprintf(&b, "exit: %d\n", code)
 	if code != 0 {
@@ -376,7 +409,7 @@ func TestEndToEnd(t *testing.T) {
 		seen[tc.name] = true
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got := runE2E(t, tc.args, tc.stdin)
+			got := runE2E(t, tc.args, tc.stdin, tc.pipe)
 			golden := filepath.Join("testdata", "e2e", "golden", tc.name+".txt")
 			if *updateGolden {
 				if err := os.MkdirAll(filepath.Dir(golden), 0o755); err != nil {
@@ -396,7 +429,7 @@ func TestEndToEnd(t *testing.T) {
 			}
 			if tc.threadsFlag != "" {
 				args := append(append([]string{}, tc.args...), tc.threadsFlag, "4")
-				threaded := runE2E(t, args, tc.stdin)
+				threaded := runE2E(t, args, tc.stdin, tc.pipe)
 				// the recorded command line differs; everything after it must not
 				_, a, _ := strings.Cut(got, "\n")
 				_, b, _ := strings.Cut(threaded, "\n")

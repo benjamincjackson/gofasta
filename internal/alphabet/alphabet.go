@@ -46,10 +46,14 @@ func TranslateCodon(a, b, c byte) byte {
 	return codonTable[codonKey(a, b, c)]
 }
 
-// Translate translates a nucleotide sequence (in upper or lower case) to a protein sequence. A codon with
-// ambiguous nucleotides is translated if it can only stand for one amino acid; a codon that cannot be
-// translated is an error if strict, else X.
-func Translate(nuc string, strict bool) (string, error) {
+// Translate translates a nucleotide sequence (in upper or lower case) to a protein sequence with the standard
+// genetic code (see Code.Translate).
+func Translate(nuc string, strict bool) (string, error) { return Code{}.Translate(nuc, strict) }
+
+// Translate translates a nucleotide sequence (in upper or lower case) to a protein sequence in this genetic
+// code. A codon with ambiguous nucleotides is translated if it can only stand for one amino acid; a codon
+// that cannot be translated is an error if strict, else X.
+func (c Code) Translate(nuc string, strict bool) (string, error) {
 	if len(nuc)%3 != 0 {
 		return "", ErrorCDSNotModThree
 	}
@@ -57,7 +61,7 @@ func Translate(nuc string, strict bool) (string, error) {
 	var translation strings.Builder
 	translation.Grow(len(nuc) / 3)
 	for i := 0; i+3 <= len(nuc); i += 3 {
-		if aa := TranslateCodon(nuc[i], nuc[i+1], nuc[i+2]); aa != 0 {
+		if aa := c.TranslateCodon(nuc[i], nuc[i+1], nuc[i+2]); aa != 0 {
 			translation.WriteByte(aa)
 		} else if strict {
 			return "", errors.New("Translation error: Untranslatable codon: " + nuc[i:i+3])

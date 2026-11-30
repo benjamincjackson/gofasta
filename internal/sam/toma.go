@@ -38,12 +38,9 @@ func ToMultiAlign(samIn io.Reader, out io.Writer, wrap int, trimstart int, trime
 		if group.equals {
 			equals.Add(1)
 		}
-		rawseq, notes, err := getSeqFromBlock(group.records, refLen, false)
+		rawseq, _, err := paintRecords(group.records, refLen)
 		if err != nil {
 			return fasta.Record{}, pipeline.Named(group.records[0].Name, err)
-		}
-		for _, n := range notes {
-			src.note(group.idx, n)
 		}
 		return getRecord(rawseq, group.records[0].Name, group.idx, trim, pad, trimstart, trimend), nil
 	}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -35,11 +36,23 @@ func (neighbours *catchmentStruct) consider(target fasta.EncodedRecord, distance
 		}
 		return
 	}
-	furthest := neighbours.catchment[catchmentSize-1]
-	if lessDistance(distance, furthest.distance) || (distance == furthest.distance && target.Score > furthest.completeness) {
-		neighbours.catchment = append(neighbours.catchment, rs)
-		rearrangeCatchment(neighbours, catchmentSize)
+	if closer(rs, neighbours.catchment[catchmentSize-1]) {
+		neighbours.insert(rs, catchmentSize)
 	}
+}
+
+// insert puts rs into a full catchment, which is sorted, after every member at least as close (where sorting
+// the catchment with rs added last would put it), and drops the least close
+func (neighbours *catchmentStruct) insert(rs resultsStruct, catchmentSize int) {
+	c := neighbours.catchment
+	i := sort.Search(len(c), func(i int) bool { return closer(rs, c[i]) })
+	neighbours.catchment = slices.Insert(c, i, rs)[:catchmentSize]
+}
+
+// closer reports whether a is closer than b: at a smaller genetic distance (see lessDistance), or at the same
+// distance and more complete
+func closer(a, b resultsStruct) bool {
+	return lessDistance(a.distance, b.distance) || (a.distance == b.distance && a.completeness > b.completeness)
 }
 
 // ClosestN finds the closest sequence(s) by genetic distance to a query/queries. It writes the results
@@ -87,12 +100,10 @@ func ClosestN(catchmentSize int, maxdist float64, query, target io.Reader, measu
 }
 
 // rearrangeCatchment sorts a catchmentStruct so that the sequences in its catchment field are in order of
-// genetic distance, with ties broken by genome completeness. It is called before the catchment is written to
-// output, or if a new sequence is added to a catchmentStruct which is already at capacity
+// genetic distance, with ties broken by genome completeness (see closer). It is called when the catchment
+// fills up, and before one that never filled up is written to output
 func rearrangeCatchment(nS *catchmentStruct, catchmentSize int) {
-	sort.SliceStable(nS.catchment, func(i, j int) bool {
-		return lessDistance(nS.catchment[i].distance, nS.catchment[j].distance) || (nS.catchment[i].distance == nS.catchment[j].distance && nS.catchment[i].completeness > nS.catchment[j].completeness)
-	})
+	sort.SliceStable(nS.catchment, func(i, j int) bool { return closer(nS.catchment[i], nS.catchment[j]) })
 	nS.catchment = nS.catchment[0:catchmentSize]
 }
 

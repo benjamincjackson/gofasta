@@ -380,15 +380,28 @@ func TestAlternativeStartCodons(t *testing.T) {
 	}
 }
 
-// On a circular sequence (Is_circular=true) a GFF CDS row that crosses the origin ends past the sequence's
-// end; it gives the same CDS as the GenBank join across the origin, on either strand. Past the end of a
-// sequence that is not circular, or more than once round a circular one, is an error.
+// On a circular sequence (Is_circular=true) a GFF CDS that crosses the origin is one row that ends past the
+// sequence's end, or rows that run to the end and on from the start, in either order in the file; either
+// gives the same CDS as the GenBank join across the origin, on either strand. Past the end of a sequence
+// that is not circular, or more than once round a circular one, is an error.
 func TestGFFCDSAcrossTheOrigin(t *testing.T) {
 	const seq = "ATGAAACCCGGGTTTAAATAGCCATG" // 26 bases
 	circular := "ref\tt\tregion\t1\t26\t.\t+\t.\tID=ref:1..26;Is_circular=true\n"
 	for _, tc := range []struct{ row, location string }{
 		{"ref\tt\tCDS\t24\t32\t.\t+\t0\tID=c;Name=g\n", "join(24..26,1..6)"},
 		{"ref\tt\tCDS\t22\t30\t.\t-\t0\tID=c;Name=g\n", "complement(join(22..26,1..4))"},
+		// two rows, which sorted by start would read 1..6 first
+		{"ref\tt\tCDS\t24\t26\t.\t+\t0\tID=c;Name=g\nref\tt\tCDS\t1\t6\t.\t+\t0\tID=c;Name=g\n", "join(24..26,1..6)"},
+		{"ref\tt\tCDS\t1\t6\t.\t+\t0\tID=c;Name=g\nref\tt\tCDS\t24\t26\t.\t+\t0\tID=c;Name=g\n", "join(24..26,1..6)"},
+		{"ref\tt\tCDS\t1\t4\t.\t-\t0\tID=c;Name=g\nref\tt\tCDS\t22\t26\t.\t-\t0\tID=c;Name=g\n", "complement(join(22..26,1..4))"},
+		// with an intron before the origin, and one after it
+		{"ref\tt\tCDS\t17\t19\t.\t+\t0\tID=c;Name=g\nref\tt\tCDS\t24\t26\t.\t+\t0\tID=c;Name=g\nref\tt\tCDS\t1\t3\t.\t+\t0\tID=c;Name=g\n", "join(17..19,24..26,1..3)"},
+		{"ref\tt\tCDS\t24\t26\t.\t+\t0\tID=c;Name=g\nref\tt\tCDS\t1\t3\t.\t+\t0\tID=c;Name=g\nref\tt\tCDS\t10\t12\t.\t+\t0\tID=c;Name=g\n", "join(24..26,1..3,10..12)"},
+		// the phase is the 5' row's: 22..26 is not a whole number of codons, so 1..4 has phase 1
+		{"ref\tt\tCDS\t1\t4\t.\t+\t1\tID=c;Name=g\nref\tt\tCDS\t22\t26\t.\t+\t0\tID=c;Name=g\n", "join(22..26,1..4)"},
+		{"ref\tt\tCDS\t23\t26\t.\t-\t1\tID=c;Name=g\nref\tt\tCDS\t1\t5\t.\t-\t0\tID=c;Name=g\n", "complement(join(23..26,1..5))"},
+		// rows from the start that don't reach the end don't cross the origin
+		{"ref\tt\tCDS\t1\t3\t.\t+\t0\tID=c;Name=g\nref\tt\tCDS\t10\t15\t.\t+\t0\tID=c;Name=g\n", "join(1..3,10..15)"},
 	} {
 		got, _ := gffRegions(t, circular+tc.row, seq)
 		want, _ := genbankRegions(t, genbankText(seq, cdsSpec{tc.location, "g", "XXX"}), len(seq))
@@ -413,24 +426,38 @@ func TestGFFCDSAcrossTheOrigin(t *testing.T) {
 	}
 }
 
-// A GenBank CDS is translated with its /transl_table: in table 4 (Mycoplasma) TGA is W, so the reference's
-// own TGA (W in /translation) is no change and TAA is W2*; an unknown table falls back to the standard code.
+// A CDS is translated with its genetic code, GenBank's /transl_table or GFF3's transl_table: in table 4
+// (Mycoplasma) TGA is W, so the reference's own TGA is no change and TAA is W2*; an unknown table falls back
+// to the standard code. GenBank compares with its /translation (W at 2), GFF3 with the reference translated
+// (a stop at 2 in the standard code, so no change there).
 func TestTranslationTable(t *testing.T) {
 	const ref = "CCATGTGAAAATAACC" // CDS 3..14: ATG TGA AAA TAA, /translation MWK
 	for _, tc := range []struct {
-		table, que, want string
+		table, que, want, wantGFF string
 	}{
-		{"4", ref, ""},
-		{"4", "CCATGTGGAAATAACC", "nuc:A8G"},
-		{"4", "CCATGTAAAAATAACC", "aa:a:W2*(nuc:G7A)"},
-		{"1", ref, "aa:a:W2*()"},
-		{"99", ref, "aa:a:W2*()"},
+		{"4", ref, "", ""},
+		{"4", "CCATGTGGAAATAACC", "nuc:A8G", "nuc:A8G"},
+		{"4", "CCATGTAAAAATAACC", "aa:a:W2*(nuc:G7A)", "aa:a:W2*(nuc:G7A)"},
+		{"1", ref, "aa:a:W2*()", ""},
+		{"1", "CCATGTGGAAATAACC", "nuc:A8G", "aa:a:*2W(nuc:A8G)"},
+		{"99", ref, "aa:a:W2*()", ""},
+		{"", "CCATGTGGAAATAACC", "", "aa:a:*2W(nuc:A8G)"}, // no table: the standard code (GFF3 only)
 	} {
-		text := strings.Replace(genbankText(ref, cdsSpec{"3..14", "a", "MWK"}),
-			"/codon_start=1\n", "/codon_start=1\n                     /transl_table="+tc.table+"\n", 1)
-		cds, intergenic := genbankRegions(t, text, len(ref))
-		if got := callRegions(t, cds, intergenic, ref, tc.que, true); got != tc.want {
-			t.Errorf("table %s, %s: got %q, want %q", tc.table, tc.que, got, tc.want)
+		if tc.table != "" {
+			text := strings.Replace(genbankText(ref, cdsSpec{"3..14", "a", "MWK"}),
+				"/codon_start=1\n", "/codon_start=1\n                     /transl_table="+tc.table+"\n", 1)
+			cds, intergenic := genbankRegions(t, text, len(ref))
+			if got := callRegions(t, cds, intergenic, ref, tc.que, true); got != tc.want {
+				t.Errorf("GenBank, table %s, %s: got %q, want %q", tc.table, tc.que, got, tc.want)
+			}
+		}
+		attrs := "ID=c;Name=a"
+		if tc.table != "" {
+			attrs += ";transl_table=" + tc.table
+		}
+		cds, intergenic := gffRegions(t, "ref\tt\tCDS\t3\t14\t.\t+\t0\t"+attrs+"\n", ref)
+		if got := callRegions(t, cds, intergenic, ref, tc.que, true); got != tc.wantGFF {
+			t.Errorf("GFF3, table %q, %s: got %q, want %q", tc.table, tc.que, got, tc.wantGFF)
 		}
 	}
 }

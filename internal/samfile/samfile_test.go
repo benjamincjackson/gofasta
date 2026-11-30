@@ -30,8 +30,9 @@ var specFields = func() []*regexp.Regexp {
 	return out
 }()
 
-// A header line, as the specification gives it (section 1.3)
-var specHeaderLine = regexp.MustCompile(`^@(HD|SQ|RG|PG)(\t[A-Za-z][A-Za-z0-9]:[ -~]+)+$|^@CO\t.*$`)
+// A header line, as the specification gives it (section 1.3), with non-ASCII allowed in values: the
+// expression allows only printable ASCII, but the field descriptions allow UTF-8 in @PG CL and DS
+var specHeaderLine = regexp.MustCompile(`^@(HD|SQ|RG|PG)(\t[A-Za-z][A-Za-z0-9]:([ -~]|[^\x00-\x7f])+)+$|^@CO\t.*$`)
 
 func biogoHeader(text []byte) (h *biogosam.Header, err error) {
 	defer func() {
@@ -169,6 +170,13 @@ func TestHeadersFollowTheSpecification(t *testing.T) {
 		{"@RG\tID:a\n@RG\tID:a\n", false},
 		{"@RG\tSM:x\n", false},
 		{"@PG\tID:a\n@PG\tID:a\n", false},
+		{"@SQ\tSN:ref\tLN:10\n@PG\tID:minimap2\tCL:minimap2 -a /data/r\xc3\xa9f.fa q.fa\n", true}, // UTF-8 in CL
+		{"@SQ\tSN:ref\tLN:10\tDS:\xe2\x80\x9cthe\xe2\x80\x9d reference\n", true},                  // and in DS
+		{"@RG\tID:a\tSM:\xff\n", true},                 // any byte from 0x80
+		{"@SQ\tSN:r\xc3\xa9f\tLN:10\n", false},         // but not in a reference name
+		{"@SQ\tSN:ref\tLN:10\tAN:r\xc3\xa9f\n", false}, // nor an alternative one
+		{"@SQ\tSN:ref\tLN:10\tDS:a\x01b\n", false},     // control characters still not
+		{"@SQ\tSN:ref\tLN:10\tDS:a\x7fb\n", false},
 	}
 	for _, c := range cases {
 		_, err := ParseHeader([]byte(c.header))

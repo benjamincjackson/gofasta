@@ -3,7 +3,8 @@
 
 query.csv and target.csv are not written here: they are the output of `gofasta updown list -r ref.fasta`
 for query.fasta and target.fasta,
-and target_bad.csv is target.csv with two malformed lines added by hand.
+target_bad.csv is target.csv with two malformed lines added by hand, and target_badfields.csv is target.csv
+with lines of too few and too many fields added by hand (the last one cut off).
 
 Reference: 120 bp; geneA on the forward strand (11..61), geneB on the reverse strand (complement(70..108)).
 """
@@ -90,6 +91,9 @@ def genbank(extra=(), seq=None):
 
 
 write("ref.gb", genbank())
+# ref.gb without its sequence (no ORIGIN section), for use with a reference given separately
+gb_text = genbank()
+write("ref_noorigin.gb", gb_text[:gb_text.index("ORIGIN")] + "//\n")
 write("ref_tworecords.gb", genbank() + genbank())
 write("ref_locustag.gb", genbank().replace('/gene="geneB"', '/locus_tag="REF_002"'))  # reported under its /locus_tag
 # both CDSs named geneA, starting at different positions: reported under their /protein_id
@@ -182,6 +186,8 @@ write("msa_circular.fasta", fasta([(k, v[rot:] + v[:rot]) for k, v in msa]))
 # malformed inputs
 write("msa_badrow.fasta", fasta(msa[:3] + [("short", ref[:100])] + msa[3:]))
 write("msa_badnuc.fasta", fasta(msa[:3] + [("badnuc", ref[:50] + "J" + ref[51:])] + msa[3:]))
+# a record with an empty name (a bare ">"), q1's sequence
+write("msa_emptyname.fasta", fasta(msa[:2] + [("", msa[1][1])] + msa[2:]))
 write("empty.fasta", "")
 write("ignore.txt", "q6\n")
 write("ignore_crlf.txt", "q6\r\n  \r\n")
@@ -272,6 +278,14 @@ write("aln_equals.sam", header + "\n".join(eq) + "\n")
 odd = [records[0], rec("o1", 0, 1, [(120, "M")]), rec("o2", 0, 1, [(120, "M")])]
 odd[1] = odd[1][: odd[1].index("\t" + ref[:5])] + "\t" + ref[:10] + "-" * 5 + ref[15:59] + "_" + ref[60:] + "\t*"
 write("aln_otherseq.sam", header + "\n".join(odd) + "\n")
+
+# a reference with gaps: five "-" after base 15, as in a row of a multiple alignment. An aligner keeps each
+# gap as a position (LN 125), so the record's CIGAR deletes them; its one SNP is at ungapped position 50
+ref_gapped = ref[:15] + "-" * 5 + ref[15:]
+write("ref_gapped.fasta", fasta([("ref", ref_gapped)]))
+gapped_seq = ref[:49] + other(ref[49]) + ref[50:]
+write("aln_gapped.sam", "@HD\tVN:1.6\tSO:unsorted\n@SQ\tSN:ref\tLN:125\n" +
+      "\t".join(["g1", "0", "ref", "1", "60", "15M5D105M", "*", "0", "0", gapped_seq, "*"]) + "\n")
 
 
 # the annotations under names that don't say their format, for --genbank and --gff

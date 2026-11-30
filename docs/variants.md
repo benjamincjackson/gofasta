@@ -35,7 +35,8 @@ The reference is one of:
 
 - a fasta file of its own, the same width as the `--query` alignment (aligned to the same thing): `--reference`;
 - a record of the `--query` alignment, by its ID: `--reference-id`. Its own row is left out of the output. If the
-  alignment is read from stdin, the reference must be its first record;
+  alignment is read from stdin or a pipe (such as `-q <(zcat aln.fasta.gz)`), the reference must be its first
+  record;
 - without either, the sequence in the annotation file, in which case the alignment must be in the annotation's
   coordinates.
 
@@ -56,7 +57,9 @@ gofasta variants -q msa.fasta --reference-id ref -o variants.tsv
 | q7 | nuc:A14G\|nuc:T40C\|nuc:C115T |
 | q8 |  |
 
-The reference must be in the same coordinates as the annotation: as long as the annotation's sequence.
+The reference must be in the same coordinates as the annotation: as long as the annotation's sequence. An
+annotation without a sequence (a GenBank file with no `ORIGIN`, a GFF3 file with no `##FASTA`) can be used with a
+reference given by `--reference` or `--reference-id`; its CDSs must then lie within the reference.
 
 # Mutations in a SAM file
 
@@ -306,6 +309,8 @@ Feature lines whose type (column 3) is `CDS` are CDSs; lines that share an `ID` 
 
 A `CDS` line is reported under its `gene=`, or, if it has none, its `locus_tag=`, or else its `Name=` (in NCBI's
 GFF3, the protein accession), as for GenBank, so NCBI's GenBank and GFF3 files for a genome give the same output.
+A line with none of these is reported under its `protein_id=` (as in Ensembl's GFF3, whose `CDS` lines have only
+`ID`, `Parent` and `protein_id`).
 
 A CDS without any of these still counts as protein-coding, but its amino acid changes are not reported; a change
 in it that leaves the amino acid unchanged is reported as `nuc`, as in any CDS. So a `CDS` line can define a
@@ -315,6 +320,9 @@ covers (the stop codon of a polyprotein whose products do not include it, for ex
 it leaves the amino acid unchanged.
 
 A `CDS` line marked as a pseudogene (`pseudo=true`, as in NCBI's files) is not protein-coding, as in GenBank.
+
+The `CDS` and protein lines must all be on one sequence (column 1), and on the one in the `##sequence-region` line
+if the file has one: gofasta annotates one reference, so a file that describes several sequences is an error.
 
 # Proteins
 
@@ -487,7 +495,8 @@ were not annotated (also with `--strict`, which applies to the records of the in
 the same `ID` in a GFF3 file). On a circular genome, a CDS can cross the origin: in a GenBank file as a join such
 as `join(2309..3182,1..1625)`, and in a GFF3 file (whose sequence is marked circular, by a feature such as NCBI's
 `region` line with `Is_circular=true`) as a line whose end is past the end of the sequence (`2309..4807` on a
-genome of 3182 bases, as GFF3 writes it), read on from the first base.
+genome of 3182 bases, as GFF3 writes it), read on from the first base, or as lines that run to the end of the
+sequence and on from its start (`2309..3182` and `1..1625`, in either order).
 
 Its codons are read along the parts in order, so a codon can be split across a splice junction (as in HIV-1 tat and
 rev, or influenza M2 and NEP), and a base can be read twice (a -1 ribosomal frameshift, as in SARS-CoV-2 ORF1ab or
@@ -510,9 +519,10 @@ start codon of the CDS's genetic code is read as M too, so a kept GTG start is n
 start codon is reported (`M1V`, say). A CDS that starts with ATG is translated as usual, so a lost ATG start is
 reported (`M1L` for TTG).
 
-A GFF3 annotation has no translation, and gofasta does not read a genetic code from it (NCBI's give one as
-`transl_table=`, which is not used), so the reference sequence itself is translated, with the standard code; the two can
-differ at such codons, and wherever a CDS's genetic code is not the standard one.
+A GFF3 annotation has no translation, so the reference sequence itself is translated, with the CDS's genetic code
+from `transl_table=` (as NCBI's GFF3 gives it on each `CDS` line; the standard code if it has none). So the two
+formats can differ where a GenBank `/translation` differs from the reference, as at HXB2's nef codon 124, and at
+alternative start codons, which are read as M only from GenBank.
 
 **Unknown residues.** A reference residue that is unknown (X in `/translation`, or a reference codon with an
 ambiguity code or `N`, which GFF3 translates as X) gives no amino acid change, whatever the query has there, and

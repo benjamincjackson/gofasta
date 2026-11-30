@@ -167,11 +167,6 @@ func proteinFlags(cmd *cobra.Command) error {
 	return err
 }
 
-// annotationGiven reports whether one of the annotation flags (--annotation, --genbank, --gff) was given
-func annotationGiven(cmd *cobra.Command) bool {
-	return cmd.Flags().Changed("annotation") || cmd.Flags().Changed("genbank") || cmd.Flags().Changed("gff")
-}
-
 // kinds is the set of kinds of mutation --type names (all by default; mutationKinds has checked the names)
 func kinds(types []string) variants.Kinds {
 	k, _ := variants.ParseKinds(types)

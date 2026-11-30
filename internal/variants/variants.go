@@ -40,8 +40,8 @@ type Region struct {
 	// not ATG (a GenBank CDS that starts with a complete codon whose /translation starts with M: the start
 	// codons of its /transl_table)
 	StartCodons [][3]byte
-	// Code is the genetic code the query's codons are translated with: a GenBank CDS's /transl_table (the
-	// zero Code, the standard one, for GFF and by default)
+	// Code is the genetic code the query's codons (and a GFF CDS's reference) are translated with: a GenBank
+	// CDS's /transl_table or a GFF CDS's transl_table (the zero Code, the standard one, by default)
 	Code alphabet.Code
 	// Partial5 is true for a CDS whose 5' end is not in the annotation (GenBank "<" or ">" there, GFF
 	// start_range or end_range): its first codon is not a start codon, so the start-codon rules do not apply
@@ -118,26 +118,26 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 		err error
 	)
 
-	// Find the reference
-	// (Have to move the reader back to the beginning of the alignment, because we are scanning through it twice)
-	if refID != "" {
-		if x, ok := msaIn.(io.Seeker); ok && !stdin {
-			ref, err = findReference(msaIn, refID)
-			if err != nil {
-				return err
-			}
-			_, err = x.Seek(0, io.SeekStart)
-			if err != nil {
-				return err
-			}
+	// Find the reference: in an alignment that can be read again, by scanning through it and then moving back
+	// to its start
+	rewind, canRewind := msaIn.(io.Seeker)
+	canRewind = canRewind && !stdin
+	if refID != "" && canRewind {
+		ref, err = findReference(msaIn, refID)
+		if err != nil {
+			return err
+		}
+		_, err = rewind.Seek(0, io.SeekStart)
+		if err != nil {
+			return err
 		}
 	}
 
 	next := fasta.NewRecordSource(msaIn)
 
-	// from stdin, the reference must be the first record; it is read here, and handed on again as the
-	// first record of the alignment
-	if stdin && refID != "" {
+	// from stdin or a pipe, the reference must be the first record; it is read here, and handed on again as
+	// the first record of the alignment
+	if refID != "" && !canRewind {
 		first, err := next()
 		if err != nil {
 			return err
@@ -247,7 +247,7 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 // sequence and the annotation's CDS and intergenic regions, with its proteins as opts says. The reference is ref, unless ref has no
 // sequence, when it is the annotation's own sequence (with a note on stderr). Without its gaps, the
 // reference must be as long as the annotation's sequence and as its ##sequence-region, where the
-// annotation has them.
+// annotation has them (an annotation without a sequence needs ref).
 func LoadAnnotation(annoIn io.Reader, format string, ref fasta.EncodedRecord, opts ProteinOptions) (fasta.EncodedRecord, []Region, []int, error) {
 	fail := func(err error) (fasta.EncodedRecord, []Region, []int, error) {
 		return fasta.EncodedRecord{}, nil, nil, err
@@ -264,8 +264,9 @@ func LoadAnnotation(annoIn io.Reader, format string, ref fasta.EncodedRecord, op
 				return fail(err)
 			}
 		}
+		// (a file without a sequence, no ORIGIN, is checked only against the CDSs, as a GFF3 file without one)
 		refLenDegapped := len(ref.Decode().Degap().Seq)
-		if refLenDegapped != len(gb.ORIGIN) {
+		if len(gb.ORIGIN) > 0 && refLenDegapped != len(gb.ORIGIN) {
 			return fail(errors.New("the degapped reference sequence (" + ref.ID + ", " + strconv.Itoa(refLenDegapped) + " bases) is not the same length as the genbank annotation's sequence (" + strconv.Itoa(len(gb.ORIGIN)) + " bases)"))
 		}
 		cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped, opts)
@@ -353,6 +354,9 @@ func findReference(msaIn io.Reader, referenceID string) (fasta.EncodedRecord, er
 // pseudogene's rows (pseudo=true) are left out, and a CDS that is not a whole number of codons is skipped with
 // a warning.
 func RegionsFromGFF(anno gff.GFF, refSeqDegapped string, opts ProteinOptions) ([]Region, []int, error) {
+	if err := gffOneSequence(anno); err != nil {
+		return nil, nil, err
+	}
 	cdsGroups := gffGroups(anno, func(t string) bool { return t == "CDS" })
 	pepGroups := gffGroups(anno, func(t string) bool { return slices.Contains(gffPeptideTypes, t) })
 
@@ -386,6 +390,31 @@ func RegionsFromGFF(anno gff.GFF, refSeqDegapped string, opts ProteinOptions) ([
 	shareCodons(cds)
 
 	return cds, inter, nil
+}
+
+// gffOneSequence checks that the rows gofasta reads (CDSs and peptides) are all on one sequence (seqid), and,
+// if the annotation has one ##sequence-region, on that one: they are all placed on the one reference, so rows
+// of another sequence (a merged or hand-written file) would be annotated in the wrong place.
+func gffOneSequence(anno gff.GFF) error {
+	seqid := ""
+	for _, f := range anno.Features {
+		if f.Type != "CDS" && !slices.Contains(gffPeptideTypes, f.Type) {
+			continue
+		}
+		if seqid == "" {
+			seqid = f.Seqid
+		} else if f.Seqid != seqid {
+			return errors.New("the gff's CDS and peptide rows are on more than one sequence (" + strconv.Quote(seqid) + " and " + strconv.Quote(f.Seqid) + "): gofasta annotates one reference")
+		}
+	}
+	if len(anno.SequenceRegions) == 1 && seqid != "" {
+		for _, region := range anno.SequenceRegions {
+			if region.Seqid != seqid {
+				return errors.New("the gff's CDS and peptide rows are on sequence " + strconv.Quote(seqid) + ", but its ##sequence-region is " + strconv.Quote(region.Seqid))
+			}
+		}
+	}
+	return nil
 }
 
 // gffGroups returns the rows of a GFF3 annotation whose type is one that keep says to keep, grouped: rows
@@ -429,25 +458,45 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string, circular bool) (R
 		r.Product = v[0]
 	}
 	label := gffCDSLabel(fs)
+	// the genetic code (NCBI's GFF3 gives transl_table on each CDS row, as GenBank's /transl_table), or the
+	// standard one
+	if v := fs[0].Attributes["transl_table"]; len(v) > 0 {
+		table, err := strconv.Atoi(v[0])
+		code, ok := alphabet.GeneticCode(table)
+		if err != nil || !ok {
+			io.WriteString(gfio.Stderr, "warning: "+label+": unknown transl_table "+strconv.Quote(v[0])+", translated with the standard code\n")
+		} else {
+			r.Code = code
+		}
+	}
 	pos, strand, err := gffPositions(fs, label, len(refSeqDegapped), circular)
 	if err != nil {
 		return r, err
 	}
 	r.Strand = strand
-	// the phase of the 5' segment (the first on the plus strand, the last on the minus strand); the phases of
-	// the other segments are not used
+	// the rows in coordinate order, as gffPositions reads them (round the circle for a CDS across the origin)
 	fs = slices.Clone(fs)
 	slices.SortStableFunc(fs, func(a, b gff.Feature) int { return cmp.Compare(a.Start, b.Start) })
+	lowestStart := fs[0].Start
+	if circular {
+		fs = acrossTheOrigin(fs, len(refSeqDegapped))
+	}
+	// the phase of the 5' segment (the first on the plus strand, the last on the minus strand); the phases of
+	// the other segments are not used
 	phase := fs[0].Phase
 	if strand == -1 {
 		phase = fs[len(fs)-1].Phase
 	}
 
 	// partial ends (NCBI's GFF3: start_range on the row with the lowest start, end_range on the one with the
-	// highest end): the 5' and 3' ends depend on the strand
+	// highest end; for a CDS across the origin, the first and last rows round the circle): the 5' and 3' ends
+	// depend on the strand
 	highest := 0
 	for _, f := range fs {
 		highest = max(highest, f.End)
+	}
+	if fs[0].Start != lowestStart {
+		highest = fs[len(fs)-1].End
 	}
 	low, high := false, false
 	for _, f := range fs {
@@ -475,7 +524,7 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string, circular bool) (R
 	}
 	// a codon that cannot be translated (an ambiguity code or N in the reference) is X, as in a GenBank
 	// /translation: no amino acid change is reported from it
-	r.Translation, err = alphabet.Translate(refSeqFeat, false)
+	r.Translation, err = r.Code.Translate(refSeqFeat, false)
 	if err != nil {
 		return r, fmt.Errorf("%s: %w", label, err)
 	}
@@ -503,6 +552,9 @@ func gffPositions(fs []gff.Feature, label string, n int, circular bool) ([]int, 
 	// 5' segment first); then the positions in 5' to 3' order
 	fs = slices.Clone(fs)
 	slices.SortStableFunc(fs, func(a, b gff.Feature) int { return cmp.Compare(a.Start, b.Start) })
+	if circular {
+		fs = acrossTheOrigin(fs, n)
+	}
 	pos := make([]int, 0)
 	switch fs[0].Strand {
 	case "+":
@@ -528,6 +580,35 @@ func gffPositions(fs []gff.Feature, label string, n int, circular bool) ([]int, 
 		return pos, -1, nil
 	}
 	return nil, 0, errors.New(label + ": its strand must be + or -, got \"" + fs[0].Strand + "\"")
+}
+
+// acrossTheOrigin puts the rows of a CDS on a circular sequence of length n, sorted by start, in their order
+// round the circle: a CDS written as rows that run to the sequence's end and on from its start (such as
+// 25..30 then 1..6 on a 30-base sequence, which NCBI writes as one row, 25..36) starts at the row after the
+// largest gap between consecutive rows, so the rows from there come first. Any other CDS is returned as it is.
+func acrossTheOrigin(fs []gff.Feature, n int) []gff.Feature {
+	if len(fs) < 2 || fs[0].Start != 1 {
+		return fs
+	}
+	reachesEnd := false
+	for _, f := range fs {
+		reachesEnd = reachesEnd || f.End == n
+	}
+	if !reachesEnd {
+		return fs
+	}
+	gap, after := 0, -1
+	reached := fs[0].End // the furthest end so far, as rows may overlap
+	for i := 1; i < len(fs); i++ {
+		if g := fs[i].Start - reached; g > gap {
+			gap, after = g, i
+		}
+		reached = max(reached, fs[i].End)
+	}
+	if after < 0 {
+		return fs // the rows leave no gap: they cover the whole sequence
+	}
+	return append(slices.Clone(fs[after:]), fs[:after]...)
 }
 
 // gffIsCircular reports whether the annotation's sequence is circular: a feature (NCBI: its region) has
@@ -585,13 +666,14 @@ func codingPositions(pos []int, offset int, partial3 bool) ([]int, error) {
 }
 
 // gffFeatureName is the name used to report a CDS, as for GenBank (genbankCDSName): a CDS row's gene, or else
-// its locus_tag, or else its Name (in NCBI's GFF3, the protein accession); a mature_protein_region_of_CDS
-// row's Name. It is "" if there is none of them: such a CDS's amino acid changes are not reported. Only the
-// first row of a CDS in several rows is consulted.
+// its locus_tag, or else its Name (in NCBI's GFF3, the protein accession), or else its protein_id (as in
+// Ensembl's GFF3, whose CDS rows have only ID, Parent and protein_id); a mature_protein_region_of_CDS row's
+// Name. It is "" if there is none of them: such a CDS's amino acid changes are not reported. Only the first
+// row of a CDS in several rows is consulted.
 func gffFeatureName(f gff.Feature) string {
-	tags := []string{"gene", "locus_tag", "Name"}
-	if f.Type != "CDS" {
-		tags = tags[2:]
+	tags := []string{"Name"}
+	if f.Type == "CDS" {
+		tags = []string{"gene", "locus_tag", "Name", "protein_id"}
 	}
 	for _, tag := range tags {
 		if v := f.Attributes[tag]; len(v) > 0 && v[0] != "" {
@@ -1044,7 +1126,7 @@ type LineWriter struct {
 
 // NewLineWriter writes the header to w and returns a LineWriter that writes to w, with delimiter sep. Only mutations
 // of the kinds given, within start..end (either may be -1 for no limit), are written, and the reference itself (the
-// record named refID) is not. With groupAA, the amino acid changes from one indel window are written as one
+// record named refID, unless refID is "") is not. With groupAA, the amino acid changes from one indel window are written as one
 // entry (see Variant.Group).
 func NewLineWriter(w io.Writer, sep byte, start, end int, kinds Kinds, appendNuc, groupAA bool, refID string) (*LineWriter, error) {
 	if err := gfio.WriteRow(w, sep, "query", "mutations"); err != nil {
@@ -1055,7 +1137,7 @@ func NewLineWriter(w io.Writer, sep byte, start, end int, kinds Kinds, appendNuc
 
 // Write writes one query's mutations.
 func (lw *LineWriter) Write(AS AnnoStructs) error {
-	if AS.Queryname == lw.refID {
+	if lw.refID != "" && AS.Queryname == lw.refID {
 		return nil
 	}
 	b := lw.field[:0]
@@ -1112,7 +1194,7 @@ type Aggregator struct {
 
 // NewAggregator writes the header to w and returns an Aggregator that will write to w, with delimiter sep. Only
 // mutations of the kinds given, within start..end (either may be -1 for no limit), are counted, and the reference itself
-// (the record named refID) is not counted. With groupAA, the amino acid changes from one indel window
+// (the record named refID, unless refID is "") is not counted. With groupAA, the amino acid changes from one indel window
 // are counted as one entry (see Variant.Group).
 func NewAggregator(w io.Writer, sep byte, start, end int, kinds Kinds, appendNuc, groupAA bool, refID string) (*Aggregator, error) {
 	if err := gfio.WriteRow(w, sep, "mutation", "frequency"); err != nil {
@@ -1123,7 +1205,7 @@ func NewAggregator(w io.Writer, sep byte, start, end int, kinds Kinds, appendNuc
 
 // Add counts one query's mutations.
 func (a *Aggregator) Add(AS AnnoStructs) error {
-	if AS.Queryname == a.refID {
+	if a.refID != "" && AS.Queryname == a.refID {
 		return nil
 	}
 	a.n++

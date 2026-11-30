@@ -1,0 +1,7 @@
+args: sam variants -s aln_gapped.sam -r ref_gapped.fasta
+exit: 0
+--- stdout
+query	mutations
+g1	nuc:T50C
+--- stderr
+gofasta sam variants: warning: --reference has 5 gap characters ('-'): the reported positions are in ungapped reference coordinates, which don't count them (the SAM file's do)

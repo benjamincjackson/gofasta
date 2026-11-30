@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -74,6 +75,39 @@ func TestOpenInGzip(t *testing.T) {
 			}
 		}
 		f.Close()
+	}
+}
+
+// A path that is a pipe (a FIFO, /dev/stdin, a shell's <(...)) is read once, plain or gzipped, and is not
+// offered as an io.Seeker
+func TestOpenInPipe(t *testing.T) {
+	text := ">a\nACGT\n>b\nTTTT\n"
+	for name, content := range map[string][]byte{
+		"plain":   []byte(text),
+		"gzipped": gzipped(t, text, 5),
+	} {
+		r, w, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			w.Write(content)
+			w.Close()
+		}()
+		path := "/dev/fd/" + strconv.Itoa(int(r.Fd()))
+		f, err := OpenIn(path, "--x")
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if _, ok := f.(io.Seeker); ok {
+			t.Errorf("%s: a pipe is returned as an io.Seeker", name)
+		}
+		got, err := io.ReadAll(f)
+		if err != nil || string(got) != text {
+			t.Errorf("%s: got %q, %v, want %q", name, got, err, text)
+		}
+		f.Close()
+		r.Close()
 	}
 }
 

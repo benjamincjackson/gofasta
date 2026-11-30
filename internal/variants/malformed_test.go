@@ -1,6 +1,7 @@
 package variants
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -61,8 +62,36 @@ func TestMalformedGFFCDSGivesError(t *testing.T) {
 	}
 }
 
-// A CDS row is reported under its gene, or else its locus_tag, or else its Name, as a GenBank CDS is. A CDS
-// with none of them is not reported.
+// The rows gofasta reads must be on one sequence, and on the ##sequence-region's if there is one: they are all
+// placed on the one reference. Rows of other types may be on other sequences.
+func TestGFFRowsOnOneSequence(t *testing.T) {
+	const cds = "s\t.\tCDS\t1\t9\t.\t+\t0\tName=a\n"
+	for _, tc := range []struct {
+		name, text, err string
+	}{
+		{"one sequence", "##sequence-region s 1 9\n" + cds + "s\t.\tCDS\t1\t9\t.\t+\t0\tName=b\n", ""},
+		{"no sequence-region", cds, ""},
+		{"other types elsewhere", "##sequence-region s 1 9\n" + cds + "t\t.\tgene\t1\t9\t.\t+\t.\tName=g\n", ""},
+		{"two sequences", cds + "t\t.\tCDS\t1\t9\t.\t+\t0\tName=b\n",
+			`the gff's CDS and peptide rows are on more than one sequence ("s" and "t"): gofasta annotates one reference`},
+		{"a peptide on another", cds + "t\t.\tmature_protein_region_of_CDS\t1\t6\t.\t+\t.\tName=p\n",
+			`the gff's CDS and peptide rows are on more than one sequence ("s" and "t"): gofasta annotates one reference`},
+		{"not the sequence-region's", "##sequence-region t 1 9\n" + cds,
+			`the gff's CDS and peptide rows are on sequence "s", but its ##sequence-region is "t"`},
+	} {
+		g, err := gff.ReadGFF(strings.NewReader("##gff-version 3\n" + tc.text))
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		_, _, err = RegionsFromGFF(g, "ATGAAATAA", ProteinOptions{})
+		if got := fmt.Sprint(err); tc.err == "" && err != nil || tc.err != "" && got != tc.err {
+			t.Errorf("%s: got error %v, want %q", tc.name, err, tc.err)
+		}
+	}
+}
+
+// A CDS row is reported under its gene, or else its locus_tag, or else its Name, or else its protein_id, as a
+// GenBank CDS is. A CDS with none of them is not reported.
 func TestGFFCDSNaming(t *testing.T) {
 	for _, tc := range []struct{ typ, attrs, want string }{
 		{"CDS", "ID=cds-YP_1.1;Name=YP_1.1;gene=OPG001;locus_tag=MPXV-1", "OPG001"},
@@ -71,6 +100,9 @@ func TestGFFCDSNaming(t *testing.T) {
 		{"CDS", "ID=x;gene=N", "N"},
 		{"CDS", "ID=x;gene=;Name=S", "S"},
 		{"CDS", "ID=x", ""},
+		{"CDS", "ID=CDS:ENSP01;Parent=transcript:ENST01;protein_id=ENSP01", "ENSP01"}, // Ensembl's GFF3
+		{"CDS", "ID=x;Name=S;protein_id=P1", "S"},
+		{"CDS", "ID=x;protein_id=", ""},
 	} {
 		attrs, want := tc.attrs, tc.want
 		g, err := gff.ReadGFF(strings.NewReader("##gff-version 3\ns\t.\t" + tc.typ + "\t1\t9\t.\t+\t0\t" + attrs + "\n"))

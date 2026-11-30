@@ -285,14 +285,15 @@ func TestRunPanicInWorkBecomesTheRecordsError(t *testing.T) {
 }
 
 // A Handler warns about and skips a record whose work panicked, like any other failed record, and a
-// strict Handler stops with its error.
+// strict Handler stops with its error. The first panic (only) is also reported as a bug, with its stack.
 func TestHandlerSkipsPanickedRecords(t *testing.T) {
 	work := func(x int) (int, error) {
-		if x == 2 {
+		if x == 2 || x == 4 {
 			panic("boom")
 		}
 		return x, nil
 	}
+	const bug = "this is a bug in gofasta: please report it at https://github.com/benjamincjackson/gofasta/issues, with this message and the stack below (only the first panic's is shown)\n"
 	for _, strict := range []bool{false, true} {
 		var warn bytes.Buffer
 		var got []int
@@ -301,6 +302,15 @@ func TestHandlerSkipsPanickedRecords(t *testing.T) {
 			return nil
 		})
 		err := Run(context.Background(), 2, counter(5), work, h.Sink)
+		// the stack is that of the goroutine that panicked, so it names the work function
+		stack, ok := strings.CutPrefix(warn.String(), "warning: skipping (record 3): panic: boom\n")
+		if strict {
+			stack, ok = warn.String(), true
+		}
+		stack, hasBug := strings.CutPrefix(stack, bug)
+		if !ok || !hasBug || !strings.Contains(stack, "goroutine") || !strings.Contains(stack, "TestHandlerSkipsPanickedRecords") {
+			t.Errorf("strict %v: got warnings %q, want the first panic reported as a bug, with its stack", strict, warn.String())
+		}
 		if strict {
 			if err == nil || err.Error() != "(record 3): panic: boom" {
 				t.Errorf("strict: got error %v", err)
@@ -313,12 +323,12 @@ func TestHandlerSkipsPanickedRecords(t *testing.T) {
 		if err := h.Finish(); err != nil {
 			t.Fatal(err)
 		}
-		if !reflect.DeepEqual(got, []int{0, 1, 3, 4}) {
+		if !reflect.DeepEqual(got, []int{0, 1, 3}) {
 			t.Errorf("got records %v", got)
 		}
-		want := "warning: skipping (record 3): panic: boom\nwarning: skipped 1 of 5 records\n"
-		if warn.String() != want {
-			t.Errorf("got warnings %q, want %q", warn.String(), want)
+		// the second panic gets only its warning
+		if want := "warning: skipping (record 5): panic: boom\nwarning: skipped 2 of 5 records\n"; !strings.HasSuffix(warn.String(), want) || strings.Count(warn.String(), bug) != 1 {
+			t.Errorf("got warnings %q, want them to end %q, with one bug report", warn.String(), want)
 		}
 	}
 }
@@ -365,8 +375,15 @@ func TestRecordErrorsAreNamed(t *testing.T) {
 		"warning: skipping rec2 (record 3): panic: boom\n" +
 		"warning: skipping custom (record 4): named already\n" +
 		"warning: skipped 3 of 5 records\n"
-	if warn.String() != want {
-		t.Errorf("got warnings %q, want %q", warn.String(), want)
+	// the lines of the panic's bug report (TestHandlerSkipsPanickedRecords) are left out
+	var lines []string
+	for _, l := range strings.SplitAfter(warn.String(), "\n") {
+		if strings.HasPrefix(l, "warning: ") {
+			lines = append(lines, l)
+		}
+	}
+	if got := strings.Join(lines, ""); got != want {
+		t.Errorf("got warnings %q, want %q", got, want)
 	}
 
 	h = NewHandler(true, io.Discard, Noun{One: "record", Many: "records"}, func(int) error { return nil })

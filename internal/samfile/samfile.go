@@ -529,8 +529,10 @@ func ParseHeader(text []byte) (*Header, error) {
 }
 
 // headerTags returns the TAG:VALUE fields of a header line (after the record type), checking their form:
-// a tag of a letter then a letter or digit, ':', and a value of printable characters (spaces allowed), at
-// least one field, and no tag twice
+// a tag of a letter then a letter or digit, ':', and a value of printable ASCII characters (spaces allowed)
+// or bytes from 0x80 (the UTF-8 the specification allows in @PG CL and DS values, as minimap2 writes for a
+// non-ASCII path), at least one field, and no tag twice. SN, LN and AN are checked further by the line that
+// holds them.
 func headerTags(l []byte) (map[string][]byte, error) {
 	fields := bytes.Split(l, []byte{'\t'})[1:]
 	tags := make(map[string][]byte, len(fields))
@@ -539,7 +541,7 @@ func headerTags(l []byte) (map[string][]byte, error) {
 			return nil, errBadHeader
 		}
 		for _, c := range f[3:] {
-			if c < ' ' || c > '~' {
+			if c < ' ' || c == 0x7f {
 				return nil, errBadHeader
 			}
 		}
