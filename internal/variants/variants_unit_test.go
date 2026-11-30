@@ -54,7 +54,7 @@ func TestGetRegionsGFF(t *testing.T) {
 	}
 
 	desiredCDSResult := []Region{
-		{Name: "gene1", ID: "gene1", Strand: 1, Start: 6, Stop: 17, Translation: "MMM*", Positions: []int{6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}},
+		{Name: "gene1", ID: "gene1", Strand: 1, Start: 6, Stop: 17, Translation: "MMM*", Positions: []int{6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}, label: `gff CDS "gene1" at 6..17`},
 	}
 
 	if !reflect.DeepEqual(cdsregions, desiredCDSResult) {
@@ -80,7 +80,7 @@ func TestGetRegionsGFF(t *testing.T) {
 	}
 
 	desiredCDSResult = []Region{
-		{Name: "gene1", ID: "gene1", Strand: -1, Start: 7, Stop: 18, Translation: "MMM*", Positions: []int{18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7}},
+		{Name: "gene1", ID: "gene1", Strand: -1, Start: 7, Stop: 18, Translation: "MMM*", Positions: []int{18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7}, label: `gff CDS "gene1" at 7..18`},
 	}
 
 	if !reflect.DeepEqual(cdsregions, desiredCDSResult) {

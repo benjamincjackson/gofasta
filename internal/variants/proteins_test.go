@@ -213,6 +213,42 @@ ORIGIN`, 1)
 	}
 }
 
+// At --protein-level cds, a CDS without a name that has a named peptide in it is warned about, once: its amino
+// acid changes are not reported at that level, though they are at the lowest, under its peptides. A named
+// CDS, an unnamed one without named peptides, and the lowest level give no warning.
+func TestUnnamedCDSWithPeptidesWarnsAtCDSLevel(t *testing.T) {
+	unnamed := strings.Replace(peptidesGFF, "ID=cds-P_G.1;gene=g;Name=P_G.1;protein_id=P_G.1", "ID=pp", 1)
+	unnamedPeptides := strings.NewReplacer(";product=pepA;protein_id=P_A.1", "", ";product=pepB;protein_id=P_B.1", "",
+		";product=pepB1;protein_id=P_B1.1", "", ";product=pepX;protein_id=P_X.1", "").Replace(unnamed)
+	const want = "warning: gff CDS \"pp\" at 1..36 has no name (gene, locus_tag, Name or protein_id), so its amino acid changes are not reported at --protein-level cds; at --protein-level lowest they are, under its peptides\n"
+	for _, tc := range []struct {
+		name, gff string
+		level     ProteinLevel
+		want      string
+	}{
+		{"unnamed CDS, cds level", unnamed, LevelCDS, want},
+		{"unnamed CDS, lowest level", unnamed, LevelLowest, ""},
+		{"named CDS, cds level", peptidesGFF, LevelCDS, ""},
+		{"unnamed CDS and peptides, cds level", unnamedPeptides, LevelCDS, ""},
+	} {
+		g, err := gff.ReadGFF(strings.NewReader(tc.gff))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var stderr bytes.Buffer
+		old := gfio.Stderr
+		gfio.Stderr = &stderr
+		_, _, err = RegionsFromGFF(g, peptidesRef, ProteinOptions{Level: tc.level})
+		gfio.Stderr = old
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if stderr.String() != tc.want {
+			t.Errorf("%s: got stderr %q, want %q", tc.name, stderr.String(), tc.want)
+		}
+	}
+}
+
 // A peptide is named by its product, else its protein ID, else (GFF3) its Name, else its CDS's name; with
 // --protein-names id, by its protein ID, else its product, else (GFF3) its Name
 func TestPeptideNames(t *testing.T) {

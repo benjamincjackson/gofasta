@@ -101,7 +101,7 @@ updating:
 - Where the annotation cuts a CDS's product into smaller proteins (mature peptides, signal peptides), amino acid changes
   are reported under them, numbered from their own start: under HIV-1's reverse transcriptase rather than gag-pol, or
   SARS-CoV-2's RNA-dependent RNA polymerase rather than ORF1ab, for example. `--protein-level cds` reports them under
-  the CDS, as v1.2.3 did, and `--protein-names id` names proteins by their protein IDs.
+  the CDS, as v1.2.3 did with GenBank files, and `--protein-names id` names proteins by their protein IDs.
 - The `sam` commands combine a query's primary and supplementary records by a fixed priority, with a warning
   where they disagree.
 - A record that can't be processed (an invalid character, a different width from the rest of the alignment, a SAM record

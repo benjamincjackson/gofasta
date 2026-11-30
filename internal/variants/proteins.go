@@ -268,6 +268,8 @@ func finishRegions(cds []Region, peps []peptide, opts ProteinOptions) {
 		inPeptides = slices.DeleteFunc(slices.Clone(peps), func(p peptide) bool {
 			return slices.ContainsFunc(unused, func(u peptide) bool { return slices.Equal(u.pos, p.pos) })
 		})
+	} else {
+		warnUnnamedWithPeptides(cds, peps)
 	}
 
 	// names shared by proteins that start at different codons are told apart: the CDSs that are reported
@@ -287,6 +289,24 @@ func finishRegions(cds []Region, peps []peptide, opts ProteinOptions) {
 
 	if opts.Level == LevelLowest {
 		attachProteins(cds, inPeptides)
+	}
+}
+
+// warnUnnamedWithPeptides warns, for --protein-level cds, about each CDS without a name that has a named peptide
+// in it: its amino acid changes are not reported at that level (a CDS without a name is not), though they are
+// at the lowest level, under its peptides. (Only a GFF3 CDS can be without a name, as in a hand-written file
+// that names only the peptides of a polyprotein.)
+func warnUnnamedWithPeptides(cds []Region, peps []peptide) {
+	for _, r := range cds {
+		if r.Name != "" {
+			continue
+		}
+		if slices.ContainsFunc(peps, func(p peptide) bool {
+			_, ok := inFrame(r, p)
+			return ok && p.name != ""
+		}) {
+			io.WriteString(gfio.Stderr, "warning: "+r.label+" has no name (gene, locus_tag, Name or protein_id), so its amino acid changes are not reported at --protein-level cds; at --protein-level lowest they are, under its peptides\n")
+		}
 	}
 }
 
