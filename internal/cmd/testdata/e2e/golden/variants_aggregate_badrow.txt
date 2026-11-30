@@ -14,5 +14,5 @@ aa:geneB:R10H	0.125000000
 nuc:A100G	0.125000000
 nuc:C115T	0.125000000
 --- stderr
-gofasta variants: warning: skipping short (record 4): Gapped reference sequence and alignment are not the same width
+gofasta variants: warning: skipping short (record 4): not the same width as the reference
 gofasta variants: warning: skipped 1 of 10 records

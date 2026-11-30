@@ -13,7 +13,7 @@ import (
 )
 
 // ErrorCDSNotModThree is Translate's error for a sequence whose length is not a multiple of three
-var ErrorCDSNotModThree error = errors.New("Translation error: Nucleotide sequence not divisible by 3")
+var ErrorCDSNotModThree error = errors.New("the nucleotide sequence's length is not a multiple of 3")
 
 // codonDict is MakeCodonDict's table, built once and only read
 var codonDict = MakeCodonDict()

@@ -1,4 +1,4 @@
 args: variants -q msa_badrow.fasta --reference-id ref -a ref.gb --strict
 exit: 1
 --- stderr
-gofasta variants: error: short (record 4): Gapped reference sequence and alignment are not the same width
+gofasta variants: error: short (record 4): not the same width as the reference

@@ -133,8 +133,9 @@ func NewRecordSource(f io.Reader) func() (Record, error) {
 	}
 }
 
-// EncodeRecord encodes a record (see Record.Encode; Record.EncodeHardGaps if hardGaps), optionally
-// calculating its base content (atgc) and its completeness (score).
+// EncodeRecord encodes a record (see Record.Encode; if hardGaps, with gaps given Emmanuel Paradis' original
+// code, see encoding.MakeEncodingArrayHardGaps), optionally calculating its base content (atgc) and its
+// completeness (score).
 func EncodeRecord(record Record, hardGaps, atgc, score bool) (EncodedRecord, error) {
 	encodedRecord, err := record.encode(nil, hardGaps)
 	if err != nil {
@@ -169,9 +170,7 @@ func NewAlignmentSource(f io.Reader) func() (Record, error) {
 	}
 }
 
-// NewEncodedAlignmentSource is as NewAlignmentSource, but encodes each record (see Record.Encode;
-// Record.EncodeHardGaps if hardGaps), optionally calculating its base content (atgc) and its
-// completeness (score).
+// NewEncodedAlignmentSource is as NewAlignmentSource, but encodes each record (see EncodeRecord).
 func NewEncodedAlignmentSource(f io.Reader, hardGaps, atgc, score bool) func() (EncodedRecord, error) {
 	next := NewAlignmentSource(f)
 	return func() (EncodedRecord, error) {

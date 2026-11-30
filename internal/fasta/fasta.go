@@ -69,12 +69,6 @@ func (FR Record) EncodeOver(dst []byte) (EncodedRecord, error) {
 	return FR.encode(dst, false)
 }
 
-// EncodeHardGaps is Encode with gaps given Emmanuel Paradis' original code (see
-// encoding.MakeEncodingArrayHardGaps)
-func (FR Record) EncodeHardGaps() (EncodedRecord, error) {
-	return FR.encode(nil, true)
-}
-
 // Degap returns the record with the gaps ('-') removed from its sequence
 func (FR Record) Degap() Record {
 	FR.Seq = strings.ReplaceAll(FR.Seq, "-", "")

@@ -31,12 +31,12 @@ type SequenceRegion struct {
 }
 
 var (
-	errGFFParsingVersion    = errors.New("Error parsing gff version")
-	errGFFParsingSeqReg     = errors.New("Error parsing gff sequence-region")
-	errGFFParsingSeqID      = errors.New("Error parsing gff SeqID")
-	errGFFParsingStrand     = errors.New("Error parsing gff strand")
-	errGFFParsingPhase      = errors.New("Error parsing gff phase")
-	errGFFParsingAttributes = errors.New("Error parsing gff attributes")
+	errGFFParsingVersion    = errors.New("bad gff version")
+	errGFFParsingSeqReg     = errors.New("bad gff sequence-region")
+	errGFFParsingSeqID      = errors.New("bad gff seqid")
+	errGFFParsingStrand     = errors.New("bad gff strand")
+	errGFFParsingPhase      = errors.New("bad gff phase")
+	errGFFParsingAttributes = errors.New("bad gff attributes")
 )
 
 // maxLineLength is the longest line ReadGFF accepts.

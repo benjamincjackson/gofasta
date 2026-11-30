@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -39,7 +40,7 @@ func ToPairAlign(samIn, ref io.Reader, outpath string, wrap int, trimStart int, 
 		return err
 	}
 	if len(refs) != 1 {
-		return errors.New("Need one record in --reference")
+		return errors.New("--reference must have one record (it has " + strconv.Itoa(len(refs)) + ")")
 	}
 	refSeq := refs[0].Decode().Seq
 

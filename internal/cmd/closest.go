@@ -132,7 +132,7 @@ func closestMeasureName(measure string) (string, error) {
 	case "raw", "snp", "tn93":
 		return m, nil
 	}
-	return "", errors.New("Couldn't tell which distance --measure / -m to use (choose one of \"raw\", \"snp\" or \"tn93\")")
+	return "", errors.New("couldn't tell which distance --measure / -m to use (choose one of \"raw\", \"snp\" or \"tn93\")")
 }
 
 // measureErr is the error for a --measure that is not one of the distance measures, or nil
