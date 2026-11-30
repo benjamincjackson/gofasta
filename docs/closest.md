@@ -45,10 +45,10 @@ gofasta closest -q query.fasta -t target.fasta -o closest.tsv
 | query | closest | distance | SNPs |
 |---|---|---|---|
 | q1 | q6 | 0.000000000 |  |
-| q2 | q8 | 0.016666667 | C80T;A100G |
+| q2 | q8 | 0.016666667 | C80T\|A100G |
 | q5 | q6 | 0.010526316 | T50C |
 
-`SNPs` lists the sites at which the query and its closest target certainly differ, separated by `;`, each as the
+`SNPs` lists the sites at which the query and its closest target certainly differ, separated by `|`, each as the
 target's base, the position (1-based, along the alignment) and the query's base: `C80T` is a `C` in the target and
 a `T` in the query at position 80, written as `updown list` and `variants` write changes from the root or
 reference.

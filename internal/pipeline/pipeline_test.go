@@ -232,11 +232,24 @@ func TestRunStopsWhenTheContextIsCancelled(t *testing.T) {
 	waitForGoroutines(t, before)
 }
 
-// A context cancelled after the last record has reached the sink does not make a finished run fail.
+// A context cancelled once the end of the input has been read and the last record has reached the sink does
+// not make a finished run fail. (Cancelled when the last record reaches the sink, before the reader has seen
+// io.EOF, the run is not finished: it might have had more records.)
 func TestRunCompleteDespiteLateCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	err := Run(ctx, 4, counter(10), jitter, func(r Result[int]) error {
+	eof := make(chan struct{}) // closed when next returns io.EOF
+	i := 0
+	next := func() (int, error) {
+		if i == 10 {
+			close(eof)
+			return 0, io.EOF
+		}
+		i++
+		return i - 1, nil
+	}
+	err := Run(ctx, 4, next, jitter, func(r Result[int]) error {
 		if r.Idx == 9 {
+			<-eof
 			cancel()
 		}
 		return nil

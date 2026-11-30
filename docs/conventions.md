@@ -30,9 +30,10 @@ Every command that writes a table (`variants`, `sam variants`, `closest`, `updow
 A field that contains the delimiter, a double quote or a newline (a sequence name with a comma in it, say), or
 that begins with white space, is put in double quotes, as is standard for CSV.
 
-Lists inside a field are separated with `|` (mutations, ambiguity tracts) or `;` (the neighbours in `closest`
-and `updown topranking`), and mutations use `:`, so a sequence name that contains one of these characters can't
-be read back unambiguously from such a list.
+Lists inside a field are separated with `|` when they are of sites (mutations, SNPs, ambiguity tracts) and with `;`
+when they are of sequence names (the neighbours in `closest` and `updown topranking`). The changes listed in an `aa:`
+entry's parentheses, which are inside a `|` list, are separated with `;` too. Mutations use `:`, so a sequence name
+that contains one of these characters can't be read back unambiguously from such a list.
 
 ## Sequences
 
@@ -104,7 +105,7 @@ gofasta variants: error: badnuc (record 4): invalid nucleotide in fasta record (
 ## Messages and exit codes
 
 Every line gofasta writes to stderr starts with the command and a level: `error:`, `warning:` or `info:`, for
-example `gofasta closest: info: number of sequences in target alignment: 5`. Results only go to the output.
+example `gofasta variants: info: using --annotation fasta as reference`. Results only go to the output.
 
 The exit code is 0 if the command finished and at least one record was processed (an input with no records, such
 as a SAM file with a header and nothing else, is not an error, but an empty file is), and 1 if it stopped with an

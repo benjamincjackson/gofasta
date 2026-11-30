@@ -91,8 +91,8 @@ updating:
   * `-T, --threads` sets the threads for every command, and always defaults to all CPUs
   * `variants --append-snps` is now `variants --append-nuc`
 - Output tables are tab-separated, unless `--outfile` ends in `.csv` or `--csv` is given.
-- `closest`'s `SNPs` column writes each site as `C80T` (the target's base, the position, the query's base), as
-  `updown list` and `variants` do, instead of `80TC`.
+- `closest`'s `SNPs` column writes each site as `C80T` (the target's base, the position, the query's base), and
+  separates them with `|`, as `updown list` and `variants` do, instead of `80TC;100GA`.
 - `gofasta snps` is gone: `variants` without an annotation does the same job, faster, and also reports indels.
 - `variants` and `sam variants` report the amino acid changes from in-frame insertions and deletions, read more of
   GenBank and GFF3 annotations (joins, partial and circular CDSs, translation tables), name CDSs in the same way for

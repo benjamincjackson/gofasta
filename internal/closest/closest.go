@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"io"
 	"math"
 	"math/bits"
@@ -102,7 +101,6 @@ func loadQueries(query io.Reader, strict bool) ([]fasta.EncodedRecord, error) {
 	if err := h.Finish(); err != nil {
 		return nil, err
 	}
-	fmt.Fprintf(gfio.Stderr, "info: number of sequences in query alignment: %d\n", h.Total())
 	return queries, nil
 }
 
@@ -147,7 +145,6 @@ func scanTargets(queries []fasta.EncodedRecord, target io.Reader, measure string
 	if err := h.Finish(); err != nil {
 		return err
 	}
-	fmt.Fprintf(gfio.Stderr, "info: number of sequences in target alignment: %d\n", h.Total())
 	return nil
 }
 
@@ -328,7 +325,7 @@ func writeClosest(results []resultsStruct, measure string, w io.Writer, sep byte
 		return err
 	}
 	for _, result := range results {
-		if err := gfio.WriteRow(w, sep, result.qname, result.tname, formatDistance(result.distance, measure), strings.Join(result.snps, ";")); err != nil {
+		if err := gfio.WriteRow(w, sep, result.qname, result.tname, formatDistance(result.distance, measure), strings.Join(result.snps, "|")); err != nil {
 			return err
 		}
 	}
