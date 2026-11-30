@@ -434,20 +434,29 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string, circular bool) (R
 		return r, err
 	}
 	r.Strand = strand
-	// the phase of the 5' segment (the first on the plus strand, the last on the minus strand); the phases of
-	// the other segments are not used
+	// the rows in coordinate order, as gffPositions reads them (round the circle for a CDS across the origin)
 	fs = slices.Clone(fs)
 	slices.SortStableFunc(fs, func(a, b gff.Feature) int { return cmp.Compare(a.Start, b.Start) })
+	lowestStart := fs[0].Start
+	if circular {
+		fs = acrossTheOrigin(fs, len(refSeqDegapped))
+	}
+	// the phase of the 5' segment (the first on the plus strand, the last on the minus strand); the phases of
+	// the other segments are not used
 	phase := fs[0].Phase
 	if strand == -1 {
 		phase = fs[len(fs)-1].Phase
 	}
 
 	// partial ends (NCBI's GFF3: start_range on the row with the lowest start, end_range on the one with the
-	// highest end): the 5' and 3' ends depend on the strand
+	// highest end; for a CDS across the origin, the first and last rows round the circle): the 5' and 3' ends
+	// depend on the strand
 	highest := 0
 	for _, f := range fs {
 		highest = max(highest, f.End)
+	}
+	if fs[0].Start != lowestStart {
+		highest = fs[len(fs)-1].End
 	}
 	low, high := false, false
 	for _, f := range fs {

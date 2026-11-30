@@ -397,6 +397,9 @@ func TestGFFCDSAcrossTheOrigin(t *testing.T) {
 		// with an intron before the origin, and one after it
 		{"ref\tt\tCDS\t17\t19\t.\t+\t0\tID=c;Name=g\nref\tt\tCDS\t24\t26\t.\t+\t0\tID=c;Name=g\nref\tt\tCDS\t1\t3\t.\t+\t0\tID=c;Name=g\n", "join(17..19,24..26,1..3)"},
 		{"ref\tt\tCDS\t24\t26\t.\t+\t0\tID=c;Name=g\nref\tt\tCDS\t1\t3\t.\t+\t0\tID=c;Name=g\nref\tt\tCDS\t10\t12\t.\t+\t0\tID=c;Name=g\n", "join(24..26,1..3,10..12)"},
+		// the phase is the 5' row's: 22..26 is not a whole number of codons, so 1..4 has phase 1
+		{"ref\tt\tCDS\t1\t4\t.\t+\t1\tID=c;Name=g\nref\tt\tCDS\t22\t26\t.\t+\t0\tID=c;Name=g\n", "join(22..26,1..4)"},
+		{"ref\tt\tCDS\t23\t26\t.\t-\t1\tID=c;Name=g\nref\tt\tCDS\t1\t5\t.\t-\t0\tID=c;Name=g\n", "complement(join(23..26,1..5))"},
 		// rows from the start that don't reach the end don't cross the origin
 		{"ref\tt\tCDS\t1\t3\t.\t+\t0\tID=c;Name=g\nref\tt\tCDS\t10\t15\t.\t+\t0\tID=c;Name=g\n", "join(1..3,10..15)"},
 	} {
