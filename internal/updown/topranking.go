@@ -315,6 +315,10 @@ func TopRanking(query, target, root io.Reader, out io.Writer, sep byte, table bo
 
 	DA := encoding.MakeDecodingArray()
 	bufs := pipeline.NewBuffers[byte](threads)
+	ignore := make(map[string]bool, len(ignoreArray)) // shared by the workers, which only read it
+	for _, id := range ignoreArray {
+		ignore[id] = true
+	}
 	work := func(in targetIn) (rankedTarget, error) {
 		var t updownLine
 		var err error
@@ -326,7 +330,7 @@ func TopRanking(query, target, root io.Reader, out io.Writer, sep byte, table bo
 		if err != nil {
 			return rankedTarget{}, err
 		}
-		if t.ambCount > threshtarg || slices.Contains(ignoreArray, t.id) {
+		if t.ambCount > threshtarg || ignore[t.id] {
 			return rankedTarget{skip: true}, nil
 		}
 		rt := rankedTarget{line: t, directions: make([]int, len(queries)), distance: make([]int, len(queries))}
