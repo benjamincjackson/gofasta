@@ -488,7 +488,8 @@ were not annotated (also with `--strict`, which applies to the records of the in
 the same `ID` in a GFF3 file). On a circular genome, a CDS can cross the origin: in a GenBank file as a join such
 as `join(2309..3182,1..1625)`, and in a GFF3 file (whose sequence is marked circular, by a feature such as NCBI's
 `region` line with `Is_circular=true`) as a line whose end is past the end of the sequence (`2309..4807` on a
-genome of 3182 bases, as GFF3 writes it), read on from the first base.
+genome of 3182 bases, as GFF3 writes it), read on from the first base, or as lines that run to the end of the
+sequence and on from its start (`2309..3182` and `1..1625`, in either order).
 
 Its codons are read along the parts in order, so a codon can be split across a splice junction (as in HIV-1 tat and
 rev, or influenza M2 and NEP), and a base can be read twice (a -1 ribosomal frameshift, as in SARS-CoV-2 ORF1ab or

@@ -503,6 +503,9 @@ func gffPositions(fs []gff.Feature, label string, n int, circular bool) ([]int, 
 	// 5' segment first); then the positions in 5' to 3' order
 	fs = slices.Clone(fs)
 	slices.SortStableFunc(fs, func(a, b gff.Feature) int { return cmp.Compare(a.Start, b.Start) })
+	if circular {
+		fs = acrossTheOrigin(fs, n)
+	}
 	pos := make([]int, 0)
 	switch fs[0].Strand {
 	case "+":
@@ -528,6 +531,35 @@ func gffPositions(fs []gff.Feature, label string, n int, circular bool) ([]int, 
 		return pos, -1, nil
 	}
 	return nil, 0, errors.New(label + ": its strand must be + or -, got \"" + fs[0].Strand + "\"")
+}
+
+// acrossTheOrigin puts the rows of a CDS on a circular sequence of length n, sorted by start, in their order
+// round the circle: a CDS written as rows that run to the sequence's end and on from its start (such as
+// 25..30 then 1..6 on a 30-base sequence, which NCBI writes as one row, 25..36) starts at the row after the
+// largest gap between consecutive rows, so the rows from there come first. Any other CDS is returned as it is.
+func acrossTheOrigin(fs []gff.Feature, n int) []gff.Feature {
+	if len(fs) < 2 || fs[0].Start != 1 {
+		return fs
+	}
+	reachesEnd := false
+	for _, f := range fs {
+		reachesEnd = reachesEnd || f.End == n
+	}
+	if !reachesEnd {
+		return fs
+	}
+	gap, after := 0, -1
+	reached := fs[0].End // the furthest end so far, as rows may overlap
+	for i := 1; i < len(fs); i++ {
+		if g := fs[i].Start - reached; g > gap {
+			gap, after = g, i
+		}
+		reached = max(reached, fs[i].End)
+	}
+	if after < 0 {
+		return fs // the rows leave no gap: they cover the whole sequence
+	}
+	return append(slices.Clone(fs[after:]), fs[:after]...)
 }
 
 // gffIsCircular reports whether the annotation's sequence is circular: a feature (NCBI: its region) has
