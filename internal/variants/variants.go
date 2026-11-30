@@ -36,6 +36,7 @@ type Region struct {
 	Translation string // the reference's residues: GenBank's /translation with '*' added, or the GFF CDS translated
 	Strand      int    // 1 (forward) or -1 (reverse)
 	Positions   []int  // the CDS's 1-based reference positions, in CDS order (3' to 5' on the forward strand if reverse)
+	label       string // names a GFF CDS in messages (see gffCDSLabel)
 	// StartCodons, if set, are the codons read as M in the first codon where the reference's first codon is
 	// not ATG (a GenBank CDS that starts with a complete codon whose /translation starts with M: the start
 	// codons of its /transl_table)
@@ -458,6 +459,7 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string, circular bool) (R
 		r.Product = v[0]
 	}
 	label := gffCDSLabel(fs)
+	r.label = label
 	// the genetic code (NCBI's GFF3 gives transl_table on each CDS row, as GenBank's /transl_table), or the
 	// standard one
 	if v := fs[0].Attributes["transl_table"]; len(v) > 0 {

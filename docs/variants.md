@@ -386,6 +386,10 @@ gofasta variants -q msa.fasta --reference-id ref -a ref_peptides.gb --protein-le
 | q7 | aa:geneA:I2V\|nuc:T40C\|nuc:C115T |
 | q8 |  |
 
+A GFF3 `CDS` with no name (see [GFF3](#gff3)) isn't reported at either level, but at the lowest its changes are
+reported under its named peptides, if it has any. So with a file that names only the peptides of a polyprotein,
+`--protein-level cds` reports none of its amino acid changes, and says so with a warning.
+
 The changes from one in-frame indel are worked out in the CDS and then reported under the proteins they fall in, so
 an indel at a cleavage site (between two peptides) gives changes in both. With `--group-aa`, an indel's changes are
 one entry under each protein they fall in, with that protein's residues: a deletion of the last two residues of one
