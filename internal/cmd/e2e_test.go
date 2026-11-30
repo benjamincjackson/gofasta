@@ -24,7 +24,8 @@ import (
 // Regenerate the golden files with: go test ./cmd -run TestEndToEnd -update
 // The inputs are written by testdata/e2e/make_inputs.py (needs Biopython), except query.csv and
 // target.csv, which are the output of gofasta updown list for query.fasta and target.fasta, and
-// target_bad.csv, which is target.csv with two malformed lines added.
+// target_bad.csv, which is target.csv with two malformed lines added, and target_badfields.csv, which is
+// target.csv with lines of too few and too many fields added (the last one cut off).
 
 var updateGolden = flag.Bool("update", false, "rewrite the end-to-end golden files")
 
@@ -201,6 +202,9 @@ var e2eCases = []e2eCase{
 	{name: "updown_topranking_bad_target", args: []string{"updown", "topranking", "-r", "ref.fasta", "--query", "query.fasta", "--target", "msa_badrow.fasta", "--size-total", "4"}},
 	{name: "updown_topranking_bad_csv_target", args: []string{"updown", "topranking", "--query", "query.csv", "--target", "target_bad.csv", "--size-total", "4"}},
 	{name: "updown_topranking_bad_csv_query", args: []string{"updown", "topranking", "--query", "target_bad.csv", "--target", "target.csv", "--size-total", "4"}},
+	{name: "updown_topranking_csv_wrong_fields", args: []string{"updown", "topranking", "--query", "query.csv", "--target", "target_badfields.csv", "--size-total", "4"}},
+	{name: "updown_topranking_csv_wrong_fields_query", args: []string{"updown", "topranking", "--query", "target_badfields.csv", "--target", "target.csv", "--size-total", "4"}},
+	{name: "updown_topranking_csv_wrong_fields_strict", args: []string{"updown", "topranking", "--query", "query.csv", "--target", "target_badfields.csv", "--size-total", "4", "--strict"}},
 	{name: "updown_topranking_bad_csv_strict", args: []string{"updown", "topranking", "--query", "query.csv", "--target", "target_bad.csv", "--size-total", "4", "--strict"}},
 	{name: "updown_topranking_fasta", args: []string{"updown", "topranking", "-r", "ref.fasta", "--query", "query.fasta", "--target", "target.fasta", "--size-total", "4"}},
 	{name: "updown_topranking_short_flags", args: []string{"updown", "topranking", "-r", "ref.fasta", "-q", "query.fasta", "-t", "target.fasta", "--size-total", "4"}},

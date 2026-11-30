@@ -3,7 +3,8 @@
 
 query.csv and target.csv are not written here: they are the output of `gofasta updown list -r ref.fasta`
 for query.fasta and target.fasta,
-and target_bad.csv is target.csv with two malformed lines added by hand.
+target_bad.csv is target.csv with two malformed lines added by hand, and target_badfields.csv is target.csv
+with lines of too few and too many fields added by hand (the last one cut off).
 
 Reference: 120 bp; geneA on the forward strand (11..61), geneB on the reverse strand (complement(70..108)).
 """

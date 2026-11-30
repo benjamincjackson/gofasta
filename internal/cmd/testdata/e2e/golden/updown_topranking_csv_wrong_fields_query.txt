@@ -1,0 +1,14 @@
+args: updown topranking --query target_badfields.csv --target target.csv --size-total 4
+exit: 0
+--- stdout
+query	closestsame	closestup	closestdown	closestside
+q3	q8;q4		q6;q7	
+q4	q8;q4		q6;q7	
+q6	q6	q8;q4		q7
+q7	q7	q8;q4		q6
+q8	q8;q4		q6;q7	
+--- stderr
+gofasta updown topranking: warning: skipping short (query 2): wrong number of fields: 4, not 5
+gofasta updown topranking: warning: skipping long (query 4): wrong number of fields: 6, not 5
+gofasta updown topranking: warning: skipping cut (query 8): wrong number of fields: 1, not 5
+gofasta updown topranking: warning: skipped 3 of 8 queries

@@ -59,10 +59,11 @@ func (r csvRow) RecordName() string {
 // newCSVSource returns a function that reads one data line per call from a file in the format written by
 // gofasta updown list, comma- or (with --tsv) tab-separated, and returns io.EOF after the last one. The
 // delimiter is the header's; it checks the header, returning badHeader if it is not updown list's, but not
-// the data lines (see parseCSVRow).
+// the data lines, whatever their number of fields (see parseCSVRow).
 func newCSVSource(in io.Reader, badHeader error) func() (csvRow, error) {
 	br := bufio.NewReader(in)
 	r := csv.NewReader(br)
+	r.FieldsPerRecord = -1
 	if b, _ := br.Peek(len(listHeader)); string(b) == tsvListHeader() {
 		r.Comma = '\t'
 	}
@@ -93,6 +94,9 @@ func newCSVSource(in io.Reader, badHeader error) func() (csvRow, error) {
 func parseCSVRow(row csvRow) (updownLine, error) {
 	record := row.fields
 	fail := func(err error) (updownLine, error) { return updownLine{}, pipeline.Named(record[0], err) }
+	if n := len(strings.Split(listHeader, ",")); len(record) != n {
+		return fail(errors.New("wrong number of fields: " + strconv.Itoa(len(record)) + ", not " + strconv.Itoa(n)))
+	}
 
 	a, err := getAmbArr(record[2])
 	if err != nil {

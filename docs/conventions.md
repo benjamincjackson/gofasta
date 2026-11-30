@@ -75,7 +75,8 @@ A problem with an input as a whole (a file that can't be read as FASTA or SAM, a
 SAM header) or with a flag stops the command with an error.
 
 A single record that can't be processed (an invalid character, a different width from the rest of the
-alignment, a SAM record that doesn't follow the specification) is skipped with a warning that names it and gives
+alignment, a SAM record that doesn't follow the specification, a line of `updown list` CSV output with a bad
+field or the wrong number of fields) is skipped with a warning that names it and gives
 its place in the input, and a summary at the end:
 
 ```

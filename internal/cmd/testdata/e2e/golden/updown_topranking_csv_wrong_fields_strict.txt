@@ -1,0 +1,4 @@
+args: updown topranking --query query.csv --target target_badfields.csv --size-total 4 --strict
+exit: 1
+--- stderr
+gofasta updown topranking: error: short (target 2): wrong number of fields: 4, not 5
