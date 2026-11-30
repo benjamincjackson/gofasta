@@ -314,14 +314,16 @@ type Noun struct {
 //	warning: skipping NAME (NOUN N): ERROR
 //
 // and skipped, and the others are passed to f. After Run, Finish reports how many were skipped. Read
-// errors (*ReadError) always stop the pipeline.
+// errors (*ReadError) always stop the pipeline. A record whose work panicked (a *RecordPanicError) is
+// handled in the same way, but the first one is also reported on warn as a bug, with its stack.
 type Handler[T any] struct {
-	strict  bool
-	warn    io.Writer
-	noun    Noun
-	f       func(T) error
-	total   int
-	skipped int
+	strict    bool
+	warn      io.Writer
+	noun      Noun
+	f         func(T) error
+	total     int
+	skipped   int
+	panicSeen bool
 }
 
 // NewHandler returns a Handler that passes the records that did not fail to f.
@@ -340,11 +342,28 @@ func (h *Handler[T]) Sink(r Result[T]) error {
 		return r.Err
 	}
 	if h.strict {
+		if err := h.reportPanic(r); err != nil {
+			return err
+		}
 		return fmt.Errorf("%s: %w", h.where(r), r.Err)
 	}
 	h.total++
 	h.skipped++
-	_, err := fmt.Fprintf(h.warn, "warning: skipping %s: %v\n", h.where(r), r.Err)
+	if _, err := fmt.Fprintf(h.warn, "warning: skipping %s: %v\n", h.where(r), r.Err); err != nil {
+		return err
+	}
+	return h.reportPanic(r)
+}
+
+// reportPanic writes, for the first record whose work panicked, that this is a bug, and the stack of the
+// goroutine that panicked. Later panics get only their warning, so that stderr is not flooded.
+func (h *Handler[T]) reportPanic(r Result[T]) error {
+	var pe *RecordPanicError
+	if h.panicSeen || !errors.As(r.Err, &pe) {
+		return nil
+	}
+	h.panicSeen = true
+	_, err := fmt.Fprintf(h.warn, "this is a bug in gofasta: please report it at https://github.com/benjamincjackson/gofasta/issues, with this message and the stack below (only the first panic's is shown)\n%s", pe.Stack)
 	return err
 }
 
