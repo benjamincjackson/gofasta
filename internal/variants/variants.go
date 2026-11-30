@@ -617,13 +617,14 @@ func codingPositions(pos []int, offset int, partial3 bool) ([]int, error) {
 }
 
 // gffFeatureName is the name used to report a CDS, as for GenBank (genbankCDSName): a CDS row's gene, or else
-// its locus_tag, or else its Name (in NCBI's GFF3, the protein accession); a mature_protein_region_of_CDS
-// row's Name. It is "" if there is none of them: such a CDS's amino acid changes are not reported. Only the
-// first row of a CDS in several rows is consulted.
+// its locus_tag, or else its Name (in NCBI's GFF3, the protein accession), or else its protein_id (as in
+// Ensembl's GFF3, whose CDS rows have only ID, Parent and protein_id); a mature_protein_region_of_CDS row's
+// Name. It is "" if there is none of them: such a CDS's amino acid changes are not reported. Only the first
+// row of a CDS in several rows is consulted.
 func gffFeatureName(f gff.Feature) string {
-	tags := []string{"gene", "locus_tag", "Name"}
-	if f.Type != "CDS" {
-		tags = tags[2:]
+	tags := []string{"Name"}
+	if f.Type == "CDS" {
+		tags = []string{"gene", "locus_tag", "Name", "protein_id"}
 	}
 	for _, tag := range tags {
 		if v := f.Attributes[tag]; len(v) > 0 && v[0] != "" {

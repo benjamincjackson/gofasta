@@ -307,6 +307,8 @@ Feature lines whose type (column 3) is `CDS` are CDSs; lines that share an `ID` 
 
 A `CDS` line is reported under its `gene=`, or, if it has none, its `locus_tag=`, or else its `Name=` (in NCBI's
 GFF3, the protein accession), as for GenBank, so NCBI's GenBank and GFF3 files for a genome give the same output.
+A line with none of these is reported under its `protein_id=` (as in Ensembl's GFF3, whose `CDS` lines have only
+`ID`, `Parent` and `protein_id`).
 
 A CDS without any of these still counts as protein-coding, but its amino acid changes are not reported; a change
 in it that leaves the amino acid unchanged is reported as `nuc`, as in any CDS. So a `CDS` line can define a

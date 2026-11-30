@@ -61,8 +61,8 @@ func TestMalformedGFFCDSGivesError(t *testing.T) {
 	}
 }
 
-// A CDS row is reported under its gene, or else its locus_tag, or else its Name, as a GenBank CDS is. A CDS
-// with none of them is not reported.
+// A CDS row is reported under its gene, or else its locus_tag, or else its Name, or else its protein_id, as a
+// GenBank CDS is. A CDS with none of them is not reported.
 func TestGFFCDSNaming(t *testing.T) {
 	for _, tc := range []struct{ typ, attrs, want string }{
 		{"CDS", "ID=cds-YP_1.1;Name=YP_1.1;gene=OPG001;locus_tag=MPXV-1", "OPG001"},
@@ -71,6 +71,9 @@ func TestGFFCDSNaming(t *testing.T) {
 		{"CDS", "ID=x;gene=N", "N"},
 		{"CDS", "ID=x;gene=;Name=S", "S"},
 		{"CDS", "ID=x", ""},
+		{"CDS", "ID=CDS:ENSP01;Parent=transcript:ENST01;protein_id=ENSP01", "ENSP01"}, // Ensembl's GFF3
+		{"CDS", "ID=x;Name=S;protein_id=P1", "S"},
+		{"CDS", "ID=x;protein_id=", ""},
 	} {
 		attrs, want := tc.attrs, tc.want
 		g, err := gff.ReadGFF(strings.NewReader("##gff-version 3\ns\t.\t" + tc.typ + "\t1\t9\t.\t+\t0\t" + attrs + "\n"))
