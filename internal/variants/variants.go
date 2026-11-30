@@ -353,6 +353,9 @@ func findReference(msaIn io.Reader, referenceID string) (fasta.EncodedRecord, er
 // pseudogene's rows (pseudo=true) are left out, and a CDS that is not a whole number of codons is skipped with
 // a warning.
 func RegionsFromGFF(anno gff.GFF, refSeqDegapped string, opts ProteinOptions) ([]Region, []int, error) {
+	if err := gffOneSequence(anno); err != nil {
+		return nil, nil, err
+	}
 	cdsGroups := gffGroups(anno, func(t string) bool { return t == "CDS" })
 	pepGroups := gffGroups(anno, func(t string) bool { return slices.Contains(gffPeptideTypes, t) })
 
@@ -386,6 +389,31 @@ func RegionsFromGFF(anno gff.GFF, refSeqDegapped string, opts ProteinOptions) ([
 	shareCodons(cds)
 
 	return cds, inter, nil
+}
+
+// gffOneSequence checks that the rows gofasta reads (CDSs and peptides) are all on one sequence (seqid), and,
+// if the annotation has one ##sequence-region, on that one: they are all placed on the one reference, so rows
+// of another sequence (a merged or hand-written file) would be annotated in the wrong place.
+func gffOneSequence(anno gff.GFF) error {
+	seqid := ""
+	for _, f := range anno.Features {
+		if f.Type != "CDS" && !slices.Contains(gffPeptideTypes, f.Type) {
+			continue
+		}
+		if seqid == "" {
+			seqid = f.Seqid
+		} else if f.Seqid != seqid {
+			return errors.New("the gff's CDS and peptide rows are on more than one sequence (" + strconv.Quote(seqid) + " and " + strconv.Quote(f.Seqid) + "): gofasta annotates one reference")
+		}
+	}
+	if len(anno.SequenceRegions) == 1 && seqid != "" {
+		for _, region := range anno.SequenceRegions {
+			if region.Seqid != seqid {
+				return errors.New("the gff's CDS and peptide rows are on sequence " + strconv.Quote(seqid) + ", but its ##sequence-region is " + strconv.Quote(region.Seqid))
+			}
+		}
+	}
+	return nil
 }
 
 // gffGroups returns the rows of a GFF3 annotation whose type is one that keep says to keep, grouped: rows

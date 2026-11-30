@@ -319,6 +319,9 @@ it leaves the amino acid unchanged.
 
 A `CDS` line marked as a pseudogene (`pseudo=true`, as in NCBI's files) is not protein-coding, as in GenBank.
 
+The `CDS` and protein lines must all be on one sequence (column 1), and on the one in the `##sequence-region` line
+if the file has one: gofasta annotates one reference, so a file that describes several sequences is an error.
+
 # Proteins
 
 A CDS's product can be cut into smaller proteins: the mature peptides of a polyprotein (the nsps of SARS-CoV-2,
