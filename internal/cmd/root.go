@@ -2,16 +2,14 @@ package cmd
 
 import (
 	"errors"
+	"os"
 	"strconv"
 	"strings"
 
+	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"os"
-
 	"github.com/benjamincjackson/gofasta/internal/gfio"
-
-	"github.com/spf13/cobra"
 )
 
 // newRootCmd builds the gofasta command and all its subcommands, each with its flags at their defaults

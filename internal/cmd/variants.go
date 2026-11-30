@@ -1,8 +1,9 @@
 package cmd
 
 import (
-	"github.com/spf13/cobra"
 	"io"
+
+	"github.com/spf13/cobra"
 
 	"github.com/benjamincjackson/gofasta/internal/gfio"
 	"github.com/benjamincjackson/gofasta/internal/variants"
