@@ -426,24 +426,38 @@ func TestGFFCDSAcrossTheOrigin(t *testing.T) {
 	}
 }
 
-// A GenBank CDS is translated with its /transl_table: in table 4 (Mycoplasma) TGA is W, so the reference's
-// own TGA (W in /translation) is no change and TAA is W2*; an unknown table falls back to the standard code.
+// A CDS is translated with its genetic code, GenBank's /transl_table or GFF3's transl_table: in table 4
+// (Mycoplasma) TGA is W, so the reference's own TGA is no change and TAA is W2*; an unknown table falls back
+// to the standard code. GenBank compares with its /translation (W at 2), GFF3 with the reference translated
+// (a stop at 2 in the standard code, so no change there).
 func TestTranslationTable(t *testing.T) {
 	const ref = "CCATGTGAAAATAACC" // CDS 3..14: ATG TGA AAA TAA, /translation MWK
 	for _, tc := range []struct {
-		table, que, want string
+		table, que, want, wantGFF string
 	}{
-		{"4", ref, ""},
-		{"4", "CCATGTGGAAATAACC", "nuc:A8G"},
-		{"4", "CCATGTAAAAATAACC", "aa:a:W2*(nuc:G7A)"},
-		{"1", ref, "aa:a:W2*()"},
-		{"99", ref, "aa:a:W2*()"},
+		{"4", ref, "", ""},
+		{"4", "CCATGTGGAAATAACC", "nuc:A8G", "nuc:A8G"},
+		{"4", "CCATGTAAAAATAACC", "aa:a:W2*(nuc:G7A)", "aa:a:W2*(nuc:G7A)"},
+		{"1", ref, "aa:a:W2*()", ""},
+		{"1", "CCATGTGGAAATAACC", "nuc:A8G", "aa:a:*2W(nuc:A8G)"},
+		{"99", ref, "aa:a:W2*()", ""},
+		{"", "CCATGTGGAAATAACC", "", "aa:a:*2W(nuc:A8G)"}, // no table: the standard code (GFF3 only)
 	} {
-		text := strings.Replace(genbankText(ref, cdsSpec{"3..14", "a", "MWK"}),
-			"/codon_start=1\n", "/codon_start=1\n                     /transl_table="+tc.table+"\n", 1)
-		cds, intergenic := genbankRegions(t, text, len(ref))
-		if got := callRegions(t, cds, intergenic, ref, tc.que, true); got != tc.want {
-			t.Errorf("table %s, %s: got %q, want %q", tc.table, tc.que, got, tc.want)
+		if tc.table != "" {
+			text := strings.Replace(genbankText(ref, cdsSpec{"3..14", "a", "MWK"}),
+				"/codon_start=1\n", "/codon_start=1\n                     /transl_table="+tc.table+"\n", 1)
+			cds, intergenic := genbankRegions(t, text, len(ref))
+			if got := callRegions(t, cds, intergenic, ref, tc.que, true); got != tc.want {
+				t.Errorf("GenBank, table %s, %s: got %q, want %q", tc.table, tc.que, got, tc.want)
+			}
+		}
+		attrs := "ID=c;Name=a"
+		if tc.table != "" {
+			attrs += ";transl_table=" + tc.table
+		}
+		cds, intergenic := gffRegions(t, "ref\tt\tCDS\t3\t14\t.\t+\t0\t"+attrs+"\n", ref)
+		if got := callRegions(t, cds, intergenic, ref, tc.que, true); got != tc.wantGFF {
+			t.Errorf("GFF3, table %q, %s: got %q, want %q", tc.table, tc.que, got, tc.wantGFF)
 		}
 	}
 }

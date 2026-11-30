@@ -514,9 +514,10 @@ start codon of the CDS's genetic code is read as M too, so a kept GTG start is n
 start codon is reported (`M1V`, say). A CDS that starts with ATG is translated as usual, so a lost ATG start is
 reported (`M1L` for TTG).
 
-A GFF3 annotation has no translation, and gofasta does not read a genetic code from it (NCBI's give one as
-`transl_table=`, which is not used), so the reference sequence itself is translated, with the standard code; the two can
-differ at such codons, and wherever a CDS's genetic code is not the standard one.
+A GFF3 annotation has no translation, so the reference sequence itself is translated, with the CDS's genetic code
+from `transl_table=` (as NCBI's GFF3 gives it on each `CDS` line; the standard code if it has none). So the two
+formats can differ where a GenBank `/translation` differs from the reference, as at HXB2's nef codon 124, and at
+alternative start codons, which are read as M only from GenBank.
 
 **Unknown residues.** A reference residue that is unknown (X in `/translation`, or a reference codon with an
 ambiguity code or `N`, which GFF3 translates as X) gives no amino acid change, whatever the query has there, and

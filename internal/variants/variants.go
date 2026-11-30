@@ -40,8 +40,8 @@ type Region struct {
 	// not ATG (a GenBank CDS that starts with a complete codon whose /translation starts with M: the start
 	// codons of its /transl_table)
 	StartCodons [][3]byte
-	// Code is the genetic code the query's codons are translated with: a GenBank CDS's /transl_table (the
-	// zero Code, the standard one, for GFF and by default)
+	// Code is the genetic code the query's codons (and a GFF CDS's reference) are translated with: a GenBank
+	// CDS's /transl_table or a GFF CDS's transl_table (the zero Code, the standard one, by default)
 	Code alphabet.Code
 	// Partial5 is true for a CDS whose 5' end is not in the annotation (GenBank "<" or ">" there, GFF
 	// start_range or end_range): its first codon is not a start codon, so the start-codon rules do not apply
@@ -429,6 +429,17 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string, circular bool) (R
 		r.Product = v[0]
 	}
 	label := gffCDSLabel(fs)
+	// the genetic code (NCBI's GFF3 gives transl_table on each CDS row, as GenBank's /transl_table), or the
+	// standard one
+	if v := fs[0].Attributes["transl_table"]; len(v) > 0 {
+		table, err := strconv.Atoi(v[0])
+		code, ok := alphabet.GeneticCode(table)
+		if err != nil || !ok {
+			io.WriteString(gfio.Stderr, "warning: "+label+": unknown transl_table "+strconv.Quote(v[0])+", translated with the standard code\n")
+		} else {
+			r.Code = code
+		}
+	}
 	pos, strand, err := gffPositions(fs, label, len(refSeqDegapped), circular)
 	if err != nil {
 		return r, err
@@ -484,7 +495,7 @@ func CDSRegionfromGFF(fs []gff.Feature, refSeqDegapped string, circular bool) (R
 	}
 	// a codon that cannot be translated (an ambiguity code or N in the reference) is X, as in a GenBank
 	// /translation: no amino acid change is reported from it
-	r.Translation, err = alphabet.Translate(refSeqFeat, false)
+	r.Translation, err = r.Code.Translate(refSeqFeat, false)
 	if err != nil {
 		return r, fmt.Errorf("%s: %w", label, err)
 	}
