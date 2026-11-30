@@ -37,10 +37,10 @@ If --query and --outfile are not given, the alignment is read from stdin and the
 stdout.
 
 The reference is a fasta file of its own, the same width as the --query alignment (--reference), or a record
-of the --query alignment (--reference-id; if --query is stdin, it must be the first record). Without either,
-the sequence in the annotation file (--annotation, --genbank or --gff) is used, in which case the --query
-alignment must be in the same coordinates. Without an annotation, --reference or --reference-id is required,
-and only nucleotide changes, deletions and insertions are reported (nuc:, del: and ins:).
+of the --query alignment (--reference-id; if --query is stdin or a pipe, it must be the first record).
+Without either, the sequence in the annotation file (--annotation, --genbank or --gff) is used, in which case
+the --query alignment must be in the same coordinates. Without an annotation, --reference or --reference-id is
+required, and only nucleotide changes, deletions and insertions are reported (nuc:, del: and ins:).
 
 gff-format annotations must be valid version 3 files. See github.com/benjamincjackson/gofasta for more details
 of the format.

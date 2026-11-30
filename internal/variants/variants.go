@@ -118,26 +118,26 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 		err error
 	)
 
-	// Find the reference
-	// (Have to move the reader back to the beginning of the alignment, because we are scanning through it twice)
-	if refID != "" {
-		if x, ok := msaIn.(io.Seeker); ok && !stdin {
-			ref, err = findReference(msaIn, refID)
-			if err != nil {
-				return err
-			}
-			_, err = x.Seek(0, io.SeekStart)
-			if err != nil {
-				return err
-			}
+	// Find the reference: in an alignment that can be read again, by scanning through it and then moving back
+	// to its start
+	rewind, canRewind := msaIn.(io.Seeker)
+	canRewind = canRewind && !stdin
+	if refID != "" && canRewind {
+		ref, err = findReference(msaIn, refID)
+		if err != nil {
+			return err
+		}
+		_, err = rewind.Seek(0, io.SeekStart)
+		if err != nil {
+			return err
 		}
 	}
 
 	next := fasta.NewRecordSource(msaIn)
 
-	// from stdin, the reference must be the first record; it is read here, and handed on again as the
-	// first record of the alignment
-	if stdin && refID != "" {
+	// from stdin or a pipe, the reference must be the first record; it is read here, and handed on again as
+	// the first record of the alignment
+	if refID != "" && !canRewind {
 		first, err := next()
 		if err != nil {
 			return err

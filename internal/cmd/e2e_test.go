@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -41,6 +42,7 @@ type e2eCase struct {
 	name  string
 	args  []string
 	stdin string // input file to use as stdin, if any
+	pipe  bool   // stdin is a pipe, not the file itself (so /dev/stdin, given as a path, is a pipe)
 	// threadsFlag, if set, names a threads flag: the case is also run with it set to 4 and
 	// must give exactly the same result
 	threadsFlag string
@@ -217,6 +219,11 @@ var e2eCases = []e2eCase{
 	{name: "sam_toma", args: []string{"sam", "toMultiAlign", "-s", "aln.sam"}, threadsFlag: "-T"},
 	{name: "sam_toma_t_is_not_threads", args: []string{"sam", "toMultiAlign", "-s", "aln.sam", "-t", "4"}},
 	{name: "sam_toma_stdin", args: []string{"sam", "toMultiAlign"}, stdin: "aln.sam"},
+
+	// an input path that is a pipe is read like stdin, plain or gzipped
+	{name: "pipe_path_sam_variants", args: []string{"sam", "variants", "-s", "/dev/stdin", "-r", "ref.fasta", "-a", "ref.gb"}, stdin: "aln.sam", pipe: true},
+	{name: "pipe_path_gzip_sam_toma", args: []string{"sam", "toMultiAlign", "-s", "/dev/stdin"}, stdin: "aln.sam.gz", pipe: true},
+	{name: "pipe_path_variants_reference_id", args: []string{"variants", "-q", "/dev/stdin", "--reference-id", "ref", "-a", "ref.gb"}, stdin: "msa.fasta", pipe: true},
 	{name: "sam_toma_pad", args: []string{"sam", "toMultiAlign", "-s", "aln.sam", "--pad"}},
 	{name: "sam_toma_start_end_pad", args: []string{"sam", "toMultiAlign", "-s", "aln.sam", "--start", "20", "--end", "100", "--pad"}},
 	{name: "sam_toma_reference_rejected", args: []string{"sam", "toMultiAlign", "-s", "aln.sam", "-r", "ref.fasta"}},
@@ -271,7 +278,7 @@ var e2eCases = []e2eCase{
 }
 
 // runE2E runs one command line in a fresh copy of the inputs and renders the result.
-func runE2E(t *testing.T, args []string, stdin string) string {
+func runE2E(t *testing.T, args []string, stdin string, pipe bool) string {
 	t.Helper()
 	inputs, err := filepath.Abs(filepath.Join("testdata", "e2e", "inputs"))
 	if err != nil {
@@ -312,6 +319,10 @@ func runE2E(t *testing.T, args []string, stdin string) string {
 		}
 		defer f.Close()
 		c.Stdin = f
+		if pipe {
+			// a reader that is not an *os.File is copied to the command through a pipe
+			c.Stdin = struct{ io.Reader }{f}
+		}
 	}
 	err = c.Run()
 	if ctx.Err() != nil {
@@ -328,7 +339,11 @@ func runE2E(t *testing.T, args []string, stdin string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "args: %s\n", strings.Join(args, " "))
 	if stdin != "" {
-		fmt.Fprintf(&b, "stdin: %s\n", stdin)
+		if pipe {
+			fmt.Fprintf(&b, "stdin: %s (through a pipe)\n", stdin)
+		} else {
+			fmt.Fprintf(&b, "stdin: %s\n", stdin)
+		}
 	}
 	fmt.Fprintf(&b, "exit: %d\n", code)
 	if code != 0 {
@@ -376,7 +391,7 @@ func TestEndToEnd(t *testing.T) {
 		seen[tc.name] = true
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got := runE2E(t, tc.args, tc.stdin)
+			got := runE2E(t, tc.args, tc.stdin, tc.pipe)
 			golden := filepath.Join("testdata", "e2e", "golden", tc.name+".txt")
 			if *updateGolden {
 				if err := os.MkdirAll(filepath.Dir(golden), 0o755); err != nil {
@@ -396,7 +411,7 @@ func TestEndToEnd(t *testing.T) {
 			}
 			if tc.threadsFlag != "" {
 				args := append(append([]string{}, tc.args...), tc.threadsFlag, "4")
-				threaded := runE2E(t, args, tc.stdin)
+				threaded := runE2E(t, args, tc.stdin, tc.pipe)
 				// the recorded command line differs; everything after it must not
 				_, a, _ := strings.Cut(got, "\n")
 				_, b, _ := strings.Cut(threaded, "\n")

@@ -33,9 +33,10 @@ func IsStdout(path string) bool { return path == "stdout" || path == "-" }
 
 // OpenIn opens path for reading, or stdin if path is "stdin" or "-". Gzipped input (recognised by its first two
 // bytes, so whatever the file is called) is decompressed as it is read; concatenated gzip members, as
-// bgzip writes, are read as one stream. An uncompressed file is returned as its *os.File; a gzipped file
-// can be moved back to its start with Seek(0, io.SeekStart). An error names label (e.g. the command-line
-// flag that gave the path, such as "-q / --query").
+// bgzip writes, are read as one stream. A regular file can be read again: an uncompressed one is returned as
+// its *os.File, and a gzipped one can be moved back to its start with Seek(0, io.SeekStart). Anything else
+// (a pipe, such as a FIFO or /dev/stdin) is read once, like stdin, and is not an io.Seeker. An error names
+// label (e.g. the command-line flag that gave the path, such as "-q / --query").
 func OpenIn(path, label string) (io.ReadCloser, error) {
 	if IsStdin(path) {
 		br := bufio.NewReader(os.Stdin)
@@ -52,8 +53,17 @@ func OpenIn(path, label string) (io.ReadCloser, error) {
 	if err != nil {
 		return nil, parseInErr(err, label)
 	}
+	info, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return nil, parseInErr(err, label)
+	}
+	regular := info.Mode().IsRegular()
 	br := bufio.NewReader(f)
 	if !isGzip(br) {
+		if !regular {
+			return readCloser{br, f}, nil
+		}
 		// nothing has been consumed from f that a caller needs: go back to its start and return it as it is
 		if _, err := f.Seek(0, io.SeekStart); err != nil {
 			f.Close()
@@ -65,6 +75,9 @@ func OpenIn(path, label string) (io.ReadCloser, error) {
 	if err != nil {
 		f.Close()
 		return nil, errors.New("reading gzipped " + label + " " + path + ": " + err.Error())
+	}
+	if !regular {
+		return readCloser{zr, f}, nil
 	}
 	return &gzipFile{f: f, br: br, zr: zr}, nil
 }

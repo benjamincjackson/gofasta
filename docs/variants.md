@@ -35,7 +35,8 @@ The reference is one of:
 
 - a fasta file of its own, the same width as the `--query` alignment (aligned to the same thing): `--reference`;
 - a record of the `--query` alignment, by its ID: `--reference-id`. Its own row is left out of the output. If the
-  alignment is read from stdin, the reference must be its first record;
+  alignment is read from stdin or a pipe (such as `-q <(zcat aln.fasta.gz)`), the reference must be its first
+  record;
 - without either, the sequence in the annotation file, in which case the alignment must be in the annotation's
   coordinates.
 
