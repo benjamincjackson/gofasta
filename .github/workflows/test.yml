@@ -8,8 +8,14 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  # The tests on each platform Bioconda builds for (Linux and macOS), with go.mod's Go version and the latest.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        go: ['1.23.x', '1.26.x']
+    runs-on: ${{ matrix.os }}
     steps:
     - name: Checkout
       uses: actions/checkout@v4
@@ -17,7 +23,7 @@ jobs:
     - name: Set up Go
       uses: actions/setup-go@v5
       with:
-        go-version-file: 'go.mod'
+        go-version: ${{ matrix.go }}
 
     - name: Check formatting
       run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
@@ -28,9 +34,18 @@ jobs:
     - name: Run tests
       run: go test -race -v ./...
 
+  # The check that branch protection requires: it passes only if every test job passed. (It runs even when one
+  # failed, as a required check that is skipped would count as passed.)
+  build:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+    - name: All test jobs passed
+      run: test "${{ needs.test.result }}" = success
+
   # Static analysis and known vulnerabilities, with the tools at pinned versions (staticcheck 2026.2.2 needs
-  # Go 1.26 to build, so this job uses it; the tests above use go.mod's version). staticcheck.conf lists the
-  # checks left out.
+  # Go 1.26 to build, so this job uses it). staticcheck.conf lists any checks left out.
   lint:
     runs-on: ubuntu-latest
     steps:
