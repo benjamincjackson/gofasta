@@ -1,9 +1,9 @@
 # gofasta
 
-gofasta is a set of command-line tools for handling consensus genomes of pathogens. It helps make pairwise alignments in
-fasta format, reports the nucleotide, insertion, deletion and amino acid changes of genomes relative to a reference, and
-finds nearest neighbours by genetic distance for use in outbreak investigations and other cases. It is designed for
-datasets of millions of genomes.
+gofasta is a set of command-line tools for handling consensus genomes of pathogens. It helps make (multiple) pairwise
+alignments in fasta format, reports the nucleotide, insertion, deletion and amino acid changes of genomes relative to a
+reference, and finds nearest neighbours by genetic distance for use in outbreak investigations and other cases. It is
+designed for datasets of millions of genomes.
 
 If you use gofasta in your work, please cite [https://doi.org/10.1093/bioinformatics/btac424](https://doi.org/10.1093/bioinformatics/btac424).
 
@@ -55,15 +55,16 @@ and the GenBank file of [MN908947.3](https://www.ncbi.nlm.nih.gov/nuccore/MN9089
 them. It also has two hand-written GFF3 files of SARS-CoV-2 that report ORF1ab as ORF1a and ORF1b, or as nsp1 to
 nsp16, under short names (see [Your own annotation](docs/variants.md#your-own-annotation)).
 
-Every command and subcommand describes itself with `-h`: `gofasta -h`, `gofasta sam variants -h`, and so on.
+Every command and subcommand describes itself with `-h`: `gofasta -h`, `gofasta sam -h`, `gofasta sam variants -h`, and
+so on.
 
 ## Commands
 
 | Command | What it does | Documentation |
 |---|---|---|
-| `sam toMultiAlign` | SAM to a single fasta alignment, every sequence the reference's length | [docs/sam.md](docs/sam.md) |
-| `sam toPairAlign` | SAM to pairwise fasta alignments with the reference, insertions kept by default | [docs/sam.md](docs/sam.md) |
-| `variants` | the mutations in a fasta alignment, relative to a reference, with or without an annotation | [docs/variants.md](docs/variants.md) |
+| `sam toMultiAlign` | SAM to a single fasta alignment with multiple records, every sequence the reference's length | [docs/sam.md](docs/sam.md) |
+| `sam toPairAlign` | SAM to individual pairwise fasta alignments with the reference, insertions kept by default | [docs/sam.md](docs/sam.md) |
+| `variants` | the mutations in a fasta-format alignment, relative to a reference, with or without an annotation | [docs/variants.md](docs/variants.md) |
 | `sam variants` | the same, from a SAM file | [docs/variants.md](docs/variants.md) |
 | `closest` | nearest neighbours by raw, SNP or TN93 distance | [docs/closest.md](docs/closest.md) |
 | `updown list`, `updown topranking` | nearest neighbours by SNP distance, binned by direction relative to a root sequence | [docs/updown.md](docs/updown.md) |
@@ -83,7 +84,7 @@ updating:
   * `updown`'s `--reference` is now `--root`
   * `-r` is always a fasta file, of the reference (`--reference`) or, for `updown`, of the root (`--root`)
   * `sam toMultiAlign` no longer takes (or needs) `--reference`
-  * the reference record in `variants --query` is given by `--reference-id`, not `--reference` or `-r`
+  * the reference record's ID in `variants --query` is given by `--reference-id`, not `--reference` or `-r`
   * the input fasta-format alignment for every command is given by `-q, --query` (so, e.g. `variants --msa` is now
     `variants --query`)
   * every `--target` now has the shorthand `-t` (so, e.g. `closest --target` can now be given as `closest -t`)
@@ -92,27 +93,29 @@ updating:
 - Output tables are tab-separated, unless `--outfile` ends in `.csv` or `--csv` is given.
 - `closest`'s `SNPs` column writes each site as `C80T` (the target's base, the position, the query's base), as
   `updown list` and `variants` do, instead of `80TC`.
-- `gofasta snps` is gone: `variants` without an annotation does the same, faster, and also reports indels.
+- `gofasta snps` is gone: `variants` without an annotation does the same job, faster, and also reports indels.
 - `variants` and `sam variants` report the amino acid changes from in-frame insertions and deletions, read more of
   GenBank and GFF3 annotations (joins, partial and circular CDSs, translation tables), name CDSs in the same way for
   both (so NCBI's GFF3 gives gene names rather than protein accessions), and can restrict reporting to only some kinds
-  of mutation (`--type`). `sam variants` works without an annotation.
-- Where the annotation cuts a CDS's product into smaller proteins (mature peptides, signal peptides), amino acid
-  changes are reported under them, numbered from their own start: under HIV-1's reverse transcriptase rather than
-  gag-pol, or SARS-CoV-2's RNA-dependent RNA polymerase rather than ORF1ab. `--protein-level cds` reports them
-  under the CDS, as v1.2.3 did, and `--protein-names id` names proteins by their protein IDs.
+  of mutation (`--type`). `sam variants` works without an annotation if you want it to, as `variants` does.
+- Where the annotation cuts a CDS's product into smaller proteins (mature peptides, signal peptides), amino acid changes
+  are reported under them, numbered from their own start: under HIV-1's reverse transcriptase rather than gag-pol, or
+  SARS-CoV-2's RNA-dependent RNA polymerase rather than ORF1ab, for example. `--protein-level cds` reports them under
+  the CDS, as v1.2.3 did, and `--protein-names id` names proteins by their protein IDs.
 - The `sam` commands combine a query's primary and supplementary records by a fixed priority, with a warning
   where they disagree.
-- A record that can't be processed (an invalid character, a different width from the rest of the alignment, a SAM
-  record that doesn't follow the specification) is skipped with a warning instead of stopping the command, which
-  then exits 0 as long as at least one record was processed. `--strict` stops at the first one, as v1.2.3 did (see
-  [docs/conventions.md](docs/conventions.md#records-that-cant-be-processed)).
+- A record that can't be processed (an invalid character, a different width from the rest of the alignment, a SAM record
+  that doesn't follow the specification, etc.) is skipped with a warning instead of stopping the command, which then
+  exits 0 as long as at least one record was processed. You can use `--strict` to exit with an error at the first one,
+  as v1.2.3 did (see [docs/conventions.md](docs/conventions.md#records-that-cant-be-processed)).
 - Every message on stderr starts with the command's name and `error:`, `warning:` or `info:`.
 
 ### Speed
 
-Every command is faster (number of genomes in the header, timings in seconds, v1.2.3 → v2 (**speedup**) on the same
-machine, with 4 threads; the faster of two or three runs):
+Every command is faster.
+
+(number of genomes given in the header; v1.2.3 → v2 (**speedup**) on the same machine; 4 threads; time in seconds; the
+faster of two or three runs for both versions)
 
 | Command | SARS-CoV-2, 9,996 | mpox, 2,000 | HIV-1, 5,000 | Influenza HA, 40,822 |
 |---|---|---|---|---|
@@ -126,7 +129,7 @@ machine, with 4 threads; the faster of two or three runs):
 | `updown topranking --size-total 10`, 50 queries | 2.9 → 0.55 (**5.3×**) | 7.4 → 0.66 (**11×**) | 21.6 → 1.9 (**11×**) | 3.8 → 0.84 (**4.5×**) |
 
 The data: SARS-CoV-2 against MN908947.3, mpox against NC_063383.1, HIV-1 against NC_001802.1, and influenza A(H1N1)pdm09
-HA against NC_026433.1, all aligned with `minimap2 -a -x asm20`. Peak memory is similar for both versions, tens of
+HA against NC_026433.1, all aligned with `minimap2 -a -x asm20`. Peak memory is similar for both versions: tens of
 megabytes. Output differs only where v2 changed by design (see above).
 
 ## Acknowledgements and third-party licences
