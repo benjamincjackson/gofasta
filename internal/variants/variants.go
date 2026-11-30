@@ -247,7 +247,7 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 // sequence and the annotation's CDS and intergenic regions, with its proteins as opts says. The reference is ref, unless ref has no
 // sequence, when it is the annotation's own sequence (with a note on stderr). Without its gaps, the
 // reference must be as long as the annotation's sequence and as its ##sequence-region, where the
-// annotation has them.
+// annotation has them (an annotation without a sequence needs ref).
 func LoadAnnotation(annoIn io.Reader, format string, ref fasta.EncodedRecord, opts ProteinOptions) (fasta.EncodedRecord, []Region, []int, error) {
 	fail := func(err error) (fasta.EncodedRecord, []Region, []int, error) {
 		return fasta.EncodedRecord{}, nil, nil, err
@@ -264,8 +264,9 @@ func LoadAnnotation(annoIn io.Reader, format string, ref fasta.EncodedRecord, op
 				return fail(err)
 			}
 		}
+		// (a file without a sequence, no ORIGIN, is checked only against the CDSs, as a GFF3 file without one)
 		refLenDegapped := len(ref.Decode().Degap().Seq)
-		if refLenDegapped != len(gb.ORIGIN) {
+		if len(gb.ORIGIN) > 0 && refLenDegapped != len(gb.ORIGIN) {
 			return fail(errors.New("the degapped reference sequence (" + ref.ID + ", " + strconv.Itoa(refLenDegapped) + " bases) is not the same length as the genbank annotation's sequence (" + strconv.Itoa(len(gb.ORIGIN)) + " bases)"))
 		}
 		cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped, opts)

@@ -168,6 +168,10 @@ var e2eCases = []e2eCase{
 	{name: "variants_empty_name", args: []string{"variants", "-q", "msa_emptyname.fasta", "-r", "ref.fasta"}},
 	{name: "variants_empty_name_aggregate", args: []string{"variants", "-q", "msa_emptyname.fasta", "-r", "ref.fasta", "--aggregate"}},
 	{name: "variants_empty_name_reference_id", args: []string{"variants", "-q", "msa_emptyname.fasta", "--reference-id", "ref"}},
+	// a GenBank file without a sequence (ORIGIN), with the reference given separately; without one, an error
+	{name: "variants_gb_no_origin", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref_noorigin.gb"}},
+	{name: "variants_gb_no_origin_no_reference", args: []string{"variants", "-q", "aligned.fasta", "-a", "ref_noorigin.gb"}},
+	{name: "sam_variants_gb_no_origin", args: []string{"sam", "variants", "-s", "aln.sam", "-r", "ref.fasta", "-a", "ref_noorigin.gb"}},
 	{name: "variants_stdin_badnuc", args: []string{"variants", "--reference-id", "ref", "-a", "ref.gb"}, stdin: "msa_badnuc.fasta"},
 	{name: "variants_empty", args: []string{"variants", "-q", "empty.fasta", "--reference-id", "ref", "-a", "ref.gb"}},
 	{name: "variants_bad_suffix", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ignore.txt"}},

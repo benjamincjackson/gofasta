@@ -90,6 +90,9 @@ def genbank(extra=(), seq=None):
 
 
 write("ref.gb", genbank())
+# ref.gb without its sequence (no ORIGIN section), for use with a reference given separately
+gb_text = genbank()
+write("ref_noorigin.gb", gb_text[:gb_text.index("ORIGIN")] + "//\n")
 write("ref_tworecords.gb", genbank() + genbank())
 write("ref_locustag.gb", genbank().replace('/gene="geneB"', '/locus_tag="REF_002"'))  # reported under its /locus_tag
 # both CDSs named geneA, starting at different positions: reported under their /protein_id

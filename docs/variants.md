@@ -57,7 +57,9 @@ gofasta variants -q msa.fasta --reference-id ref -o variants.tsv
 | q7 | nuc:A14G\|nuc:T40C\|nuc:C115T |
 | q8 |  |
 
-The reference must be in the same coordinates as the annotation: as long as the annotation's sequence.
+The reference must be in the same coordinates as the annotation: as long as the annotation's sequence. An
+annotation without a sequence (a GenBank file with no `ORIGIN`, a GFF3 file with no `##FASTA`) can be used with a
+reference given by `--reference` or `--reference-id`; its CDSs must then lie within the reference.
 
 # Mutations in a SAM file
 

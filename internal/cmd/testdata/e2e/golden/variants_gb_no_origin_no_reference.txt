@@ -1,0 +1,5 @@
+args: variants -q aligned.fasta -a ref_noorigin.gb
+exit: 1
+--- stderr
+gofasta variants: info: using --annotation fasta as reference
+gofasta variants: error: genbank CDS "geneA" at 11..61: not within the reference sequence (length 0)
