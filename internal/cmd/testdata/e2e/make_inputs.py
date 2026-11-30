@@ -182,6 +182,8 @@ write("msa_circular.fasta", fasta([(k, v[rot:] + v[:rot]) for k, v in msa]))
 # malformed inputs
 write("msa_badrow.fasta", fasta(msa[:3] + [("short", ref[:100])] + msa[3:]))
 write("msa_badnuc.fasta", fasta(msa[:3] + [("badnuc", ref[:50] + "J" + ref[51:])] + msa[3:]))
+# a record with an empty name (a bare ">"), q1's sequence
+write("msa_emptyname.fasta", fasta(msa[:2] + [("", msa[1][1])] + msa[2:]))
 write("empty.fasta", "")
 write("ignore.txt", "q6\n")
 write("ignore_crlf.txt", "q6\r\n  \r\n")

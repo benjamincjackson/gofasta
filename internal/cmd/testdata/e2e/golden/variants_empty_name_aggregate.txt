@@ -1,0 +1,14 @@
+args: variants -q msa_emptyname.fasta -r ref.fasta --aggregate
+exit: 0
+--- stdout
+mutation	frequency
+nuc:G5A	0.300000000
+nuc:A14G	0.400000000
+del:21:3	0.100000000
+nuc:C30R	0.100000000
+nuc:T40C	0.100000000
+nuc:T50C	0.100000000
+nuc:C80T	0.100000000
+nuc:A100G	0.100000000
+nuc:C115T	0.100000000
+--- stderr

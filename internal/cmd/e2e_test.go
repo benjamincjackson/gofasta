@@ -164,6 +164,10 @@ var e2eCases = []e2eCase{
 	{name: "variants_badrow_strict", args: []string{"variants", "-q", "msa_badrow.fasta", "--reference-id", "ref", "-a", "ref.gb", "--strict"}},
 	{name: "variants_aggregate_badrow", args: []string{"variants", "-q", "msa_badrow.fasta", "--reference-id", "ref", "-a", "ref.gb", "--aggregate"}, threadsFlag: "-T"},
 	{name: "variants_ref_after_bad", args: []string{"variants", "-q", "msa_badnuc.fasta", "--reference-id", "q8", "-a", "ref.gb"}},
+	// a record with an empty name is a query like any other, without --reference-id as with it
+	{name: "variants_empty_name", args: []string{"variants", "-q", "msa_emptyname.fasta", "-r", "ref.fasta"}},
+	{name: "variants_empty_name_aggregate", args: []string{"variants", "-q", "msa_emptyname.fasta", "-r", "ref.fasta", "--aggregate"}},
+	{name: "variants_empty_name_reference_id", args: []string{"variants", "-q", "msa_emptyname.fasta", "--reference-id", "ref"}},
 	{name: "variants_stdin_badnuc", args: []string{"variants", "--reference-id", "ref", "-a", "ref.gb"}, stdin: "msa_badnuc.fasta"},
 	{name: "variants_empty", args: []string{"variants", "-q", "empty.fasta", "--reference-id", "ref", "-a", "ref.gb"}},
 	{name: "variants_bad_suffix", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ignore.txt"}},

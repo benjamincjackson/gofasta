@@ -1044,7 +1044,7 @@ type LineWriter struct {
 
 // NewLineWriter writes the header to w and returns a LineWriter that writes to w, with delimiter sep. Only mutations
 // of the kinds given, within start..end (either may be -1 for no limit), are written, and the reference itself (the
-// record named refID) is not. With groupAA, the amino acid changes from one indel window are written as one
+// record named refID, unless refID is "") is not. With groupAA, the amino acid changes from one indel window are written as one
 // entry (see Variant.Group).
 func NewLineWriter(w io.Writer, sep byte, start, end int, kinds Kinds, appendNuc, groupAA bool, refID string) (*LineWriter, error) {
 	if err := gfio.WriteRow(w, sep, "query", "mutations"); err != nil {
@@ -1055,7 +1055,7 @@ func NewLineWriter(w io.Writer, sep byte, start, end int, kinds Kinds, appendNuc
 
 // Write writes one query's mutations.
 func (lw *LineWriter) Write(AS AnnoStructs) error {
-	if AS.Queryname == lw.refID {
+	if lw.refID != "" && AS.Queryname == lw.refID {
 		return nil
 	}
 	b := lw.field[:0]
@@ -1112,7 +1112,7 @@ type Aggregator struct {
 
 // NewAggregator writes the header to w and returns an Aggregator that will write to w, with delimiter sep. Only
 // mutations of the kinds given, within start..end (either may be -1 for no limit), are counted, and the reference itself
-// (the record named refID) is not counted. With groupAA, the amino acid changes from one indel window
+// (the record named refID, unless refID is "") is not counted. With groupAA, the amino acid changes from one indel window
 // are counted as one entry (see Variant.Group).
 func NewAggregator(w io.Writer, sep byte, start, end int, kinds Kinds, appendNuc, groupAA bool, refID string) (*Aggregator, error) {
 	if err := gfio.WriteRow(w, sep, "mutation", "frequency"); err != nil {
@@ -1123,7 +1123,7 @@ func NewAggregator(w io.Writer, sep byte, start, end int, kinds Kinds, appendNuc
 
 // Add counts one query's mutations.
 func (a *Aggregator) Add(AS AnnoStructs) error {
-	if AS.Queryname == a.refID {
+	if a.refID != "" && AS.Queryname == a.refID {
 		return nil
 	}
 	a.n++
