@@ -46,8 +46,8 @@ func checkAnnotationFlags(cmd *cobra.Command, required bool) error {
 	return nil
 }
 
-// given reports whether an annotation flag was given
-func (a annotationOptions) given(cmd *cobra.Command) bool {
+// annotationGiven reports whether one of the annotation flags (--annotation, --genbank, --gff) was given
+func annotationGiven(cmd *cobra.Command) bool {
 	for _, name := range annotationFlagNames {
 		if cmd.Flags().Changed(name) {
 			return true
@@ -57,7 +57,7 @@ func (a annotationOptions) given(cmd *cobra.Command) bool {
 }
 
 // open opens the annotation and returns it with its format ("gb" or "gff"); checkAnnotationFlags has
-// checked that at most one of the flags was given, and given has said that one was
+// checked that at most one of the flags was given, and annotationGiven has said that one was
 func (a annotationOptions) open(cmd *cobra.Command) (io.ReadCloser, string, error) {
 	name, format := "annotation", ""
 	switch {

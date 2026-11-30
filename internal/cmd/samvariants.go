@@ -54,7 +54,7 @@ to filter on frequency.
 				intAtLeast(cmd, 0, "threads"),
 				checkVariantsOutputFlags(cmd, o.csv),
 				checkAnnotationFlags(cmd, false),
-				referenceWithoutAnnotation(cmd, o.annotationOptions),
+				referenceWithoutAnnotation(cmd),
 				outputNotInput(cmd, "outfile", "samfile", "reference", "annotation", "genbank", "gff"),
 			)
 		},
@@ -79,7 +79,7 @@ to filter on frequency.
 
 			var anno io.ReadCloser // without an annotation, the changes are nuc:, del: and ins: only
 			annoSuffix := ""
-			if o.annotationOptions.given(cmd) {
+			if annotationGiven(cmd) {
 				anno, annoSuffix, err = o.annotationOptions.open(cmd)
 				if err != nil {
 					return err
@@ -111,8 +111,8 @@ to filter on frequency.
 
 // referenceWithoutAnnotation checks that --reference is given if no annotation is: the annotation's own
 // sequence can be the reference, but without one there is no other
-func referenceWithoutAnnotation(cmd *cobra.Command, a annotationOptions) error {
-	if !a.given(cmd) && !cmd.Flags().Changed("reference") {
+func referenceWithoutAnnotation(cmd *cobra.Command) error {
+	if !annotationGiven(cmd) && !cmd.Flags().Changed("reference") {
 		return errors.New("without an annotation (--annotation, --genbank or --gff), give the reference with --reference")
 	}
 	return nil

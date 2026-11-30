@@ -54,7 +54,7 @@ to filter on frequency.
 				intAtLeast(cmd, 0, "threads"),
 				checkVariantsOutputFlags(cmd, o.csv),
 				checkAnnotationFlags(cmd, false),
-				referenceFlags(cmd, o.annotationOptions.given(cmd)),
+				referenceFlags(cmd, annotationGiven(cmd)),
 				outputNotInput(cmd, "outfile", "query", "reference", "annotation", "genbank", "gff"),
 			)
 		},
@@ -79,7 +79,7 @@ to filter on frequency.
 
 			var anno io.ReadCloser // nil, and annoSuffix "", without an annotation
 			var annoSuffix string
-			if o.annotationOptions.given(cmd) {
+			if annotationGiven(cmd) {
 				anno, annoSuffix, err = o.annotationOptions.open(cmd)
 				if err != nil {
 					return err
