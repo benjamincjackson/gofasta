@@ -112,7 +112,7 @@ func (p *PanicError) Unwrap() error {
 }
 
 // inFlightPerThread bounds how many records may be between reading and the sink at once, per worker.
-const inFlightPerThread = 8
+const inFlightPerThread = 2
 
 // MaxInFlight is the most records that Run with threads workers has between reading and the sink at once.
 func MaxInFlight(threads int) int { return max(threads, 1) * inFlightPerThread }
