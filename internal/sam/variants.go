@@ -76,6 +76,9 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 	// each query's rows, used only in work (nothing found from them refers to them: the Variants hold table
 	// strings and copies), so handed back when work returns: two per query being worked on, and one being painted
 	rows := pipeline.NewBuffers[byte](3 * max(threads, 1))
+	// each query's offsets from reference positions to alignment columns, also used only in work; a test binary
+	// fills them with -1 when they are handed back, as 0 is an ordinary offset
+	offsetBufs := pipeline.NewBuffers[int](max(threads, 1)).WithPoison(-1)
 	work := func(group samRecords) (variants.AnnoStructs, error) {
 		group, err := src.prepareQuery(group, refBytes, len(refBytes))
 		if err != nil {
@@ -99,7 +102,8 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 		if annoSuffix == "" {
 			return variants.VariantsNoAnnotation(bufs.Get(), pair.ref, pair.query, refSeq, pair.queryname, pair.idx), nil
 		}
-		offsetRefCoord := variants.RefToMSAOffsets(pair.ref)
+		offsetRefCoord, owned := variants.RefToMSAOffsets(offsetBufs.Get(), pair.ref)
+		defer offsetBufs.Put(owned)
 		AS, err := variants.GetVariantsPair(bufs.Get(), pair.ref, pair.query, refSeq, pair.queryname, pair.idx, cdsregions, intregions, offsetRefCoord)
 		return AS, pipeline.Named(pair.queryname, err)
 	}

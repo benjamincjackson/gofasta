@@ -227,7 +227,7 @@ func lineUp(t *testing.T, refRow, queRow string, r Region) *indelCDS {
 	for i := range ref {
 		ref[i], que[i] = EA[ref[i]], EA[que[i]]
 	}
-	off := RefToMSAOffsets(ref)
+	off, _ := RefToMSAOffsets(nil, ref)
 	slots := cdsSlots(ref, que, r, off, nil)
 	return &indelCDS{region: r, query: que, offsets: off, slots: slots, refAA: r.Translation[:len(slots)/3], handled: map[int]bool{}}
 }

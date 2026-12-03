@@ -962,34 +962,42 @@ func outsideRange(v *Variant, start, end int) bool {
 // GetMSAOffsets returns, for each (0-based) position of the reference, the number of columns to add to it to
 // get its column in the alignment row refseq: the gaps ('-') before it
 func GetMSAOffsets(refseq []byte) []int {
-	refToMSA := make([]int, 0, len(refseq))
+	return appendMSAOffsets(nil, refseq)
+}
+
+// appendMSAOffsets appends GetMSAOffsets(refseq) to dst
+func appendMSAOffsets(dst []int, refseq []byte) []int {
+	dst = slices.Grow(dst, len(refseq))
 	gaps := 0
 	for _, nuc := range refseq {
 		if nuc == 244 { // 244 is a gap ('-')
 			gaps++
 			continue
 		}
-		refToMSA = append(refToMSA, gaps)
+		dst = append(dst, gaps)
 	}
-	return refToMSA
+	return dst
 }
 
 // zeroOffsets is a slice of zeros shared by RefToMSAOffsets
 var zeroOffsets atomic.Pointer[[]int]
 
-// RefToMSAOffsets returns GetMSAOffsets(refseq). If refseq has no gaps every offset is 0, and the slice returned
-// is shared: callers must not change it.
-func RefToMSAOffsets(refseq []byte) []int {
+// RefToMSAOffsets returns GetMSAOffsets(refseq), made in buf (whose contents are ignored) if refseq has gaps,
+// and buf, grown if it was too small, for the caller to reuse once it no longer uses the offsets. If refseq has
+// no gaps every offset is 0: the offsets are then a slice shared by every call, which callers must not change,
+// and buf is returned as it was.
+func RefToMSAOffsets(buf []int, refseq []byte) (offsets, owned []int) {
 	if bytes.IndexByte(refseq, 244) >= 0 {
-		return GetMSAOffsets(refseq)
+		buf = appendMSAOffsets(buf[:0], refseq)
+		return buf, buf
 	}
 	n := len(refseq)
 	if z := zeroOffsets.Load(); z != nil && len(*z) >= n {
-		return (*z)[:n:n]
+		return (*z)[:n:n], buf
 	}
 	z := make([]int, n)
 	zeroOffsets.Store(&z)
-	return z
+	return z[:n:n], buf
 }
 
 // GetVariantsPair finds the changes in query relative to ref (an aligned pair, encoded, with offsetRefCoord

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/benjamincjackson/gofasta/internal/encoding"
@@ -453,8 +455,10 @@ func TestOutsideRangeCodonsAndDeletions(t *testing.T) {
 	}
 }
 
-// RefToMSAOffsets gives GetMSAOffsets's refToMSA, with or without gaps in the reference; the shared
-// zeros for a gapless reference have no spare capacity, so appending to them can't change them
+// RefToMSAOffsets gives GetMSAOffsets's refToMSA, with or without gaps in the reference, whatever buffer it is
+// given; with gaps the offsets are made in the buffer (grown if needed), which is returned for reuse, and without
+// them they are the shared zeros and the buffer is returned untouched. The shared zeros have no spare capacity,
+// so appending to them can't change them.
 func TestRefToMSAOffsets(t *testing.T) {
 	EA := encoding.MakeEncodingArray()
 	encode := func(s string) []byte {
@@ -464,14 +468,33 @@ func TestRefToMSAOffsets(t *testing.T) {
 		}
 		return b
 	}
+	dirty := func(n int) []int {
+		b := make([]int, n)
+		for i := range b {
+			b[i] = -7
+		}
+		return b
+	}
 	for _, s := range []string{"ACGTACGTAC", "ACG--TAC-GT", "ACGTA", "-ACGT-", ""} {
 		want := GetMSAOffsets(encode(s))
-		if got := RefToMSAOffsets(encode(s)); !reflect.DeepEqual(got, want) {
-			t.Errorf("%q: got %v, want %v", s, got, want)
+		gapped := strings.Contains(s, "-")
+		for _, buf := range [][]int{nil, dirty(2), dirty(40)} {
+			got, owned := RefToMSAOffsets(buf, encode(s))
+			if !slices.Equal(got, want) {
+				t.Errorf("%q (buffer of %d): got %v, want %v", s, len(buf), got, want)
+			}
+			switch {
+			case gapped && (len(owned) != len(got) || &owned[0] != &got[0]):
+				t.Errorf("%q (buffer of %d): the buffer returned does not hold the offsets", s, len(buf))
+			case gapped && cap(buf) >= len(got) && &owned[0] != &buf[0]:
+				t.Errorf("%q (buffer of %d): a big enough buffer was not used", s, len(buf))
+			case !gapped && (len(owned) != len(buf) || len(buf) > 0 && &owned[0] != &buf[0] || slices.ContainsFunc(buf, func(v int) bool { return v != -7 })):
+				t.Errorf("%q (buffer of %d): without gaps the buffer was not returned untouched", s, len(buf))
+			}
 		}
 	}
-	long := RefToMSAOffsets(encode("ACGTACGTAC"))
-	short := RefToMSAOffsets(encode("ACGT"))
+	long, _ := RefToMSAOffsets(nil, encode("ACGTACGTAC"))
+	short, _ := RefToMSAOffsets(nil, encode("ACGT"))
 	_ = append(short, 7)
 	if cap(short) != 4 || long[4] != 0 {
 		t.Errorf("appending to the shared zeros changed them: cap %d, long %v", cap(short), long)
