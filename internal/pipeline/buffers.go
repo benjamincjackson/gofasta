@@ -48,3 +48,17 @@ func (b Buffers[T]) Put(s []T) {
 	default:
 	}
 }
+
+// HandBack wraps sink so that, once it has handled a value, the slices the value owns (owned, which may be nil
+// or hold nil slices) are handed back to b: for slices filled in a worker and then written by the sink. The
+// sink must keep no reference into them once it returns. A value the sink is never called with (a record
+// that failed) keeps its slices, which are then simply left to the garbage collector.
+func HandBack[R, T any](b Buffers[T], owned func(R) [][]T, sink func(R) error) func(R) error {
+	return func(r R) error {
+		err := sink(r)
+		for _, s := range owned(r) {
+			b.Put(s)
+		}
+		return err
+	}
+}

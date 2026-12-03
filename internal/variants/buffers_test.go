@@ -65,28 +65,6 @@ func TestVariantsNoAnnotationOverAUsedSlice(t *testing.T) {
 	}
 }
 
-func TestVariantBuffersWriting(t *testing.T) {
-	b := NewVariantBuffers(1)
-	var written AnnoStructs
-	write := b.Writing(func(AS AnnoStructs) error {
-		written = AS
-		if len(b.Buffers) != 0 {
-			t.Error("the slice was handed back before it was written")
-		}
-		return nil
-	})
-	vs := make([]Variant, 3)
-	if err := write(AnnoStructs{Queryname: "q", Vs: vs}); err != nil {
-		t.Fatal(err)
-	}
-	if written.Queryname != "q" || len(written.Vs) != 3 {
-		t.Errorf("write got %+v", written)
-	}
-	if got := b.Get(); cap(got) != 3 {
-		t.Errorf("after writing, Get = cap %d, want the written slice (cap 3)", cap(got))
-	}
-}
-
 // --aggregate counts mutations as the output writes them, so indels that differ only in their bases (which
 // the output does not show) are one entry
 func TestAggregateIndelsByWhatIsWritten(t *testing.T) {

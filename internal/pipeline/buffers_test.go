@@ -1,6 +1,9 @@
 package pipeline
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestBuffers(t *testing.T) {
 	b := NewBuffers[int](2)
@@ -52,5 +55,44 @@ func TestBuffersPutClearsInTests(t *testing.T) {
 	b.Put(big[:1])
 	if big[0] != 0 || big[1999] != 0 {
 		t.Error("an oversized slice that is dropped was not cleared")
+	}
+}
+
+// HandBack hands a value's slices back once the sink has handled it, not before, whatever the sink returns; a
+// reference the sink keeps by mistake reads zeros afterwards in a test binary (see Buffers)
+func TestHandBack(t *testing.T) {
+	type out struct {
+		name string
+		a, b []int
+	}
+	bufs := NewBuffers[int](4)
+	var kept []int
+	held := 0 // how many slices bufs holds before each call
+	sinkErr := errors.New("sink failed")
+	sink := HandBack(bufs, func(o out) [][]int { return [][]int{o.a, o.b} }, func(o out) error {
+		if len(bufs) != held {
+			t.Error("a slice was handed back before the sink handled the value")
+		}
+		kept = o.a // kept by mistake
+		if o.name == "fails" {
+			return sinkErr
+		}
+		return nil
+	})
+	if err := sink(out{name: "ok", a: []int{1, 2}, b: []int{3}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(bufs) != 2 {
+		t.Errorf("%d slices handed back, want 2", len(bufs))
+	}
+	if kept[0] != 0 || kept[1] != 0 {
+		t.Errorf("a reference kept by the sink reads %v after the hand-back, want zeros", kept)
+	}
+	held = len(bufs)
+	if err := sink(out{name: "fails", a: []int{1}}); err != sinkErr {
+		t.Errorf("got %v, want the sink's error", err)
+	}
+	if len(bufs) != 3 {
+		t.Errorf("after a sink error, %d slices held, want 3 (handed back anyway; nil ignored)", len(bufs))
 	}
 }

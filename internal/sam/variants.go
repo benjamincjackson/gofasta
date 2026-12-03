@@ -71,8 +71,8 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 	warnGappedReference(strings.Count(refSeq, "-"), "the reported positions")
 
 	EA := encoding.MakeEncodingArray()
-	refBytes := []byte(refSeq) // shared by the workers, which only read it
-	bufs := variants.NewVariantBuffers(pipeline.MaxInFlight(threads))
+	refBytes := []byte(refSeq)                                                   // shared by the workers, which only read it
+	bufs := pipeline.NewBuffers[variants.Variant](pipeline.MaxInFlight(threads)) // see variants.OwnedVariants
 	work := func(group samRecords) (variants.AnnoStructs, error) {
 		group, err := src.prepareQuery(group, refBytes, len(refBytes))
 		if err != nil {
@@ -100,7 +100,7 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 	if aggregate {
 		write = agg.Add
 	}
-	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, bufs.Writing(write))
+	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, pipeline.HandBack(bufs, variants.OwnedVariants, write))
 	if err := pipeline.Run(context.Background(), threads, src.next, work, withNotes(src, h.Sink)); err != nil {
 		return err
 	}

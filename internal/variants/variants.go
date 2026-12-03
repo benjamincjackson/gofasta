@@ -79,22 +79,9 @@ type Variant struct {
 	Group *Variant
 }
 
-// VariantBuffers holds the Variant slices of queries that have been written, for later queries to fill (see
-// pipeline.Buffers).
-type VariantBuffers struct{ pipeline.Buffers[Variant] }
-
-// NewVariantBuffers returns a VariantBuffers that holds up to n slices: as many as can be on their way to
-// being written at once.
-func NewVariantBuffers(n int) VariantBuffers { return VariantBuffers{pipeline.NewBuffers[Variant](n)} }
-
-// Writing returns a function that passes a query's changes to write and then hands their slice back.
-func (b VariantBuffers) Writing(write func(AnnoStructs) error) func(AnnoStructs) error {
-	return func(AS AnnoStructs) error {
-		err := write(AS)
-		b.Put(AS.Vs)
-		return err
-	}
-}
+// OwnedVariants is the slice an AnnoStructs owns, its Vs, for pipeline.HandBack: the Variant slices come from
+// a pipeline.Buffers, are filled in a worker, and are handed back once the query has been written.
+func OwnedVariants(AS AnnoStructs) [][]Variant { return [][]Variant{AS.Vs} }
 
 // AnnoStructs is for passing groups of Variant structs around with an index which is used to retain input
 // order in the output
@@ -195,9 +182,9 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 		io.WriteString(gfio.Stderr, "warning: --type includes ins, but the reference has no gap columns in the alignment, so there are no insertions to report (gofasta sam toMultiAlign leaves them out)\n")
 	}
 
-	refBases := ungappedBases(ref.Seq) // shared by the workers, for the bases of deletions
-	bufs := NewVariantBuffers(pipeline.MaxInFlight(threads))
-	seqBufs := pipeline.NewBuffers[byte](threads) // for the encoded queries, which are used only in work
+	refBases := ungappedBases(ref.Seq)                                  // shared by the workers, for the bases of deletions
+	bufs := pipeline.NewBuffers[Variant](pipeline.MaxInFlight(threads)) // see OwnedVariants
+	seqBufs := pipeline.NewBuffers[byte](threads)                       // for the encoded queries, which are used only in work
 	work := func(raw fasta.Record) (AnnoStructs, error) {
 		record, err := raw.EncodeOver(seqBufs.Get())
 		if err != nil {
@@ -231,7 +218,7 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 		write = lw.Write
 	}
 
-	h := pipeline.NewHandler(strict, gfio.Stderr, pipeline.Noun{One: "record", Many: "records"}, bufs.Writing(write))
+	h := pipeline.NewHandler(strict, gfio.Stderr, pipeline.Noun{One: "record", Many: "records"}, pipeline.HandBack(bufs, OwnedVariants, write))
 	if err := pipeline.Run(context.Background(), threads, next, work, h.Sink); err != nil {
 		return err
 	}
