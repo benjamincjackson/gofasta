@@ -23,11 +23,17 @@ var ErrEmpty = errors.New("the sam file is empty")
 type Reader struct {
 	Header *Header
 	br     *bufio.Reader
+	long   []byte // a line longer than br's buffer, gathered from its pieces (see readLine)
 }
 
 // NewReader reads and checks the header of a SAM file (the lines at its start that begin with "@")
 func NewReader(r io.Reader) (*Reader, error) {
-	rd := &Reader{br: bufio.NewReaderSize(r, 1<<20)}
+	return newReaderSize(r, 1<<20)
+}
+
+// newReaderSize is NewReader reading through a buffer of size bytes (at least 16)
+func newReaderSize(r io.Reader, size int) (*Reader, error) {
+	rd := &Reader{br: bufio.NewReaderSize(r, size)}
 	if _, err := rd.br.Peek(1); err == io.EOF {
 		return nil, ErrEmpty
 	} else if err != nil {
@@ -59,9 +65,19 @@ func NewReader(r io.Reader) (*Reader, error) {
 	return rd, nil
 }
 
-// readLine returns the next line without its line ending (a final line need not have one), or io.EOF
+// readLine returns the next line without its line ending (a final line need not have one), or io.EOF. The
+// line is read in place, not copied: it is valid only until the next call, so callers copy what they keep. A line
+// longer than the buffer is gathered from its pieces into r.long, which is reused.
 func (r *Reader) readLine() ([]byte, error) {
-	line, err := r.br.ReadBytes('\n')
+	line, err := r.br.ReadSlice('\n')
+	if err == bufio.ErrBufferFull {
+		r.long = append(r.long[:0], line...)
+		for err == bufio.ErrBufferFull {
+			line, err = r.br.ReadSlice('\n')
+			r.long = append(r.long, line...)
+		}
+		line = r.long
+	}
 	if err == io.EOF && len(line) > 0 {
 		err = nil
 	}

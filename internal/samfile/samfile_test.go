@@ -353,6 +353,53 @@ func FuzzHeadersFollowTheSpecification(f *testing.F) {
 
 // The Reader reads the header, then one alignment line at a time, skipping blank lines; a bad line gives a
 // *LineError with its QNAME, and the lines after it can still be read
+// Lines are read in place, and a line longer than the buffer is gathered from its pieces into a reused buffer:
+// reading through a 16-byte buffer gives the same records, errors and header as through the full one, also when
+// every record is kept until the end (so a record that still referred to the line buffer would show up here)
+func TestReaderSmallBuffer(t *testing.T) {
+	seq := strings.Repeat("ACGT", 25)
+	text := "@HD\tVN:1.6\n@SQ\tSN:ref\tLN:100\n@PG\tID:minimap2\tCL:" + strings.Repeat("x", 100) + "\r\n" +
+		"long1\t0\tref\t1\t60\t100M\t*\t0\t0\t" + seq + "\t*\r\n" +
+		"\n" +
+		"bad\t0\tnowhere\t1\t60\t4M\t*\t0\t0\tACGT\t*\n" +
+		"short\t0\tref\t5\t60\t2M\t*\t0\t0\tAC\t*\n" +
+		"long2\t16\tref\t1\t60\t100M\t*\t0\t0\t" + strings.Repeat("T", 100) + "\t*" // no final newline
+	read := func(r *Reader) ([]Record, []string) {
+		var recs []Record
+		var errs []string
+		for {
+			rec, err := r.Next()
+			if err == io.EOF {
+				return recs, errs
+			}
+			if err != nil {
+				errs = append(errs, err.Error())
+				continue
+			}
+			recs = append(recs, rec)
+		}
+	}
+	full, err := NewReader(strings.NewReader(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	small, err := newReaderSize(strings.NewReader(text), 16)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(full.Header) != fmt.Sprint(small.Header) {
+		t.Errorf("headers differ:\n%v\n%v", full.Header, small.Header)
+	}
+	r1, e1 := read(full)
+	r2, e2 := read(small)
+	if fmt.Sprint(r1, e1) != fmt.Sprint(r2, e2) {
+		t.Errorf("16-byte buffer:\n%v %v\nfull buffer:\n%v %v", r2, e2, r1, e1)
+	}
+	if len(r1) != 3 || string(r1[0].Seq) != seq || string(r1[2].Seq) != strings.Repeat("T", 100) || len(e1) != 1 {
+		t.Errorf("got %d records, %d errors: %v %v", len(r1), len(e1), r1, e1)
+	}
+}
+
 func TestReader(t *testing.T) {
 	if _, err := NewReader(strings.NewReader("")); !errors.Is(err, ErrEmpty) {
 		t.Errorf("empty file: got %v, want ErrEmpty", err)
