@@ -201,22 +201,63 @@ func LoadEncodeAlignment(f io.Reader, hardGaps, atgc, score bool) ([]EncodedReco
 
 // WriteRecord writes one record in fasta format: its ID on the header line, then its sequence, in lines
 // of wrap characters if wrap > 0, otherwise on one line. (With wrap > 0, an empty sequence gives no
-// sequence lines.)
+// sequence lines.) The pieces are written as they are, not joined into new strings first, so w should be
+// buffered.
 func WriteRecord(w io.Writer, record Record, wrap int) error {
-	if _, err := io.WriteString(w, ">"+record.ID+"\n"); err != nil {
+	if err := writeHeader(w, record.ID); err != nil {
 		return err
 	}
 	if wrap <= 0 {
-		_, err := io.WriteString(w, record.Seq+"\n")
-		return err
+		return writeLine(w, record.Seq)
 	}
 	for written := 0; written < len(record.Seq); written += wrap {
-		end := min(written+wrap, len(record.Seq))
-		if _, err := io.WriteString(w, record.Seq[written:end]+"\n"); err != nil {
+		if err := writeLine(w, record.Seq[written:min(written+wrap, len(record.Seq))]); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// WriteBytes is WriteRecord for a sequence held as bytes, which it writes without converting them to a string
+func WriteBytes(w io.Writer, id string, seq []byte, wrap int) error {
+	if err := writeHeader(w, id); err != nil {
+		return err
+	}
+	if wrap <= 0 {
+		return writeBytesLine(w, seq)
+	}
+	for written := 0; written < len(seq); written += wrap {
+		if err := writeBytesLine(w, seq[written:min(written+wrap, len(seq))]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// writeHeader writes a record's header line, ">ID"
+func writeHeader(w io.Writer, id string) error {
+	if _, err := io.WriteString(w, ">"); err != nil {
+		return err
+	}
+	return writeLine(w, id)
+}
+
+// writeLine writes text and then a newline
+func writeLine(w io.Writer, text string) error {
+	if _, err := io.WriteString(w, text); err != nil {
+		return err
+	}
+	_, err := io.WriteString(w, "\n")
+	return err
+}
+
+// writeBytesLine writes text and then a newline
+func writeBytesLine(w io.Writer, text []byte) error {
+	if _, err := w.Write(text); err != nil {
+		return err
+	}
+	_, err := io.WriteString(w, "\n")
+	return err
 }
 
 // getAlignmentDims gets the dimensions (i.e. the number of sequences and the

@@ -1,6 +1,7 @@
 package fasta
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
@@ -220,6 +221,43 @@ func TestWriteRecordWrap(t *testing.T) {
 		}
 		if out.String() != tc.want {
 			t.Errorf("wrap %d: got %q, want %q", tc.wrap, out.String(), tc.want)
+		}
+		// WriteBytes writes the same from the sequence as bytes
+		out.Reset()
+		if err := WriteBytes(out, record.ID, []byte(record.Seq), tc.wrap); err != nil {
+			t.Fatal(err)
+		}
+		if out.String() != tc.want {
+			t.Errorf("WriteBytes, wrap %d: got %q, want %q", tc.wrap, out.String(), tc.want)
+		}
+	}
+	// an empty sequence: one empty line without wrapping, no sequence lines with it
+	for wrap, want := range map[int]string{0: ">e\n\n", 3: ">e\n"} {
+		var a, b bytes.Buffer
+		if err := WriteRecord(&a, Record{ID: "e"}, wrap); err != nil {
+			t.Fatal(err)
+		}
+		if err := WriteBytes(&b, "e", nil, wrap); err != nil {
+			t.Fatal(err)
+		}
+		if a.String() != want || b.String() != want {
+			t.Errorf("empty sequence, wrap %d: WriteRecord %q, WriteBytes %q, want %q", wrap, a.String(), b.String(), want)
+		}
+	}
+}
+
+// Writing a record allocates nothing: the pieces are written to the (buffered) writer as they are, not joined
+// into new strings
+func TestWriteRecordAllocatesNothing(t *testing.T) {
+	record := Record{ID: "q", Seq: strings.Repeat("ACGT", 7500)}
+	seq := []byte(record.Seq)
+	w := bufio.NewWriterSize(io.Discard, 1<<16)
+	for _, wrap := range []int{0, 60} {
+		if n := testing.AllocsPerRun(20, func() { WriteRecord(w, record, wrap) }); n != 0 {
+			t.Errorf("WriteRecord, wrap %d: %v allocations per record", wrap, n)
+		}
+		if n := testing.AllocsPerRun(20, func() { WriteBytes(w, record.ID, seq, wrap) }); n != 0 {
+			t.Errorf("WriteBytes, wrap %d: %v allocations per record", wrap, n)
 		}
 	}
 }

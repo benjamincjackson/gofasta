@@ -106,11 +106,11 @@ func ToPairAlign(samIn, ref io.Reader, outpath string, wrap int, trimStart int, 
 // writePair writes a pairwise alignment, with the reference first unless omitRef
 func writePair(w io.Writer, AP alignPair, wrapWidth int, omitRef bool) error {
 	if !omitRef {
-		if err := fasta.WriteRecord(w, fasta.Record{ID: AP.refname, Seq: string(AP.ref)}, wrapWidth); err != nil {
+		if err := fasta.WriteBytes(w, AP.refname, AP.ref, wrapWidth); err != nil {
 			return err
 		}
 	}
-	return fasta.WriteRecord(w, fasta.Record{ID: AP.queryname, Seq: string(AP.query)}, wrapWidth)
+	return fasta.WriteBytes(w, AP.queryname, AP.query, wrapWidth)
 }
 
 // writePairToFile writes a pairwise alignment to its own file in directory p, named after the query
