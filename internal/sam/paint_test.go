@@ -90,11 +90,10 @@ func randomQuerySam(rng *rand.Rand) (string, string) {
 // same rows: nothing of an earlier query's row may show through.
 func TestPaintedRowsMatchFlattenedRows(t *testing.T) {
 	rng := rand.New(rand.NewSource(20261121))
-	used := pipeline.NewBuffers[byte](8)
+	used := pipeline.NewBuffers[byte](8).WithPoison('Z') // handed-back slices are filled with Z in a test binary
 	dirty := func() {
-		for len(used) < cap(used) {
-			b := bytes.Repeat([]byte("Z#"), 200)
-			used <- b[:rng.Intn(len(b))]
+		for range 8 {
+			used.Put(make([]byte, 1+rng.Intn(400)))
 		}
 	}
 	for iter := 0; iter < 5000; iter++ {
@@ -113,12 +112,12 @@ func TestPaintedRowsMatchFlattenedRows(t *testing.T) {
 			t.Fatalf("iteration %d: toMultiAlign row\n got  %s\n want %s\n%s", iter, got, want, text)
 		}
 		dirty()
-		if again, _, err := paintRecords(recs, len(ref), <-used); err != nil || !bytes.Equal(again, want) {
+		if again, _, err := paintRecords(recs, len(ref), used.Get()); err != nil || !bytes.Equal(again, want) {
 			t.Fatalf("iteration %d: over a used buffer, toMultiAlign row\n got  %s\n want %s (%v)\n%s", iter, again, want, err, text)
 		}
 		group := samRecords{records: recs, refName: h.Refs[0].Name}
 		for _, omitIns := range []bool{true, false} {
-			got, err := blockToPairwiseAlignment(group, []byte(ref), omitIns, nil)
+			got, err := blockToPairwiseAlignment(group, []byte(ref), omitIns, pipeline.Buffers[byte]{})
 			if err != nil {
 				t.Fatal(err)
 			}

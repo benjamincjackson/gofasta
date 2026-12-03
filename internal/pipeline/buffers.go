@@ -3,27 +3,38 @@ package pipeline
 import "testing"
 
 // Buffers is a free list of slices, reused from record to record so that each grows to the size the records
-// need once rather than for every record. It is a channel rather than a sync.Pool, which drops what it holds
-// at every garbage collection.
+// need once rather than for every record. It holds them in a channel rather than a sync.Pool, which drops what
+// it holds at every garbage collection. The zero Buffers keeps nothing: Get returns nil and Put drops what it
+// is handed.
 //
 // A slice handed back with Put is filled again for a later record, so nothing may keep a reference into it
 // (a subslice, a pointer to an element, or a string made without copying) once it has been handed back. In a
-// test binary, Put clears each slice it is handed, to its capacity, so that a reference kept by mistake reads
-// zero values and shows up as wrong output, rather than as output that is only wrong when the slice happens
-// to be reused.
-type Buffers[T any] chan []T
+// test binary, Put fills each slice it is handed, to its capacity, with the poison value (the zero value unless
+// set with WithPoison), so that a reference kept by mistake reads it and shows up as wrong output, rather than
+// as output that is only wrong when the slice happens to be reused.
+type Buffers[T any] struct {
+	free   chan []T
+	poison T // what Put fills slices with in a test binary
+}
 
 // clearOnPut is true in a test binary (see Buffers)
 var clearOnPut = testing.Testing()
 
 // NewBuffers returns a Buffers that holds up to n slices: as many as can be in use at once (the number of
 // workers, for a slice used only within work; MaxInFlight, for one that goes on to the sink).
-func NewBuffers[T any](n int) Buffers[T] { return make(chan []T, max(n, 1)) }
+func NewBuffers[T any](n int) Buffers[T] { return Buffers[T]{free: make(chan []T, max(n, 1))} }
+
+// WithPoison returns b with v as the value a test binary fills handed-back slices with, for slices whose zero
+// value is a legitimate value (such as an offset), where zeros would hide a reference kept by mistake.
+func (b Buffers[T]) WithPoison(v T) Buffers[T] {
+	b.poison = v
+	return b
+}
 
 // Get returns an empty slice to fill: one that has been handed back, if there is one, else nil.
 func (b Buffers[T]) Get() []T {
 	select {
-	case s := <-b:
+	case s := <-b.free:
 		return s[:0]
 	default:
 		return nil
@@ -38,13 +49,15 @@ func (b Buffers[T]) Put(s []T) {
 		return
 	}
 	if clearOnPut {
-		clear(s[:cap(s)])
+		for i := range s[:cap(s)] {
+			s[:cap(s)][i] = b.poison
+		}
 	}
 	if cap(s) > 8*len(s)+1024 {
 		return
 	}
 	select {
-	case b <- s:
+	case b.free <- s:
 	default:
 	}
 }
