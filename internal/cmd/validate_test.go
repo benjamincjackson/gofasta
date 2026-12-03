@@ -3,6 +3,7 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -145,6 +146,36 @@ func TestAnnotationFormat(t *testing.T) {
 	for _, path := range []string{"a.gtf", "a", "a.gtf.gz", "a.gz", ""} {
 		if _, err := annotationFormat(path); err == nil {
 			t.Errorf("annotationFormat(%q): want an error", path)
+		}
+	}
+}
+
+// Without -T a command uses all CPUs, up to its default limit if it has one; -T N uses N (up to the CPUs) and -T 0
+// all CPUs, whatever the limit. The CPUs gofasta uses (GOMAXPROCS) are limited to the same number.
+func TestResolveThreads(t *testing.T) {
+	old := runtime.GOMAXPROCS(0)
+	defer runtime.GOMAXPROCS(old)
+	n := runtime.NumCPU()
+	for _, tc := range []struct {
+		threads int
+		given   bool
+		limit   int
+		want    int
+	}{
+		{0, false, 0, n},
+		{0, false, 2, min(2, n)},
+		{0, false, n + 5, n},
+		{0, true, 2, n},
+		{1, true, 2, 1},
+		{n + 5, true, 0, n},
+	} {
+		runtime.GOMAXPROCS(n)
+		got := resolveThreads(tc.threads, tc.given, tc.limit)
+		if got != tc.want {
+			t.Errorf("resolveThreads(%d, %v, %d) = %d, want %d", tc.threads, tc.given, tc.limit, got, tc.want)
+		}
+		if procs := runtime.GOMAXPROCS(0); procs != tc.want {
+			t.Errorf("resolveThreads(%d, %v, %d): GOMAXPROCS %d, want %d", tc.threads, tc.given, tc.limit, procs, tc.want)
 		}
 	}
 }

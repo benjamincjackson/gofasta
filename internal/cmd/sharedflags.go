@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -13,18 +14,39 @@ import (
 	"github.com/benjamincjackson/gofasta/internal/variants"
 )
 
-// threadsUsage is the description of every command's -T, --threads flag, whose default, 0, means all CPUs
-const threadsUsage = "Number of threads (and CPUs) to use (with no flag, all CPUs are used)"
+// The default thread limits (see resolveThreads) of the commands that gain little from more threads: the sam
+// commands that do little per query are fastest with one or two (more threads mostly add moving each query's
+// data between CPUs and the garbage collector's work on every CPU), and sam variants is barely faster beyond
+// about 16 while its memory keeps growing with the threads.
+const (
+	toMultiAlignThreadLimit = 2
+	toPairAlignThreadLimit  = 2
+	samVariantsThreadLimit  = 16
+)
 
-// addThreadsFlag adds -T, --threads to flags (a command's flags, or a parent's persistent flags), setting
-// *threads
-func addThreadsFlag(flags *pflag.FlagSet, threads *int) {
-	flags.IntVarP(threads, "threads", "T", 0, threadsUsage)
+// threadsUsage is the description of a command's -T, --threads flag, whose default, 0, means all CPUs, or, for a
+// command with a default limit (limit > 0), all CPUs up to the limit
+func threadsUsage(limit int) string {
+	if limit > 0 {
+		return "Number of threads (and CPUs) to use (with no flag, all CPUs up to " + strconv.Itoa(limit) + "; -T 0 for all CPUs)"
+	}
+	return "Number of threads (and CPUs) to use (with no flag, all CPUs are used)"
 }
 
-// resolveThreads returns the number of threads to use for -T threads (0 for all CPUs), and limits the
-// CPUs gofasta uses to it, so that -T also limits the CPUs used (e.g. -T 1 on a shared machine)
-func resolveThreads(threads int) int {
+// addThreadsFlag adds -T, --threads to flags, setting *threads; limit is the command's default limit (0: none),
+// for its help (see resolveThreads)
+func addThreadsFlag(flags *pflag.FlagSet, threads *int, limit int) {
+	flags.IntVarP(threads, "threads", "T", 0, threadsUsage(limit))
+}
+
+// resolveThreads returns the number of threads to use, and limits the CPUs gofasta uses to it, so that the
+// thread count also limits the CPUs used (e.g. -T 1 on a shared machine). given says whether -T was given: then
+// threads is used (0 for all CPUs). Without -T, all CPUs are used, up to the command's default limit if it has
+// one (limit > 0): for the commands that gain little from more threads, or use much more memory with them.
+func resolveThreads(threads int, given bool, limit int) int {
+	if !given && limit > 0 {
+		threads = limit
+	}
 	n := runtime.NumCPU()
 	if threads > 0 && threads < n {
 		runtime.GOMAXPROCS(threads)

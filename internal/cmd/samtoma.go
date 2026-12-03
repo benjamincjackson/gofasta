@@ -58,7 +58,7 @@ stdout, e.g.:
 			}
 			defer gfio.CloseOut(out, &err)
 
-			return sam.ToMultiAlign(samIn, out, o.wrap, o.start, o.end, o.pad, resolveThreads(o.threads), o.strict)
+			return sam.ToMultiAlign(samIn, out, o.wrap, o.start, o.end, o.pad, resolveThreads(o.threads, cmd.Flags().Changed("threads"), toMultiAlignThreadLimit), o.strict)
 		},
 	}
 
@@ -68,7 +68,7 @@ stdout, e.g.:
 	c.Flags().BoolVar(&o.pad, "pad", false, "If --start and/or --end, replace the trimmed-out regions with Ns, else replace external deletions with Ns")
 	addWrapFlag(c, &o.trimOptions)
 	addStrictFlag(c, &o.strict)
-	addThreadsFlag(c.Flags(), &o.threads)
+	addThreadsFlag(c.Flags(), &o.threads, toMultiAlignThreadLimit)
 	c.Flags().SortFlags = false
 	return c
 }

@@ -60,6 +60,6 @@ Flags:
       --protein-level string   Report each amino acid change under the smallest annotated protein that contains its codon (lowest: a mature or signal peptide or precursor, where the annotation has them, else the CDS), or under its CDS (cds) (default "lowest")
       --protein-names string   Name proteins as the annotation does (annotation: a CDS by its gene, a peptide by its product), or by their protein IDs (id) (default "annotation")
       --strict                 Stop with an error at the first record that can't be processed, instead of warning and skipping it
-  -T, --threads int            Number of threads (and CPUs) to use (with no flag, all CPUs are used)
+  -T, --threads int            Number of threads (and CPUs) to use (with no flag, all CPUs up to 16; -T 0 for all CPUs)
   -h, --help                   help for variants
 --- stderr

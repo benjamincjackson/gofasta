@@ -88,7 +88,9 @@ updating:
   * the input fasta-format alignment for every command is given by `-q, --query` (so, e.g. `variants --msa` is now
     `variants --query`)
   * every `--target` now has the shorthand `-t` (so, e.g. `closest --target` can now be given as `closest -t`)
-  * `-T, --threads` sets the threads for every command, and always defaults to all CPUs
+  * `-T, --threads` sets the threads for every command, and defaults to all CPUs, except for `sam toMultiAlign` and
+    `sam toPairAlign` (up to 2) and `sam variants` (up to 16), which gain little from more
+    ([docs/conventions.md](docs/conventions.md#threads))
   * `variants --append-snps` is now `variants --append-nuc`
 - Output tables are tab-separated, unless `--outfile` ends in `.csv` or `--csv` is given.
 - `closest`'s `SNPs` column writes each site as `C80T` (the target's base, the position, the query's base), and

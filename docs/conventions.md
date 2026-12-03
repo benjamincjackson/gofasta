@@ -52,8 +52,10 @@ reference sequence, whatever insertions or deletions the query has.
 
 ## Threads
 
-`-T`/`--threads` sets how many threads (and CPUs) a command uses; without it, all CPUs are used. The output is
-the same whatever the number of threads, in the order of the input.
+`-T`/`--threads` sets how many threads (and CPUs) a command uses; without it, all CPUs are used, except by three
+commands that gain little from more: `sam toMultiAlign` and `sam toPairAlign` use up to 2, and `sam variants` up
+to 16. `-T 0` means all CPUs for any command. The output is the same whatever the number of threads, in the order
+of the input.
 
 More threads use more memory. Records are read one at a time, processed by the threads, and written in input order,
 and up to two records per thread can be between reading and writing at once: read ahead, being processed, or

@@ -154,7 +154,7 @@ set distance. --dist-push can't be combined with the --size-* flags.`,
 				qtype, ttype, ignoreArray,
 				o.sizeTotal, o.sizeUp, o.sizeDown, o.sizeSide, o.sizeSame,
 				o.distAll, o.distUp, o.distDown, o.distSide,
-				o.thresholdPair, o.thresholdTarget, o.noFill, o.distPush, resolveThreads(o.threads), o.strict)
+				o.thresholdPair, o.thresholdTarget, o.noFill, o.distPush, resolveThreads(o.threads, cmd.Flags().Changed("threads"), 0), o.strict)
 		},
 	}
 
@@ -179,7 +179,7 @@ set distance. --dist-push can't be combined with the --size-* flags.`,
 	c.Flags().Float32Var(&o.thresholdPair, "threshold-pair", 0.1, "Up to this proportion of consequential sites is allowed to be ambiguous in either sequence for each pairwise comparison")
 	c.Flags().IntVar(&o.thresholdTarget, "threshold-target", 10000, "A --target sequence can have at most this number of ambiguities to be considered")
 	addStrictFlag(c, &o.strict)
-	addThreadsFlag(c.Flags(), &o.threads)
+	addThreadsFlag(c.Flags(), &o.threads, 0)
 	requireFlags(c, "query", "target")
 	c.Flags().SortFlags = false
 	return c
