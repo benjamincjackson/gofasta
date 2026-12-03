@@ -399,12 +399,21 @@ func (h *Header) ParseRecord(line []byte) (Record, error) {
 		if len(f[9]) == 0 {
 			return bad("SEQ (empty)", f[9])
 		}
-		r.Seq = make([]byte, len(f[9]))
+		// every character is translated first and the ones the specification does not allow (0) are looked for
+		// afterwards, which keeps the loop over SEQ, the longest part of a line, free of branches
+		seq := make([]byte, len(f[9]))
 		for i, c := range f[9] {
-			if r.Seq[i] = seqTable[c]; r.Seq[i] == 0 {
-				r.Seq[i], r.OtherSeq = 'N', true
+			seq[i] = seqTable[c]
+		}
+		if i := bytes.IndexByte(seq, 0); i >= 0 {
+			r.OtherSeq = true
+			for ; i < len(seq); i++ {
+				if seq[i] == 0 {
+					seq[i] = 'N'
+				}
 			}
 		}
+		r.Seq = seq
 		if _, q := CigarLengths(r.Cigar); len(r.Cigar) != 0 && q != len(r.Seq) {
 			return Record{}, errors.New("sam: sequence/CIGAR length mismatch")
 		}

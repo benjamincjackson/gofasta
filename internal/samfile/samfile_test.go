@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -195,12 +196,14 @@ func TestSeqTableFollowsTheSpecification(t *testing.T) {
 	}
 }
 
-// A SEQ character the specification does not allow (such as a FASTA alignment's "-") is read as N, and marked
+// A SEQ character the specification does not allow (such as a FASTA alignment's "-") is read as N, and marked,
+// wherever it is: first, last, or several apart, in sequences short and long
 func TestOtherSeqCharacters(t *testing.T) {
 	h, err := ParseHeader([]byte(testHeader))
 	if err != nil {
 		t.Fatal(err)
 	}
+	long := strings.Repeat("acgt", 50) // 200 bases
 	for _, c := range []struct {
 		seq, want string
 		other     bool
@@ -209,8 +212,15 @@ func TestOtherSeqCharacters(t *testing.T) {
 		{"AC0T", "ACNT", true},
 		{"_c*\xe9", "NCNN", true},
 		{"acg.", "ACGN", false},
+		{"-", "N", true},
+		{"-ACGT", "NACGT", true},
+		{"ACGT-", "ACGTN", true},
+		{long, strings.ToUpper(long), false},
+		{"-" + long[1:], "N" + strings.ToUpper(long[1:]), true},
+		{long[:199] + "-", strings.ToUpper(long[:199]) + "N", true},
+		{long[:70] + "-" + long[71:150] + "\x00" + long[151:], strings.ToUpper(long[:70]) + "N" + strings.ToUpper(long[71:150]) + "N" + strings.ToUpper(long[151:]), true},
 	} {
-		rec, err := h.ParseRecord([]byte("q\t0\tref\t1\t60\t4M\t*\t0\t0\t" + c.seq + "\t*"))
+		rec, err := h.ParseRecord([]byte("q\t0\tref\t1\t60\t" + strconv.Itoa(len(c.seq)) + "M\t*\t0\t0\t" + c.seq + "\t*"))
 		if err != nil || string(rec.Seq) != c.want || rec.OtherSeq != c.other {
 			t.Errorf("SEQ %q: got %q, OtherSeq %v, %v; want %q, %v", c.seq, rec.Seq, rec.OtherSeq, err, c.want, c.other)
 		}
