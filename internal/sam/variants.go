@@ -73,15 +73,23 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 	EA := encoding.MakeEncodingArray()
 	refBytes := []byte(refSeq)                                                   // shared by the workers, which only read it
 	bufs := pipeline.NewBuffers[variants.Variant](pipeline.MaxInFlight(threads)) // see variants.OwnedVariants
+	// each query's rows, used only in work (nothing found from them refers to them: the Variants hold table
+	// strings and copies), so handed back when work returns: two per query being worked on, and one being painted
+	rows := pipeline.NewBuffers[byte](3 * max(threads, 1))
 	work := func(group samRecords) (variants.AnnoStructs, error) {
 		group, err := src.prepareQuery(group, refBytes, len(refBytes))
 		if err != nil {
 			return variants.AnnoStructs{}, err
 		}
-		pair, err := blockToPairwiseAlignment(group, refBytes, false)
+		pair, err := blockToPairwiseAlignment(group, refBytes, false, rows)
 		if err != nil {
 			return variants.AnnoStructs{}, pipeline.Named(group.records[0].Name, err)
 		}
+		defer func() {
+			for _, b := range pair.owned {
+				rows.Put(b)
+			}
+		}()
 		for i, nuc := range pair.query {
 			pair.query[i] = EA[nuc]
 		}
