@@ -26,7 +26,7 @@ func junk() []Variant {
 
 func TestGetVariantsPairOverAUsedSlice(t *testing.T) {
 	ref := encodeString(aaIndelRef)
-	off, _ := GetMSAOffsets(ref)
+	off := GetMSAOffsets(ref)
 	r := plusCDS()
 	inter := codes([]Region{r}, len(aaIndelRef))
 	dst := junk()

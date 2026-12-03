@@ -174,7 +174,7 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 			return err
 		}
 		// the offsets accounting for insertions relative to the reference
-		refToMSA, _ = GetMSAOffsets(ref.Seq)
+		refToMSA = GetMSAOffsets(ref.Seq)
 	}
 	// an insertion is a gap column in the reference: with none (as in toMultiAlign's output), --type ins can
 	// report nothing
@@ -959,34 +959,29 @@ func outsideRange(v *Variant, start, end int) bool {
 	return out(v.Position)
 }
 
-// GetMSAOffsets returns two arrays which contain coordinate shifting information that can be used to
-// convert reference to msa coordinates, and vice versa: refToMSA, the number of columns to add to each
-// (0-based) reference position, and MSAToRef, the number to subtract from each column (0 for a column
-// that is a gap in the reference)
-func GetMSAOffsets(refseq []byte) ([]int, []int) {
+// GetMSAOffsets returns, for each (0-based) position of the reference, the number of columns to add to it to
+// get its column in the alignment row refseq: the gaps ('-') before it
+func GetMSAOffsets(refseq []byte) []int {
 	refToMSA := make([]int, 0, len(refseq))
-	MSAToRef := make([]int, len(refseq))
 	gaps := 0
-	for i, nuc := range refseq {
+	for _, nuc := range refseq {
 		if nuc == 244 { // 244 is a gap ('-')
 			gaps++
 			continue
 		}
 		refToMSA = append(refToMSA, gaps)
-		MSAToRef[i] = gaps
 	}
-	return refToMSA, MSAToRef
+	return refToMSA
 }
 
 // zeroOffsets is a slice of zeros shared by RefToMSAOffsets
 var zeroOffsets atomic.Pointer[[]int]
 
-// RefToMSAOffsets returns GetMSAOffsets's first result, refToMSA, without the second. If refseq has no
-// gaps every offset is 0, and the slice returned is shared: callers must not change it.
+// RefToMSAOffsets returns GetMSAOffsets(refseq). If refseq has no gaps every offset is 0, and the slice returned
+// is shared: callers must not change it.
 func RefToMSAOffsets(refseq []byte) []int {
 	if bytes.IndexByte(refseq, 244) >= 0 {
-		refToMSA, _ := GetMSAOffsets(refseq)
-		return refToMSA
+		return GetMSAOffsets(refseq)
 	}
 	n := len(refseq)
 	if z := zeroOffsets.Load(); z != nil && len(*z) >= n {

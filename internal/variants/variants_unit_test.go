@@ -144,17 +144,11 @@ ATGAATGAA-G
 		t.Error(err)
 	}
 
-	// 1) refToMSA = the number of bases to add to convert each reference position to MSA coordinates
-	// 2) MSAToRef = the number of bases to subtract to convert each MSA position to reference coordinates
-	//			   - note that for MSAToRef positions that are gaps in the ref get a 0 in the MSAToRef slice
-	refToMSA, MSAToRef := GetMSAOffsets(ref.Seq)
+	// the number of columns to add to each reference position to get its column in the alignment
+	refToMSA := GetMSAOffsets(ref.Seq)
 
 	if !reflect.DeepEqual(refToMSA, []int{0, 0, 0, 1, 1, 1, 2, 2, 2}) {
 		t.Errorf("problem in TestGetMSAOffsets (refToMSA)")
-	}
-
-	if !reflect.DeepEqual(MSAToRef, []int{0, 0, 0, 0, 1, 1, 1, 0, 2, 2, 2}) {
-		t.Errorf("problem in TestGetMSAOffsets (MSAToRef)")
 	}
 }
 
@@ -192,7 +186,7 @@ ACGTAATGATGAG-TAG-TAAA-T
 	if err != nil {
 		t.Error(err)
 	}
-	refToMSA, _ := GetMSAOffsets(ref.Seq)
+	refToMSA := GetMSAOffsets(ref.Seq)
 	refLenDegapped := len(ref.Decode().Degap().Seq)
 
 	cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped, ProteinOptions{})
@@ -287,7 +281,7 @@ ACGTAATGATGAG-TAG-TAAA-T
 	if err != nil {
 		t.Error(err)
 	}
-	refToMSA, _ := GetMSAOffsets(ref.Seq)
+	refToMSA := GetMSAOffsets(ref.Seq)
 	refLenDegapped := len(ref.Decode().Degap().Seq)
 
 	cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped, ProteinOptions{})
@@ -471,7 +465,7 @@ func TestRefToMSAOffsets(t *testing.T) {
 		return b
 	}
 	for _, s := range []string{"ACGTACGTAC", "ACG--TAC-GT", "ACGTA", "-ACGT-", ""} {
-		want, _ := GetMSAOffsets(encode(s))
+		want := GetMSAOffsets(encode(s))
 		if got := RefToMSAOffsets(encode(s)); !reflect.DeepEqual(got, want) {
 			t.Errorf("%q: got %v, want %v", s, got, want)
 		}

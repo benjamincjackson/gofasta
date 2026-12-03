@@ -54,7 +54,7 @@ func callRegions(t *testing.T, cds []Region, intergenic []int, refRow, queRow st
 	for i := range ref {
 		ref[i], que[i] = EA[ref[i]], EA[que[i]]
 	}
-	off, _ := GetMSAOffsets(ref)
+	off := GetMSAOffsets(ref)
 	AS, err := GetVariantsPair(nil, ref, que, ungappedBases(ref), "q", 0, cds, intergenic, off)
 	if err != nil {
 		t.Fatal(err)
