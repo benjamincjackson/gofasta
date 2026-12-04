@@ -29,8 +29,9 @@ func ToMultiAlign(samIn io.Reader, out io.Writer, wrap int, trimstart int, trime
 		return err
 	}
 
-	var equals atomic.Int64                                          // queries whose SEQ had "=", written as N (there is no reference here)
-	rows := pipeline.NewBuffers[byte](pipeline.MaxInFlight(threads)) // each query's row, handed back once written
+	var equals atomic.Int64 // queries whose SEQ had "=", written as N (there is no reference here)
+	// each query's row, handed back once written
+	rows := pipeline.NewBuffers[byte](pipeline.MaxInFlightBatched(threads, samBatch.Records))
 	work := func(group samRecords) (alignedRow, error) {
 		group, err := src.prepareQuery(group, nil, refLen)
 		if err != nil {
@@ -48,7 +49,7 @@ func ToMultiAlign(samIn io.Reader, out io.Writer, wrap int, trimstart int, trime
 
 	write := func(r alignedRow) error { return fasta.WriteBytes(out, r.name, r.seq, wrap) }
 	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, pipeline.HandBack(rows, alignedRow.owned, write))
-	if err := pipeline.Run(context.Background(), threads, src.next, work, withNotes(src, h.Sink)); err != nil {
+	if err := pipeline.RunBatched(context.Background(), threads, samBatch, src.next, work, withNotes(src, h.Sink)); err != nil {
 		return err
 	}
 	src.writeTail()

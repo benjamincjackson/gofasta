@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -267,6 +268,61 @@ func TestResolveEquals(t *testing.T) {
 // FuzzRecordsFollowTheSpecification: every line the parser accepts has mandatory fields that match the
 // specification's expressions, and biogo (which is less strict) reads it the same way (its optional fields
 // aside, which neither checks the same way)
+// ParseRecordInPlace gives the record ParseRecord gives; without qualities its Seq is part of the line (with no
+// spare capacity, so that nothing appended to it reaches the rest of the line), and with them its own
+func TestParseRecordInPlace(t *testing.T) {
+	h, err := ParseHeader([]byte(testHeader))
+	if err != nil {
+		t.Fatal(err)
+	}
+	within := func(sub, line []byte) bool {
+		return len(sub) > 0 && &sub[0] == &line[len(line)-len(sub)-2] // SEQ is followed by "\t*"
+	}
+	noQual := "q\t0\tref\t1\t60\t4M\t*\t0\t0\tac-t\t*"
+	withQual := "q\t0\tref\t1\t60\t4M\t*\t0\t0\tACGT\tIIII"
+	for _, c := range []struct {
+		line   string
+		inLine bool
+	}{{noQual, true}, {withQual, false}} {
+		want, err := h.ParseRecord([]byte(c.line))
+		if err != nil {
+			t.Fatal(err)
+		}
+		line := []byte(c.line)
+		got, err := h.ParseRecordInPlace(line)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: got %+v, %v; want %+v", c.line, got, err, want)
+		}
+		if in := c.inLine && within(got.Seq, line); in != c.inLine || (c.inLine && cap(got.Seq) != len(got.Seq)) {
+			t.Errorf("%q: Seq in the line %v (want %v), cap %d", c.line, in, c.inLine, cap(got.Seq))
+		}
+	}
+}
+
+// For any line, ParseRecordInPlace gives what ParseRecord gives: the same record, or the same error
+func FuzzParseRecordInPlaceMatchesParseRecord(f *testing.F) {
+	for _, s := range []string{
+		"q\t0\tref\t1\t60\t10M\t*\t0\t0\tACGTACGTAC\t*",
+		"q\t2048\tref\t5\t60\t3S10M2H\t*\t0\t0\tTTTACGTACGTAC\t*\tNM:i:0",
+		"q\t16\tother\t1\t60\t2M1I1D1M\t=\t1\t-5\tacgt\tIIII",
+		"q\t4\t*\t0\t0\t*\t*\t0\t0\t*\t*",
+		"q\t0\tref\t1\t60\t4M\t*\t0\t0\tA-G=\t*",
+	} {
+		f.Add(s)
+	}
+	h, err := ParseHeader([]byte(testHeader))
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Fuzz(func(t *testing.T, line string) {
+		want, wantErr := h.ParseRecord([]byte(line))
+		got, err := h.ParseRecordInPlace([]byte(line))
+		if fmt.Sprint(err) != fmt.Sprint(wantErr) || !reflect.DeepEqual(got, want) {
+			t.Fatalf("%q: in place %+v, %v; copied %+v, %v", line, got, err, want, wantErr)
+		}
+	})
+}
+
 // HeadFields reads QNAME, FLAG and RNAME as ParseRecord does, and gives up when they are missing or invalid,
 // whatever the rest of the line holds
 func TestHeadFields(t *testing.T) {

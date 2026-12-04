@@ -2,6 +2,7 @@ package sam
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"reflect"
 	"strings"
@@ -22,6 +23,7 @@ func readAllQueries(t *testing.T, src *samSource) []samRecords {
 	var groups []samRecords
 	for {
 		g, err := src.next()
+		g = src.parseLines(g) // as a worker does first
 		if err == io.EOF {
 			return groups
 		}
@@ -205,6 +207,7 @@ func TestPrimaryLines(t *testing.T) {
 	want := map[string]bool{"one": true, "none": false, "two": false, "elsewhere": true}
 	for {
 		g, err := src.next()
+		g = src.parseLines(g) // as a worker does first
 		if err != nil {
 			break
 		}
@@ -233,6 +236,7 @@ func TestOtherSeqCountsAcceptedQueries(t *testing.T) {
 	want := map[string]bool{"good": true, "bad": false, "plain": true}
 	for {
 		g, err := src.next()
+		g = src.parseLines(g) // as a worker does first
 		if err != nil {
 			break
 		}
@@ -243,5 +247,61 @@ func TestOtherSeqCountsAcceptedQueries(t *testing.T) {
 	}
 	if n := src.otherSeq.Load(); n != 1 {
 		t.Errorf("got %d queries counted, want 1 (only good)", n)
+	}
+}
+
+// samLineWith is a line of query name with the given FLAG, POS, CIGAR and SEQ (RNAME r)
+func samLineWith(name, flag, pos, cigar, seq string) string {
+	return name + "\t" + flag + "\tr\t" + pos + "\t60\t" + cigar + "\t*\t0\t0\t" + seq + "\t*"
+}
+
+// The reader reads only a line's first fields and the worker parses the rest (parseLines), but a query comes out
+// as if every line had been parsed by the reader: a line that can't be parsed is never skipped, whatever its FLAG
+// says, is not counted as primary, and the query's error is that of its first such line in the file, whether
+// the reader or the worker found it
+func TestSamSourceWorkersParseAsTheReaderWould(t *testing.T) {
+	good := samLineWith("q1", "0", "1", "10M", "ATGAAACCCG")
+	badCigar := samLineWith("q1", "0", "1", "10Z", "ATGAAACCCG")             // found by the worker
+	badSeqLen := samLineWith("q1", "2048", "1", "10M", "ATGA")               // found by the worker
+	badFlag := samLineWith("q1", "notaflag", "1", "10M", "ATGAAACCCG")       // found by the reader
+	unmappedBad := samLineWith("q1", "4", "1", "10Z", "ATGAAACCCG")          // to skip, but can't be parsed
+	secondaryBad := samLineWith("q1", "256", "notapos", "10M", "ATGAAACCCG") // to skip, but can't be parsed
+	unmapped := samLineWith("q1", "4", "0", "*", "ATGAAACCCG")
+	for _, c := range []struct {
+		name      string
+		lines     []string
+		firstBad  string // the line whose error is the query's ("" for none)
+		records   int
+		primaries int
+		notes     int
+	}{
+		{"a primary line with a bad CIGAR", []string{badCigar}, badCigar, 0, 0, 0},
+		{"a bad supplementary line after a good one", []string{good, badSeqLen}, badSeqLen, 1, 1, 0},
+		{"an unmapped line that can't be parsed", []string{good, unmappedBad}, unmappedBad, 1, 1, 0},
+		{"a secondary line that can't be parsed", []string{secondaryBad, good}, secondaryBad, 1, 1, 0},
+		{"the worker's error before the reader's", []string{badCigar, badFlag, good}, badCigar, 1, 1, 0},
+		{"the reader's error before the worker's", []string{badFlag, badCigar, good}, badFlag, 1, 1, 0},
+		{"an unmapped line is skipped, and counted", []string{unmapped, good}, "", 1, 2, 1},
+	} {
+		in := "@SQ\tSN:r\tLN:45\n" + strings.Join(c.lines, "\n") + "\n" + samLineFor("q2", "0", "1") + "\n"
+		src, err := newSamSource(strings.NewReader(in))
+		if err != nil {
+			t.Fatal(err)
+		}
+		groups := readAllQueries(t, src)
+		if len(groups) != 2 || groups[1].name != "q2" || groups[1].err != nil {
+			t.Fatalf("%s: got %+v, want q1 and a good q2", c.name, groups)
+		}
+		g := groups[0]
+		var want error
+		if c.firstBad != "" {
+			_, want = src.header.ParseRecord([]byte(c.firstBad))
+		}
+		if fmt.Sprint(g.err) != fmt.Sprint(want) || len(g.records) != c.records || g.primaries != c.primaries {
+			t.Errorf("%s: got error %v, %d records, %d primaries; want %v, %d, %d", c.name, g.err, len(g.records), g.primaries, want, c.records, c.primaries)
+		}
+		if n := len(src.notes[0]); n != c.notes {
+			t.Errorf("%s: %d notes about skipped lines, want %d: %v", c.name, n, c.notes, src.notes)
+		}
 	}
 }

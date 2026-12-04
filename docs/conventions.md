@@ -60,15 +60,17 @@ of the input.
 More threads use more memory. Records are read one at a time, processed by the threads, and written in input order,
 and up to two records per thread can be between reading and writing at once: read ahead, being processed, or
 finished and waiting for earlier ones to be written. For the `sam` commands a record is a query, with all its SAM
-records. Peak memory therefore grows with the number of threads and with the length of the genome, and even one
-thread can hold two records at a time. For short genomes the difference is small (tens of megabytes for SARS-CoV-2
-or mpox), but for long ones it can matter:
+records, and with more than one thread the queries are handed to the threads in batches of up to 32, or about 1 MB
+of SAM text, so that up to two batches per thread are between reading and writing (for long genomes, a megabase or
+more, a batch is one query). Peak memory therefore grows with the number of threads and with the length of the
+genome, and even one thread can hold two records at a time. For short genomes the difference is small (tens of
+megabytes for SARS-CoV-2 or mpox), but for long ones it can matter:
 
 | Data | Command | 1 thread | 4 threads |
 |---|---|---|---|
-| 10,000 SARS-CoV-2 genomes (30 kb) | `sam variants` | 17 MB | 41 MB |
-| 150 *M. tuberculosis* genomes (4.4 Mb) | `sam toMultiAlign` | 90 MB | 192 MB |
-| 5 human chromosome 22s (51 Mb) | `sam toMultiAlign` | 820 MB | 1,291 MB |
+| 10,000 SARS-CoV-2 genomes (30 kb) | `sam variants` | 13 MB | 49 MB |
+| 150 *M. tuberculosis* genomes (4.4 Mb) | `sam toMultiAlign` | 125 MB | 276 MB |
+| 5 human chromosome 22s (51 Mb) | `sam toMultiAlign` | 933 MB | 1,386 MB |
 
 If memory is short, use fewer threads.
 

@@ -114,15 +114,6 @@ func (r *Reader) NextLine() ([]byte, error) {
 	}
 }
 
-// Next returns the next alignment line, parsed: NextLine, then ParseLine
-func (r *Reader) Next() (Record, error) {
-	line, err := r.NextLine()
-	if err != nil {
-		return Record{}, err
-	}
-	return r.Header.ParseLine(line)
-}
-
 // isLetter reports whether b is an ASCII letter
 func isLetter(b byte) bool { return 'A' <= b && b <= 'Z' || 'a' <= b && b <= 'z' }
 
@@ -367,8 +358,18 @@ func (h *Header) ParseLine(line []byte) (Record, error) {
 }
 
 // ParseRecord parses one alignment line of a SAM file, checking its mandatory fields against the SAM
-// specification (the optional fields after them are not checked)
-func (h *Header) ParseRecord(line []byte) (Record, error) {
+// specification (the optional fields after them are not checked). The record holds copies: nothing in it
+// refers to line.
+func (h *Header) ParseRecord(line []byte) (Record, error) { return h.parseRecord(line, false) }
+
+// ParseRecordInPlace is ParseRecord for a line that the caller hands over: when the line has no base qualities
+// (QUAL is "*"), SEQ is translated within the line itself and the record's Seq is that part of it, so that the
+// line is not copied a second time. Afterwards the caller must not change or reuse the line. (With qualities, the
+// record gets its own Seq, so as not to keep them.) Whatever the error, the line may have been changed.
+func (h *Header) ParseRecordInPlace(line []byte) (Record, error) { return h.parseRecord(line, true) }
+
+// parseRecord is ParseRecord, translating SEQ in place when inPlace is true and the line has no base qualities
+func (h *Header) parseRecord(line []byte, inPlace bool) (Record, error) {
 	var f [11][]byte
 	n := 0
 	for ; n < 11; n++ {
@@ -435,7 +436,10 @@ func (h *Header) ParseRecord(line []byte) (Record, error) {
 		}
 		// every character is translated first and the ones the specification does not allow (0) are looked for
 		// afterwards, which keeps the loop over SEQ, the longest part of a line, free of branches
-		seq := make([]byte, len(f[9]))
+		seq := f[9][:len(f[9]):len(f[9])]
+		if !inPlace || !(len(f[10]) == 1 && f[10][0] == '*') {
+			seq = make([]byte, len(f[9]))
+		}
 		for i, c := range f[9] {
 			seq[i] = seqTable[c]
 		}

@@ -82,7 +82,7 @@ func ToPairAlign(samIn, ref io.Reader, outpath string, wrap int, trimStart int, 
 
 	refBytes := []byte(refSeq) // shared by the workers, which only read it
 	// each query's rows (up to two in flight per query, besides one being painted), handed back once written
-	rows := pipeline.NewBuffers[byte](2*pipeline.MaxInFlight(threads) + threads)
+	rows := pipeline.NewBuffers[byte](2*pipeline.MaxInFlightBatched(threads, samBatch.Records) + threads)
 	work := func(group samRecords) (alignPair, error) {
 		group, err := src.prepareQuery(group, refBytes, len(refBytes))
 		if err != nil {
@@ -103,7 +103,7 @@ func ToPairAlign(samIn, ref io.Reader, outpath string, wrap int, trimStart int, 
 	if !gfio.IsStdout(outpath) {
 		sink = oneFilePerName(sink)
 	}
-	if err := pipeline.Run(context.Background(), threads, src.next, work, withNotes(src, sink)); err != nil {
+	if err := pipeline.RunBatched(context.Background(), threads, samBatch, src.next, work, withNotes(src, sink)); err != nil {
 		return err
 	}
 	src.writeTail()

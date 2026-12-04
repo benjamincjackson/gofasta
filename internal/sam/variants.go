@@ -71,8 +71,9 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 	warnGappedReference(strings.Count(refSeq, "-"), "the reported positions")
 
 	EA := encoding.MakeEncodingArray()
-	refBytes := []byte(refSeq)                                                   // shared by the workers, which only read it
-	bufs := pipeline.NewBuffers[variants.Variant](pipeline.MaxInFlight(threads)) // see variants.OwnedVariants
+	refBytes := []byte(refSeq) // shared by the workers, which only read it
+	// each query's Variants, handed back once written (see variants.OwnedVariants)
+	bufs := pipeline.NewBuffers[variants.Variant](pipeline.MaxInFlightBatched(threads, samBatch.Records))
 	// each query's rows, used only in work (nothing found from them refers to them: the Variants hold table
 	// strings and copies), so handed back when work returns: two per query being worked on, and one being painted
 	rows := pipeline.NewBuffers[byte](3 * max(threads, 1))
@@ -113,7 +114,7 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 		write = agg.Add
 	}
 	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, pipeline.HandBack(bufs, variants.OwnedVariants, write))
-	if err := pipeline.Run(context.Background(), threads, src.next, work, withNotes(src, h.Sink)); err != nil {
+	if err := pipeline.RunBatched(context.Background(), threads, samBatch, src.next, work, withNotes(src, h.Sink)); err != nil {
 		return err
 	}
 	src.writeTail()
