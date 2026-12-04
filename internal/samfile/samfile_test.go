@@ -267,6 +267,64 @@ func TestResolveEquals(t *testing.T) {
 // FuzzRecordsFollowTheSpecification: every line the parser accepts has mandatory fields that match the
 // specification's expressions, and biogo (which is less strict) reads it the same way (its optional fields
 // aside, which neither checks the same way)
+// HeadFields reads QNAME, FLAG and RNAME as ParseRecord does, and gives up when they are missing or invalid,
+// whatever the rest of the line holds
+func TestHeadFields(t *testing.T) {
+	h, err := ParseHeader([]byte(testHeader))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		line  string
+		name  string
+		flags uint16
+		ref   int
+		ok    bool
+	}{
+		{"q\t0\tref\t1\t60\t4M\t*\t0\t0\tACGT\t*", "q", 0, 0, true},
+		{"q2\t2064\tother\t1\t60\t4M\t*\t0\t0\tACGT\t*", "q2", 2064, 1, true},
+		{"q\t4\t*\t0\t0\t*\t*\t0\t0\t*\t*", "q", 4, -1, true},
+		{"q\t0\tref\tthe rest is not checked", "q", 0, 0, true},
+		{"q\t0\tref", "", 0, 0, false},        // RNAME is not followed by a tab
+		{"q\t65536\tref\t1", "", 0, 0, false}, // FLAG out of range
+		{"q\t-1\tref\t1", "", 0, 0, false},    // FLAG not an integer from 0
+		{"q\t0\tnowhere\t1", "", 0, 0, false}, // RNAME not an @SQ
+		{"", "", 0, 0, false},
+	} {
+		name, flags, ref, ok := h.HeadFields([]byte(c.line))
+		if string(name) != c.name || flags != c.flags || ref != c.ref || ok != c.ok {
+			t.Errorf("%q: got %q %d %d %v, want %q %d %d %v", c.line, name, flags, ref, ok, c.name, c.flags, c.ref, c.ok)
+		}
+	}
+}
+
+// Of any line ParseRecord accepts, HeadFields gives the record's Name, Flags and Ref
+func FuzzHeadFieldsMatchParseRecord(f *testing.F) {
+	for _, s := range []string{
+		"q\t0\tref\t1\t60\t10M\t*\t0\t0\tACGTACGTAC\t*",
+		"q\t2048\tref\t5\t60\t3S10M2H\t*\t0\t0\tTTTACGTACGTAC\t*\tNM:i:0",
+		"q\t16\tother\t1\t60\t2M1I1D1M\t=\t1\t-5\tacgt\tIIII",
+		"q\t4\t*\t0\t0\t*\t*\t0\t0\t*\t*",
+		"q\t00004\tref\t1\t60\t4M\t*\t0\t0\tACGT\t*",
+	} {
+		f.Add(s)
+	}
+	h, err := ParseHeader([]byte(testHeader))
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Fuzz(func(t *testing.T, line string) {
+		rec, err := h.ParseRecord([]byte(line))
+		if err != nil {
+			return
+		}
+		name, flags, ref, ok := h.HeadFields([]byte(line))
+		if !ok || string(name) != rec.Name || flags != rec.Flags || ref != rec.Ref {
+			t.Fatalf("%q: HeadFields gives %q %d %d %v, ParseRecord %q %d %d", line, name, flags, ref, ok, rec.Name, rec.Flags, rec.Ref)
+		}
+	})
+}
+
 func FuzzRecordsFollowTheSpecification(f *testing.F) {
 	for _, s := range []string{
 		"q\t0\tref\t1\t60\t10M\t*\t0\t0\tACGTACGTAC\t*",
@@ -378,7 +436,7 @@ func TestReaderSmallBuffer(t *testing.T) {
 		var recs []Record
 		var errs []string
 		for {
-			rec, err := r.Next()
+			rec, err := next(r)
 			if err == io.EOF {
 				return recs, errs
 			}
@@ -410,6 +468,15 @@ func TestReaderSmallBuffer(t *testing.T) {
 	}
 }
 
+// next reads the next alignment line and parses it, as the sam commands do
+func next(r *Reader) (Record, error) {
+	line, err := r.NextLine()
+	if err != nil {
+		return Record{}, err
+	}
+	return r.Header.ParseLine(line)
+}
+
 func TestReader(t *testing.T) {
 	if _, err := NewReader(strings.NewReader("")); !errors.Is(err, ErrEmpty) {
 		t.Errorf("empty file: got %v, want ErrEmpty", err)
@@ -432,7 +499,7 @@ func TestReader(t *testing.T) {
 	}
 	var got []string
 	for {
-		rec, err := r.Next()
+		rec, err := next(r)
 		if err == io.EOF {
 			break
 		}

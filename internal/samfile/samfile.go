@@ -19,7 +19,7 @@ import (
 var ErrEmpty = errors.New("the sam file is empty")
 
 // Reader reads a SAM file: its header when it is made (see NewReader), then its alignment lines one at a
-// time (see Next)
+// time (see NextLine, and Header.ParseLine to parse them)
 type Reader struct {
 	Header *Header
 	br     *bufio.Reader
@@ -89,7 +89,7 @@ func (r *Reader) readLine() ([]byte, error) {
 	return line, nil
 }
 
-// LineError is the error Next returns for an alignment line that does not follow the specification. Name
+// LineError is the error ParseLine returns for an alignment line that does not follow the specification. Name
 // is the line's first field (QNAME) as it is, so that the caller can tell which query the line belongs to.
 type LineError struct {
 	Name string
@@ -102,25 +102,25 @@ func (e *LineError) Error() string { return e.Err.Error() }
 // Unwrap returns the error with the line
 func (e *LineError) Unwrap() error { return e.Err }
 
-// Next returns the next alignment line, skipping blank lines, or io.EOF after the last one. A line that
-// does not follow the specification gives a *LineError, and the lines after it can still be read; any other
-// error means the file could not be read.
-func (r *Reader) Next() (Record, error) {
+// NextLine returns the next alignment line, without its line ending, skipping blank lines, or io.EOF after the
+// last one; any other error means the file could not be read. The line is read in place: it is valid only until
+// the next call, so callers copy what they keep (ParseLine copies what it returns).
+func (r *Reader) NextLine() ([]byte, error) {
 	for {
 		line, err := r.readLine()
-		if err != nil {
-			return Record{}, err
+		if err != nil || len(line) > 0 {
+			return line, err
 		}
-		if len(line) == 0 {
-			continue
-		}
-		rec, err := r.Header.ParseRecord(line)
-		if err != nil {
-			name, _, _ := bytes.Cut(line, []byte{'\t'})
-			return Record{}, &LineError{Name: string(name), Err: err}
-		}
-		return rec, nil
 	}
+}
+
+// Next returns the next alignment line, parsed: NextLine, then ParseLine
+func (r *Reader) Next() (Record, error) {
+	line, err := r.NextLine()
+	if err != nil {
+		return Record{}, err
+	}
+	return r.Header.ParseLine(line)
 }
 
 // isLetter reports whether b is an ASCII letter
@@ -330,6 +330,40 @@ func isRefName(b []byte) bool {
 		}
 	}
 	return true
+}
+
+// HeadFields returns an alignment line's first three fields, QNAME (as it is), FLAG and RNAME (as the index of
+// its reference, -1 for "*"), read as ParseRecord reads them, without the rest of the line, which is usually
+// mostly SEQ. ok is false if they are not there or not valid; the line may be invalid even when ok is true. Of a
+// line ParseRecord accepts, they are its record's Name, Flags and Ref.
+func (h *Header) HeadFields(line []byte) (name []byte, flags uint16, ref int, ok bool) {
+	var f [3][]byte
+	for n := range f {
+		i := bytes.IndexByte(line, '\t')
+		if i < 0 {
+			return nil, 0, 0, false
+		}
+		f[n], line = line[:i], line[i+1:]
+	}
+	fl, ok := uintField(f[1], 0xffff)
+	if !ok {
+		return nil, 0, 0, false
+	}
+	ref, err := h.refIndex(f[2])
+	if err != nil {
+		return nil, 0, 0, false
+	}
+	return f[0], uint16(fl), ref, true
+}
+
+// ParseLine parses an alignment line with ParseRecord; its error is a *LineError, with the line's first field
+func (h *Header) ParseLine(line []byte) (Record, error) {
+	rec, err := h.ParseRecord(line)
+	if err != nil {
+		name, _, _ := bytes.Cut(line, []byte{'\t'})
+		return Record{}, &LineError{Name: string(name), Err: err}
+	}
+	return rec, nil
 }
 
 // ParseRecord parses one alignment line of a SAM file, checking its mandatory fields against the SAM
