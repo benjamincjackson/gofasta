@@ -292,6 +292,90 @@ func callWork[In, Out any](work func(In) (Out, error), in In) (out Out, err erro
 	return work(in)
 }
 
+// Batch says how RunBatched groups records into batches: a batch is closed once it holds Records records, or
+// once the sizes of its records (Size, in any unit, such as bytes) add up to Bytes or more, so that a batch of
+// long records holds fewer of them. A record is never split: one bigger than Bytes is a batch of its own. With
+// Bytes 0 (and Size nil) only Records counts; Records is at least 1.
+type Batch[In any] struct {
+	Records int
+	Bytes   int
+	Size    func(In) int
+}
+
+// MaxInFlightBatched is the most records that RunBatched with threads workers, and batches of up to records
+// records, has between reading and the sink at once: as many as Buffers used for them need to hold.
+func MaxInFlightBatched(threads, records int) int { return MaxInFlight(threads) * max(records, 1) }
+
+// RunBatched is Run, with the records handed to the workers a batch at a time (see Batch), so that the cost of
+// handing a record from one goroutine to another, and from one CPU to another, is paid once per batch: for work
+// that takes little time per record, it can be most of the time. Everything else is as for Run: work is called
+// on each record, sink gets each record's Result, in input order, with its own Idx, and a record's error or
+// panic in work is its own. A read error comes at the position of the record that could not be read, after the
+// records read before it in the same batch. Up to MaxInFlight(threads) batches are between reading and the sink
+// at once.
+func RunBatched[In, Out any](ctx context.Context, threads int, b Batch[In], next func() (In, error), work func(In) (Out, error), sink func(Result[Out]) error) error {
+	batchWork := func(bt batch[In]) ([]Result[Out], error) {
+		out := make([]Result[Out], len(bt.records))
+		for i, in := range bt.records {
+			out[i].Idx = bt.start + i
+			out[i].Val, out[i].Err = callWork(work, in)
+		}
+		return out, nil
+	}
+	delivered := 0 // the records handed to sink
+	batchSink := func(r Result[[]Result[Out]]) error {
+		if r.Err != nil { // a read error, at the position of the record that could not be read
+			return sink(Result[Out]{Idx: delivered, Err: r.Err})
+		}
+		for _, res := range r.Val {
+			delivered++
+			if err := sink(res); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return Run(ctx, threads, batches(next, b), batchWork, batchSink)
+}
+
+// batch is a run of consecutive records, the first at position start in the input
+type batch[In any] struct {
+	start   int
+	records []In
+}
+
+// batches returns a next function for Run that gathers the records from next into batches (see Batch). An error
+// from next after some records of a batch is returned by the call after the one that returns them.
+func batches[In any](next func() (In, error), b Batch[In]) func() (batch[In], error) {
+	read := 0      // the records read
+	var held error // an error from next, to be returned once the records before it have been
+	return func() (batch[In], error) {
+		if held != nil {
+			err := held
+			held = nil
+			return batch[In]{}, err
+		}
+		bt := batch[In]{start: read}
+		size := 0
+		for len(bt.records) < max(b.Records, 1) && (len(bt.records) == 0 || b.Bytes <= 0 || size < b.Bytes) {
+			in, err := next()
+			if err != nil {
+				if len(bt.records) == 0 {
+					return batch[In]{}, err
+				}
+				held = err
+				break
+			}
+			bt.records = append(bt.records, in)
+			read++
+			if b.Size != nil {
+				size += b.Size(in)
+			}
+		}
+		return bt, nil
+	}
+}
+
 // FirstError is a sink adapter: it returns a Result's error if it has one, and otherwise passes the
 // value to f. It gives a pipeline the policy of stopping at the first record that failed.
 func FirstError[T any](f func(T) error) func(Result[T]) error {
