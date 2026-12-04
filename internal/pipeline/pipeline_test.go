@@ -679,9 +679,20 @@ func TestRunBatchedSinkErrorStops(t *testing.T) {
 	}
 }
 
-// RunBatched has at most MaxInFlightBatched records between reading and the sink
+// RunBatched has at most MaxInFlightBatched records between reading and the sink, and with one worker at most
+// MaxInFlight(1), as Run (its batches are of one record)
 func TestRunBatchedBoundsRecordsInFlight(t *testing.T) {
-	const threads, records = 2, 4
+	for _, threads := range []int{1, 2} {
+		runBatchedInFlight(t, threads, 4)
+	}
+}
+
+func runBatchedInFlight(t *testing.T, threads, records int) {
+	t.Helper()
+	limit := MaxInFlightBatched(threads, records)
+	if threads == 1 {
+		limit = MaxInFlight(1)
+	}
 	var read atomic.Int64
 	next := func() (int, error) {
 		n := read.Add(1)
@@ -702,8 +713,8 @@ func TestRunBatchedBoundsRecordsInFlight(t *testing.T) {
 		done <- RunBatched(context.Background(), threads, Batch[int]{Records: records}, next, work, func(Result[int]) error { return nil })
 	}()
 	time.Sleep(50 * time.Millisecond)
-	if n := read.Load(); n > int64(MaxInFlightBatched(threads, records)) {
-		t.Errorf("read %d records while the first was still being processed, want at most %d", n, MaxInFlightBatched(threads, records))
+	if n := read.Load(); n > int64(limit) {
+		t.Errorf("%d threads: read %d records while the first was still being processed, want at most %d", threads, n, limit)
 	}
 	close(release)
 	if err := <-done; err != nil {

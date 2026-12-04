@@ -312,8 +312,13 @@ func MaxInFlightBatched(threads, records int) int { return MaxInFlight(threads) 
 // on each record, sink gets each record's Result, in input order, with its own Idx, and a record's error or
 // panic in work is its own. A read error comes at the position of the record that could not be read, after the
 // records read before it in the same batch. Up to MaxInFlight(threads) batches are between reading and the sink
-// at once.
+// at once. With one worker the records are handed over one at a time, as by Run: there is no other CPU to hand
+// them to, and a batch would only make the worker wait for records it could be working on, which have gone cold
+// in the CPU's caches by the time it gets to them.
 func RunBatched[In, Out any](ctx context.Context, threads int, b Batch[In], next func() (In, error), work func(In) (Out, error), sink func(Result[Out]) error) error {
+	if threads <= 1 {
+		b.Records = 1
+	}
 	batchWork := func(bt batch[In]) ([]Result[Out], error) {
 		out := make([]Result[Out], len(bt.records))
 		for i, in := range bt.records {
