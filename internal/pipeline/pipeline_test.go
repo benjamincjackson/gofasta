@@ -679,8 +679,8 @@ func TestRunBatchedSinkErrorStops(t *testing.T) {
 	}
 }
 
-// RunBatched has at most MaxInFlightBatched records between reading and the sink, and with one worker at most
-// MaxInFlight(1), as Run (its batches are of one record)
+// RunBatched has at most MaxInFlightBatched records between reading and the sink (with one worker, MaxInFlight(1),
+// as Run)
 func TestRunBatchedBoundsRecordsInFlight(t *testing.T) {
 	for _, threads := range []int{1, 2} {
 		runBatchedInFlight(t, threads, 4)
@@ -690,9 +690,6 @@ func TestRunBatchedBoundsRecordsInFlight(t *testing.T) {
 func runBatchedInFlight(t *testing.T, threads, records int) {
 	t.Helper()
 	limit := MaxInFlightBatched(threads, records)
-	if threads == 1 {
-		limit = MaxInFlight(1)
-	}
 	var read atomic.Int64
 	next := func() (int, error) {
 		n := read.Add(1)
@@ -719,6 +716,35 @@ func runBatchedInFlight(t *testing.T, threads, records int) {
 	close(release)
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Once ctx is cancelled, RunBatched calls sink no more, also for the rest of a batch, and returns ctx's error, as
+// Run does
+func TestRunBatchedStopsWhenCancelled(t *testing.T) {
+	for _, threads := range []int{1, 2} {
+		ctx, cancel := context.WithCancel(context.Background())
+		i := 0
+		next := func() (int, error) {
+			if i == 100 {
+				return 0, io.EOF
+			}
+			i++
+			return i - 1, nil
+		}
+		var got []int
+		sink := func(r Result[int]) error {
+			got = append(got, r.Idx)
+			if r.Idx == 2 {
+				cancel()
+			}
+			return nil
+		}
+		err := RunBatched(ctx, threads, Batch[int]{Records: 8}, next, func(x int) (int, error) { return x, nil }, sink)
+		if !errors.Is(err, context.Canceled) || len(got) != 3 {
+			t.Errorf("%d threads: got %v and records %v, want context.Canceled after records 0-2", threads, err, got)
+		}
+		cancel()
 	}
 }
 
