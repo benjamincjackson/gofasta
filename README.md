@@ -113,25 +113,26 @@ updating:
 
 ### Speed
 
-Every command is faster.
+Every command is faster, most several times over, with a few exceptions on small inputs with already-fast routines.
 
-(number of genomes given in the header; v1.2.3 → v2 (**speedup**) on the same machine; 4 threads; time in seconds; the
-faster of two or three runs for both versions)
+(v1.2.3 → v2 speedup, given as the range across two machines: an Apple M4 Pro (12 cores, macOS) and a Linux server (two
+64-core AMD EPYC 9534 processors); in brackets, v2's time on the server, in seconds; 4 threads; the faster of two or
+three runs; number of genomes given in the header)
 
 | Command | SARS-CoV-2, 9,996 | mpox, 2,000 | HIV-1, 5,000 | Influenza HA, 40,822 |
 |---|---|---|---|---|
-| `variants`, no annotation | 1.0 → 0.47 (**2.2×**) | 1.0 → 0.49 (**2.1×**) | 0.42 → 0.36 (**1.2×**) | 0.44 → 0.36 (**1.2×**) |
-| `variants`, GenBank annotation | 22.0 → 2.0 (**11×**) | 22.8 → 1.8 (**13×**) | 9.2 → 1.4 (**6.6×**) | 6.7 → 0.62 (**11×**) |
-| `sam toMultiAlign` | 2.6 → 0.94 (**2.8×**) | 27.4 → 1.4 (**20×**) | 1.2 → 0.20 (**5.8×**) | 0.67 → 0.35 (**1.9×**) |
-| `sam toPairAlign` | 30.3 → 1.7 (**18×**) | 72.4 → 1.8 (**41×**) | 5.1 → 0.29 (**18×**) | 6.5 → 0.48 (**14×**) |
-| `sam variants`, GenBank annotation | 54.4 → 3.1 (**18×**) | fails → 3.0 | fails → 2.2 | 13.8 → 0.90 (**15×**) |
-| `closest -n 10`, 50 queries | 11.2 → 5.4 (**2.1×**) | 14.4 → 5.7 (**2.5×**) | 2.6 → 0.74 (**3.5×**) | 3.3 → 1.2 (**2.8×**) |
-| `updown list` | 1.3 → 0.47 (**2.6×**) | 1.4 → 0.42 (**3.3×**) | 0.92 → 0.84 (**1.1×**) | 0.67 → 0.54 (**1.2×**) |
-| `updown topranking --size-total 10`, 50 queries | 2.9 → 0.55 (**5.3×**) | 7.4 → 0.66 (**11×**) | 21.6 → 1.9 (**11×**) | 3.8 → 0.84 (**4.5×**) |
+| `variants`, no annotation | **2.5–3.0×** (0.53 s) | **3.6–4.1×** (0.45 s) | **0.8–1.3×** (0.29 s) | **0.5–0.9×** (0.61 s) |
+| `variants`, GenBank annotation | **14–17×** (1.2 s) | **17–22×** (0.77 s) | **8.0–9.6×** (0.85 s) | **8.2–12×** (0.64 s) |
+| `sam toMultiAlign` | **4.7–9.4×** (0.29 s) | **38–54×** (0.37 s) | **7.1–8.5×** (0.07 s) | **2.9–4.0×** (0.15 s) |
+| `sam toPairAlign` | **18–51×** (0.67 s) | **49–94×** (0.75 s) | **20–23×** (0.10 s) | **15–20×** (0.19 s) |
+| `sam variants`, GenBank annotation | **25–26×** (1.0 s) | v1.2.3 fails (1.1 s) | v1.2.3 fails (0.92 s) | **19×** (0.39 s) |
+| `closest -n 10`, 50 queries | **2.7–3.3×** (1.7 s) | **2.9–3.5×** (2.0 s) | **3.6–5.0×** (0.34 s) | **3.1–3.2×** (0.76 s) |
+| `updown list` | **2.0–2.8×** (0.52 s) | **3.9–4.6×** (0.37 s) | **0.8–0.9×** (0.51 s) | **0.6–1.1×** (0.65 s) |
+| `updown topranking --size-total 10`, 50 queries | **2.9–4.2×** (0.55 s) | **6.7–13×** (0.49 s) | **9.8–12×** (0.97 s) | **3.2–3.7×** (0.75 s) |
 
 The data: SARS-CoV-2 against MN908947.3, mpox against NC_063383.1, HIV-1 against NC_001802.1, and influenza A(H1N1)pdm09
-HA against NC_026433.1, all aligned with `minimap2 -a -x asm20`. Peak memory is similar for both versions: tens of
-megabytes. Output differs only where v2 changed by design (see above).
+HA against NC_026433.1, all aligned with `minimap2 -a -x asm20`. Peak memory is tens of megabytes for both versions (on
+the M4 Pro, at most about 100 MB for v2 and 220 MB for v1.2.3). Output differs only where v2 changed by design (see above).
 
 ## Acknowledgements and third-party licences
 
