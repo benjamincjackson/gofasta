@@ -522,17 +522,30 @@ func TestReaderSmallBuffer(t *testing.T) {
 	}
 }
 
-// next reads the next alignment line and parses it, as the sam commands do
+// next reads the next alignment line and parses it; a line that can't be parsed gives a *badLine
 func next(r *Reader) (Record, error) {
 	line, err := r.NextLine()
 	if err != nil {
 		return Record{}, err
 	}
-	return r.Header.ParseLine(line)
+	rec, err := r.Header.ParseRecord(line)
+	if err != nil {
+		name, _, _ := strings.Cut(string(line), "\t")
+		return Record{}, &badLine{name, err}
+	}
+	return rec, nil
 }
 
-// The Reader reads the header, then one alignment line at a time, skipping blank lines; a bad line gives a
-// *LineError with its QNAME, and the lines after it can still be read
+// badLine is an alignment line that can't be parsed: its first field (QNAME), and why
+type badLine struct {
+	name string
+	err  error
+}
+
+func (e *badLine) Error() string { return e.err.Error() }
+
+// The Reader reads the header, then one alignment line at a time, skipping blank lines; after a line that can't
+// be parsed, the lines after it can still be read
 func TestReader(t *testing.T) {
 	if _, err := NewReader(strings.NewReader("")); !errors.Is(err, ErrEmpty) {
 		t.Errorf("empty file: got %v, want ErrEmpty", err)
@@ -559,10 +572,10 @@ func TestReader(t *testing.T) {
 		if err == io.EOF {
 			break
 		}
-		var bad *LineError
+		var bad *badLine
 		switch {
 		case errors.As(err, &bad):
-			got = append(got, "bad "+bad.Name)
+			got = append(got, "bad "+bad.name)
 		case err != nil:
 			t.Fatal(err)
 		default:

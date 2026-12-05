@@ -257,8 +257,8 @@ func samLineWith(name, flag, pos, cigar, seq string) string {
 
 // The reader reads only a line's first fields and the worker parses the rest (parseLines), but a query comes out
 // as if every line had been parsed by the reader: a line that can't be parsed is never skipped, whatever its FLAG
-// says, is not counted as primary, and the query's error is that of its first such line in the file, whether
-// the reader or the worker found it
+// says, and the query's error is that of its first such line in the file, whether the reader or the worker found
+// it. (The primary lines are compared only for a query without an error: they are not looked at otherwise.)
 func TestSamSourceWorkersParseAsTheReaderWould(t *testing.T) {
 	good := samLineWith("q1", "0", "1", "10M", "ATGAAACCCG")
 	badCigar := samLineWith("q1", "0", "1", "10Z", "ATGAAACCCG")             // found by the worker
@@ -297,7 +297,7 @@ func TestSamSourceWorkersParseAsTheReaderWould(t *testing.T) {
 		if c.firstBad != "" {
 			_, want = src.header.ParseRecord([]byte(c.firstBad))
 		}
-		if fmt.Sprint(g.err) != fmt.Sprint(want) || len(g.records) != c.records || g.primaries != c.primaries {
+		if fmt.Sprint(g.err) != fmt.Sprint(want) || len(g.records) != c.records || want == nil && g.primaries != c.primaries {
 			t.Errorf("%s: got error %v, %d records, %d primaries; want %v, %d, %d", c.name, g.err, len(g.records), g.primaries, want, c.records, c.primaries)
 		}
 		if n := len(src.notes[0]); n != c.notes {

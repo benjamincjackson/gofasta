@@ -19,7 +19,7 @@ import (
 var ErrEmpty = errors.New("the sam file is empty")
 
 // Reader reads a SAM file: its header when it is made (see NewReader), then its alignment lines one at a
-// time (see NextLine, and Header.ParseLine to parse them)
+// time (see NextLine, and Header.ParseRecord to parse them)
 type Reader struct {
 	Header *Header
 	br     *bufio.Reader
@@ -89,22 +89,9 @@ func (r *Reader) readLine() ([]byte, error) {
 	return line, nil
 }
 
-// LineError is the error ParseLine returns for an alignment line that does not follow the specification. Name
-// is the line's first field (QNAME) as it is, so that the caller can tell which query the line belongs to.
-type LineError struct {
-	Name string
-	Err  error
-}
-
-// Error is the message of the error with the line
-func (e *LineError) Error() string { return e.Err.Error() }
-
-// Unwrap returns the error with the line
-func (e *LineError) Unwrap() error { return e.Err }
-
 // NextLine returns the next alignment line, without its line ending, skipping blank lines, or io.EOF after the
 // last one; any other error means the file could not be read. The line is read in place: it is valid only until
-// the next call, so callers copy what they keep (ParseLine copies what it returns).
+// the next call, so callers copy what they keep (ParseRecord copies what it returns).
 func (r *Reader) NextLine() ([]byte, error) {
 	for {
 		line, err := r.readLine()
@@ -345,16 +332,6 @@ func (h *Header) HeadFields(line []byte) (name []byte, flags uint16, ref int, ok
 		return nil, 0, 0, false
 	}
 	return f[0], uint16(fl), ref, true
-}
-
-// ParseLine parses an alignment line with ParseRecord; its error is a *LineError, with the line's first field
-func (h *Header) ParseLine(line []byte) (Record, error) {
-	rec, err := h.ParseRecord(line)
-	if err != nil {
-		name, _, _ := bytes.Cut(line, []byte{'\t'})
-		return Record{}, &LineError{Name: string(name), Err: err}
-	}
-	return rec, nil
 }
 
 // ParseRecord parses one alignment line of a SAM file, checking its mandatory fields against the SAM
