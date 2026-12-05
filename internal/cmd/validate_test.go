@@ -150,31 +150,38 @@ func TestAnnotationFormat(t *testing.T) {
 	}
 }
 
-// Without -T a command uses all CPUs, up to its default limit; -T N uses N (up to the CPUs) and -T 0
-// all CPUs, whatever the limit. The CPUs gofasta uses (GOMAXPROCS) are limited to the same number.
+// Without -T a command uses all CPUs, or as many as GOMAXPROCS (the environment variable, which sets it when the
+// program starts) says if fewer, up to its default limit; -T N uses N (up to the CPUs) and -T 0 all CPUs, whatever
+// the limit and GOMAXPROCS. The CPUs gofasta uses (GOMAXPROCS) are then set to the same number.
 func TestResolveThreads(t *testing.T) {
 	old := runtime.GOMAXPROCS(0)
 	defer runtime.GOMAXPROCS(old)
 	n := runtime.NumCPU()
 	for _, tc := range []struct {
+		procs   int // GOMAXPROCS before (as the environment variable sets it)
 		threads int
 		given   bool
 		limit   int
 		want    int
 	}{
-		{0, false, 2, min(2, n)},
-		{0, false, n + 5, n},
-		{0, true, 2, n},
-		{1, true, 2, 1},
-		{n + 5, true, 2, n},
+		{n, 0, false, 2, min(2, n)},
+		{n, 0, false, n + 5, n},
+		{1, 0, false, 2, 1},
+		{1, 0, false, n + 5, 1},
+		{n + 5, 0, false, n + 5, n},
+		{n, 0, true, 2, n},
+		{1, 0, true, 2, n},
+		{n, 1, true, 2, 1},
+		{1, n, true, 2, n},
+		{n, n + 5, true, 2, n},
 	} {
-		runtime.GOMAXPROCS(n)
+		runtime.GOMAXPROCS(tc.procs)
 		got := resolveThreads(tc.threads, tc.given, tc.limit)
 		if got != tc.want {
-			t.Errorf("resolveThreads(%d, %v, %d) = %d, want %d", tc.threads, tc.given, tc.limit, got, tc.want)
+			t.Errorf("GOMAXPROCS %d, resolveThreads(%d, %v, %d) = %d, want %d", tc.procs, tc.threads, tc.given, tc.limit, got, tc.want)
 		}
 		if procs := runtime.GOMAXPROCS(0); procs != tc.want {
-			t.Errorf("resolveThreads(%d, %v, %d): GOMAXPROCS %d, want %d", tc.threads, tc.given, tc.limit, procs, tc.want)
+			t.Errorf("GOMAXPROCS %d, resolveThreads(%d, %v, %d): GOMAXPROCS %d, want %d", tc.procs, tc.threads, tc.given, tc.limit, procs, tc.want)
 		}
 	}
 }

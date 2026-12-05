@@ -54,8 +54,9 @@ reference sequence, whatever insertions or deletions the query has.
 
 `-T`/`--threads` sets how many threads (and CPUs) a command uses; without it, all CPUs are used, up to 8 for
 `sam toMultiAlign` and `sam toPairAlign` and up to 16 for the other commands, which gain little from more threads
-on most inputs while using more memory. `-T 0` means all CPUs. The output is the same whatever the number of
-threads, in the order of the input.
+on most inputs while using more memory. Without `-T`, the `GOMAXPROCS` environment variable, if set, also limits
+the number of CPUs counted as "all". `-T 0` means all CPUs, whatever `GOMAXPROCS` says. The output is the same
+whatever the number of threads, in the order of the input.
 
 More threads use more memory. Records are read one at a time, processed by the threads, and written in input order,
 and up to two records per thread can be between reading and writing at once: read ahead, being processed, or

@@ -35,19 +35,21 @@ func addThreadsFlag(flags *pflag.FlagSet, threads *int, limit int) {
 	flags.IntVarP(threads, "threads", "T", 0, threadsUsage(limit))
 }
 
-// resolveThreads returns the number of threads to use, and limits the CPUs gofasta uses to it, so that the
-// thread count also limits the CPUs used (e.g. -T 1 on a shared machine). given says whether -T was given: then
-// threads is used (0 for all CPUs). Without -T, all CPUs are used, up to the command's default limit.
+// resolveThreads returns the number of threads to use, and sets the number of CPUs gofasta uses (GOMAXPROCS) to
+// it, so that the thread count also limits the CPUs used (e.g. -T 1 on a shared machine). given says whether -T
+// was given: then threads is used, up to the number of CPUs (0 for all CPUs), whatever the GOMAXPROCS environment
+// variable says. Without -T, all CPUs are used, or as many as the GOMAXPROCS environment variable says if it is
+// set to fewer, up to the command's default limit.
 func resolveThreads(threads int, given bool, limit int) int {
-	if !given {
-		threads = limit
-	}
 	n := runtime.NumCPU()
-	if threads > 0 && threads < n {
-		runtime.GOMAXPROCS(threads)
-		return threads
+	switch {
+	case !given:
+		threads = min(limit, runtime.GOMAXPROCS(0), n) // (GOMAXPROCS is the environment variable's, or n)
+	case threads <= 0 || threads > n:
+		threads = n
 	}
-	return n
+	runtime.GOMAXPROCS(threads)
+	return threads
 }
 
 // addStrictFlag adds the --strict flag, which each command that skips records it can't process has, to c,
