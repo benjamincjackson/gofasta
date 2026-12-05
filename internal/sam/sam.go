@@ -52,7 +52,7 @@ type samLine struct {
 	err     error
 }
 
-// samBatch is how many queries the sam commands hand a worker at a time: up to 32, or about 1 MB of SAM text, so
+// samBatch is how many queries the sam commands hand a worker at a time: up to 32, or about 1 MiB of SAM text, so
 // that long genomes (megabases) are handed over one at a time and the queries in flight hold a bounded amount of
 // memory (see pipeline.RunBatched)
 var samBatch = pipeline.Batch[samRecords]{Records: 32, Bytes: 1 << 20, Size: func(g samRecords) int { return g.size }}

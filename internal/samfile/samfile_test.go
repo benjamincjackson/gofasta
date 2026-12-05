@@ -265,9 +265,6 @@ func TestResolveEquals(t *testing.T) {
 	}
 }
 
-// FuzzRecordsFollowTheSpecification: every line the parser accepts has mandatory fields that match the
-// specification's expressions, and biogo (which is less strict) reads it the same way (its optional fields
-// aside, which neither checks the same way)
 // ParseRecordInPlace gives the record ParseRecord gives; without qualities its Seq is part of the line (with no
 // spare capacity, so that nothing appended to it reaches the rest of the line), and with them its own
 func TestParseRecordInPlace(t *testing.T) {
@@ -381,6 +378,9 @@ func FuzzHeadFieldsMatchParseRecord(f *testing.F) {
 	})
 }
 
+// FuzzRecordsFollowTheSpecification: every line the parser accepts has mandatory fields that match the
+// specification's expressions, and biogo (which is less strict) reads it the same way (its optional fields
+// aside, which neither checks the same way)
 func FuzzRecordsFollowTheSpecification(f *testing.F) {
 	for _, s := range []string{
 		"q\t0\tref\t1\t60\t10M\t*\t0\t0\tACGTACGTAC\t*",
@@ -475,8 +475,6 @@ func FuzzHeadersFollowTheSpecification(f *testing.F) {
 	})
 }
 
-// The Reader reads the header, then one alignment line at a time, skipping blank lines; a bad line gives a
-// *LineError with its QNAME, and the lines after it can still be read
 // Lines are read in place, and a line longer than the buffer is gathered from its pieces into a reused buffer:
 // reading through a 16-byte buffer gives the same records, errors and header as through the full one, also when
 // every record is kept until the end (so a record that still referred to the line buffer would show up here)
@@ -533,6 +531,8 @@ func next(r *Reader) (Record, error) {
 	return r.Header.ParseLine(line)
 }
 
+// The Reader reads the header, then one alignment line at a time, skipping blank lines; a bad line gives a
+// *LineError with its QNAME, and the lines after it can still be read
 func TestReader(t *testing.T) {
 	if _, err := NewReader(strings.NewReader("")); !errors.Is(err, ErrEmpty) {
 		t.Errorf("empty file: got %v, want ErrEmpty", err)

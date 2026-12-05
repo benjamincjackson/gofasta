@@ -475,7 +475,8 @@ func (h *Header) parseRecord(line []byte, inPlace bool) (Record, error) {
 // ResolveEquals replaces each "=" in r's SEQ (which means "the reference base") by its reference base from
 // ref, or by N if ref is nil (no reference is known), and reports whether there were any. A "=" in an
 // insertion or a soft clip, which has no reference base, is an error, after which SEQ may have been
-// partly rewritten. SEQ is rewritten in place: ParseRecord gives each record its own.
+// partly rewritten. SEQ is rewritten in place: ParseRecord gives each record its own, and ParseRecordInPlace
+// a part of the line it was handed.
 func (r *Record) ResolveEquals(ref []byte) (bool, error) {
 	if bytes.IndexByte(r.Seq, '=') < 0 {
 		return false, nil
