@@ -103,8 +103,8 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 		if annoSuffix == "" {
 			return variants.VariantsNoAnnotation(bufs.Get(), pair.ref, pair.query, refSeq, pair.queryname, pair.idx), nil
 		}
-		offsetRefCoord, owned := variants.RefToMSAOffsets(offsetBufs.Get(), pair.ref)
-		defer offsetBufs.Put(owned)
+		offsetRefCoord := variants.RefToMSAOffsets(offsetBufs.Get(), pair.ref)
+		defer offsetBufs.Put(offsetRefCoord)
 		AS, err := variants.GetVariantsPair(bufs.Get(), pair.ref, pair.query, refSeq, pair.queryname, pair.idx, cdsregions, intregions, offsetRefCoord)
 		return AS, pipeline.Named(pair.queryname, err)
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/benjamincjackson/gofasta/internal/fasta"
 	"github.com/benjamincjackson/gofasta/internal/genbank"
 	"github.com/benjamincjackson/gofasta/internal/gff"
+	"github.com/benjamincjackson/gofasta/internal/pipeline"
 )
 
 // TO DO: maybe move this to the genbank package?
@@ -456,9 +457,8 @@ func TestOutsideRangeCodonsAndDeletions(t *testing.T) {
 }
 
 // RefToMSAOffsets gives GetMSAOffsets's refToMSA, with or without gaps in the reference, whatever buffer it is
-// given; with gaps the offsets are made in the buffer (grown if needed), which is returned for reuse, and without
-// them they are the shared zeros and the buffer is returned untouched. The shared zeros have no spare capacity,
-// so appending to them can't change them.
+// given, made in the buffer when it is big enough: also the empty, full-capacity buffer that Buffers.Get gives,
+// so that the buffer handed back holds the offsets and is kept for the next query.
 func TestRefToMSAOffsets(t *testing.T) {
 	EA := encoding.MakeEncodingArray()
 	encode := func(s string) []byte {
@@ -477,26 +477,24 @@ func TestRefToMSAOffsets(t *testing.T) {
 	}
 	for _, s := range []string{"ACGTACGTAC", "ACG--TAC-GT", "ACGTA", "-ACGT-", ""} {
 		want := GetMSAOffsets(encode(s))
-		gapped := strings.Contains(s, "-")
-		for _, buf := range [][]int{nil, dirty(2), dirty(40)} {
-			got, owned := RefToMSAOffsets(buf, encode(s))
+		for _, buf := range [][]int{nil, dirty(2), dirty(40), dirty(40)[:0]} {
+			got := RefToMSAOffsets(buf, encode(s))
 			if !slices.Equal(got, want) {
-				t.Errorf("%q (buffer of %d): got %v, want %v", s, len(buf), got, want)
+				t.Errorf("%q (buffer of %d/%d): got %v, want %v", s, len(buf), cap(buf), got, want)
 			}
-			switch {
-			case gapped && (len(owned) != len(got) || &owned[0] != &got[0]):
-				t.Errorf("%q (buffer of %d): the buffer returned does not hold the offsets", s, len(buf))
-			case gapped && cap(buf) >= len(got) && &owned[0] != &buf[0]:
-				t.Errorf("%q (buffer of %d): a big enough buffer was not used", s, len(buf))
-			case !gapped && (len(owned) != len(buf) || len(buf) > 0 && &owned[0] != &buf[0] || slices.ContainsFunc(buf, func(v int) bool { return v != -7 })):
-				t.Errorf("%q (buffer of %d): without gaps the buffer was not returned untouched", s, len(buf))
+			if len(got) > 0 && cap(buf) >= len(got) && &got[0] != &buf[:1][0] {
+				t.Errorf("%q (buffer of %d/%d): a big enough buffer was not used", s, len(buf), cap(buf))
 			}
 		}
 	}
-	long, _ := RefToMSAOffsets(nil, encode("ACGTACGTAC"))
-	short, _ := RefToMSAOffsets(nil, encode("ACGT"))
-	_ = append(short, 7)
-	if cap(short) != 4 || long[4] != 0 {
-		t.Errorf("appending to the shared zeros changed them: cap %d, long %v", cap(short), long)
+	// handed back and taken again, the buffer is kept, whether the reference had gaps or not
+	bufs := pipeline.NewBuffers[int](1)
+	ref := encode(strings.Repeat("ACGT", 1000))
+	gapped := encode(strings.Repeat("AC-GT", 1000))
+	first := RefToMSAOffsets(bufs.Get(), gapped)
+	bufs.Put(first)
+	bufs.Put(RefToMSAOffsets(bufs.Get(), ref))
+	if again := bufs.Get(); cap(again) == 0 || &again[:1][0] != &first[0] {
+		t.Errorf("the offsets buffer was not kept after a reference without gaps")
 	}
 }

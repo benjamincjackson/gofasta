@@ -16,7 +16,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 
 	"github.com/benjamincjackson/gofasta/internal/alphabet"
 	"github.com/benjamincjackson/gofasta/internal/fasta"
@@ -979,25 +978,15 @@ func appendMSAOffsets(dst []int, refseq []byte) []int {
 	return dst
 }
 
-// zeroOffsets is a slice of zeros shared by RefToMSAOffsets
-var zeroOffsets atomic.Pointer[[]int]
-
-// RefToMSAOffsets returns GetMSAOffsets(refseq), made in buf (whose contents are ignored) if refseq has gaps,
-// and buf, grown if it was too small, for the caller to reuse once it no longer uses the offsets. If refseq has
-// no gaps every offset is 0: the offsets are then a slice shared by every call, which callers must not change,
-// and buf is returned as it was.
-func RefToMSAOffsets(buf []int, refseq []byte) (offsets, owned []int) {
+// RefToMSAOffsets returns GetMSAOffsets(refseq), made in buf (whose contents are ignored, grown if it is too
+// small), for the caller to reuse once it no longer uses the offsets
+func RefToMSAOffsets(buf []int, refseq []byte) []int {
 	if bytes.IndexByte(refseq, 244) >= 0 {
-		buf = appendMSAOffsets(buf[:0], refseq)
-		return buf, buf
+		return appendMSAOffsets(buf[:0], refseq)
 	}
-	n := len(refseq)
-	if z := zeroOffsets.Load(); z != nil && len(*z) >= n {
-		return (*z)[:n:n], buf
-	}
-	z := make([]int, n)
-	zeroOffsets.Store(&z)
-	return z[:n:n], buf
+	buf = slices.Grow(buf[:0], len(refseq))[:len(refseq)]
+	clear(buf) // no gaps: every offset is 0
+	return buf
 }
 
 // GetVariantsPair finds the changes in query relative to ref (an aligned pair, encoded, with offsetRefCoord
