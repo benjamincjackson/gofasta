@@ -71,7 +71,7 @@ ATTTTC
 		if record.Idx != i {
 			t.Errorf("record %d has Idx %d", i, record.Idx)
 		}
-		if err := WriteRecord(out, record, 0); err != nil {
+		if err := WriteBytes(out, record.ID, []byte(record.Seq), 0); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -202,8 +202,8 @@ ATTR-N
 	}
 }
 
-func TestWriteRecordWrap(t *testing.T) {
-	record := Record{ID: "Seq1", Seq: "ATGATGATG"}
+func TestWriteBytesWrap(t *testing.T) {
+	id, seq := "Seq1", []byte("ATGATGATG")
 	for _, tc := range []struct {
 		wrap int
 		want string
@@ -216,47 +216,32 @@ func TestWriteRecordWrap(t *testing.T) {
 		{3, ">Seq1\nATG\nATG\nATG\n"},
 	} {
 		out := new(bytes.Buffer)
-		if err := WriteRecord(out, record, tc.wrap); err != nil {
+		if err := WriteBytes(out, id, seq, tc.wrap); err != nil {
 			t.Fatal(err)
 		}
 		if out.String() != tc.want {
 			t.Errorf("wrap %d: got %q, want %q", tc.wrap, out.String(), tc.want)
 		}
-		// WriteBytes writes the same from the sequence as bytes
-		out.Reset()
-		if err := WriteBytes(out, record.ID, []byte(record.Seq), tc.wrap); err != nil {
-			t.Fatal(err)
-		}
-		if out.String() != tc.want {
-			t.Errorf("WriteBytes, wrap %d: got %q, want %q", tc.wrap, out.String(), tc.want)
-		}
 	}
 	// an empty sequence: one empty line without wrapping, no sequence lines with it
 	for wrap, want := range map[int]string{0: ">e\n\n", 3: ">e\n"} {
-		var a, b bytes.Buffer
-		if err := WriteRecord(&a, Record{ID: "e"}, wrap); err != nil {
-			t.Fatal(err)
-		}
+		var b bytes.Buffer
 		if err := WriteBytes(&b, "e", nil, wrap); err != nil {
 			t.Fatal(err)
 		}
-		if a.String() != want || b.String() != want {
-			t.Errorf("empty sequence, wrap %d: WriteRecord %q, WriteBytes %q, want %q", wrap, a.String(), b.String(), want)
+		if b.String() != want {
+			t.Errorf("empty sequence, wrap %d: got %q, want %q", wrap, b.String(), want)
 		}
 	}
 }
 
 // Writing a record allocates nothing: the pieces are written to the (buffered) writer as they are, not joined
 // into new strings
-func TestWriteRecordAllocatesNothing(t *testing.T) {
-	record := Record{ID: "q", Seq: strings.Repeat("ACGT", 7500)}
-	seq := []byte(record.Seq)
+func TestWriteBytesAllocatesNothing(t *testing.T) {
+	seq := []byte(strings.Repeat("ACGT", 7500))
 	w := bufio.NewWriterSize(io.Discard, 1<<16)
 	for _, wrap := range []int{0, 60} {
-		if n := testing.AllocsPerRun(20, func() { WriteRecord(w, record, wrap) }); n != 0 {
-			t.Errorf("WriteRecord, wrap %d: %v allocations per record", wrap, n)
-		}
-		if n := testing.AllocsPerRun(20, func() { WriteBytes(w, record.ID, seq, wrap) }); n != 0 {
+		if n := testing.AllocsPerRun(20, func() { WriteBytes(w, "q", seq, wrap) }); n != 0 {
 			t.Errorf("WriteBytes, wrap %d: %v allocations per record", wrap, n)
 		}
 	}
