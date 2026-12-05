@@ -64,7 +64,7 @@ instead, use -o stdout, e.g.:
 			}
 			defer ref.Close()
 
-			return sam.ToPairAlign(samIn, ref, o.outpath, o.wrap, o.start, o.end, o.omitReference, o.skipInsertions, resolveThreads(o.threads, cmd.Flags().Changed("threads"), toPairAlignThreadLimit), o.strict)
+			return sam.ToPairAlign(samIn, ref, o.outpath, o.wrap, o.start, o.end, o.omitReference, o.skipInsertions, resolveThreads(o.threads, cmd.Flags().Changed("threads"), samAlignThreadLimit), o.strict)
 		},
 	}
 
@@ -76,7 +76,7 @@ instead, use -o stdout, e.g.:
 	addTrimFlags(c, &o.trimOptions, false)
 	addWrapFlag(c, &o.trimOptions)
 	addStrictFlag(c, &o.strict)
-	addThreadsFlag(c.Flags(), &o.threads, toPairAlignThreadLimit)
+	addThreadsFlag(c.Flags(), &o.threads, samAlignThreadLimit)
 	requireFlags(c, "outpath")
 	c.Flags().SortFlags = false
 	return c

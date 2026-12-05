@@ -150,7 +150,7 @@ func TestAnnotationFormat(t *testing.T) {
 	}
 }
 
-// Without -T a command uses all CPUs, up to its default limit if it has one; -T N uses N (up to the CPUs) and -T 0
+// Without -T a command uses all CPUs, up to its default limit; -T N uses N (up to the CPUs) and -T 0
 // all CPUs, whatever the limit. The CPUs gofasta uses (GOMAXPROCS) are limited to the same number.
 func TestResolveThreads(t *testing.T) {
 	old := runtime.GOMAXPROCS(0)
@@ -162,12 +162,11 @@ func TestResolveThreads(t *testing.T) {
 		limit   int
 		want    int
 	}{
-		{0, false, 0, n},
 		{0, false, 2, min(2, n)},
 		{0, false, n + 5, n},
 		{0, true, 2, n},
 		{1, true, 2, 1},
-		{n + 5, true, 0, n},
+		{n + 5, true, 2, n},
 	} {
 		runtime.GOMAXPROCS(n)
 		got := resolveThreads(tc.threads, tc.given, tc.limit)

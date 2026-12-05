@@ -25,6 +25,6 @@ Flags:
   -o, --outfile string   Where to write the list (default "stdout")
       --csv              Write comma-separated values (by default tab-separated, unless --outfile ends in .csv)
       --strict           Stop with an error at the first record that can't be processed, instead of warning and skipping it
-  -T, --threads int      Number of threads (and CPUs) to use (with no flag, all CPUs are used)
+  -T, --threads int      Number of threads (and CPUs) to use (with no flag, all CPUs up to 16; -T 0 for all CPUs)
   -h, --help             help for list
 --- stderr

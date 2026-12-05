@@ -63,7 +63,7 @@ inclusive) of tracts of ambiguities (anything that isn't ATGC).
 			}
 			defer gfio.CloseOut(out, &err)
 
-			return updown.List(root, query, out, tableDelimiter(cmd, o.csv), resolveThreads(o.threads, cmd.Flags().Changed("threads"), 0), o.strict)
+			return updown.List(root, query, out, tableDelimiter(cmd, o.csv), resolveThreads(o.threads, cmd.Flags().Changed("threads"), threadLimit), o.strict)
 		},
 	}
 
@@ -72,7 +72,7 @@ inclusive) of tracts of ambiguities (anything that isn't ATGC).
 	addOutfileFlag(c, "the list")
 	addCSVFlag(c, &o.csv)
 	addStrictFlag(c, &o.strict)
-	addThreadsFlag(c.Flags(), &o.threads, 0)
+	addThreadsFlag(c.Flags(), &o.threads, threadLimit)
 	requireFlags(c, "root")
 	c.Flags().SortFlags = false
 	return c
