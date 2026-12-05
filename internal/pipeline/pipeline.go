@@ -248,11 +248,11 @@ func Run[In, Out any](ctx context.Context, threads int, next func() (In, error),
 			}
 			delete(pending, nextIdx)
 			nextIdx++
-			<-tokens
 			if sinkErr = sink(p); sinkErr != nil {
 				cancel()
 				break
 			}
+			<-tokens // (only now, so that the record in the sink counts as in flight)
 		}
 	}
 

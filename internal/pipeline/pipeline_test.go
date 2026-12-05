@@ -177,33 +177,47 @@ func TestRunSinkErrorStopsEverything(t *testing.T) {
 	}
 }
 
-// A record that takes a long time does not let the others pile up without limit.
+// A record that takes a long time, in work or in the sink, does not let the others pile up: at most MaxInFlight
+// records are read and not yet through the sink.
 func TestRunBoundsRecordsInFlight(t *testing.T) {
-	const threads = 2
-	var read atomic.Int64
-	next := func() (int, error) {
-		n := read.Add(1)
-		if n > 10000 {
-			return 0, io.EOF
+	for _, inSink := range []bool{false, true} {
+		const threads = 2
+		var read atomic.Int64
+		next := func() (int, error) {
+			n := read.Add(1)
+			if n > 10000 {
+				return 0, io.EOF
+			}
+			return int(n - 1), nil
 		}
-		return int(n - 1), nil
-	}
-	release := make(chan struct{})
-	work := func(x int) (int, error) {
-		if x == 0 {
-			<-release
+		release := make(chan struct{})
+		wait := func(x int) {
+			if x == 0 {
+				<-release
+			}
 		}
-		return x, nil
-	}
-	done := make(chan error)
-	go func() { done <- Run(context.Background(), threads, next, work, func(Result[int]) error { return nil }) }()
-	time.Sleep(50 * time.Millisecond)
-	if n := read.Load(); n > threads*inFlightPerThread+1 {
-		t.Errorf("read %d records while the first was still being processed", n)
-	}
-	close(release)
-	if err := <-done; err != nil {
-		t.Fatal(err)
+		work := func(x int) (int, error) {
+			if !inSink {
+				wait(x)
+			}
+			return x, nil
+		}
+		sink := func(r Result[int]) error {
+			if inSink {
+				wait(r.Idx)
+			}
+			return nil
+		}
+		done := make(chan error)
+		go func() { done <- Run(context.Background(), threads, next, work, sink) }()
+		time.Sleep(50 * time.Millisecond)
+		if n := read.Load(); n > int64(MaxInFlight(threads)) {
+			t.Errorf("blocked in the sink: %v: read %d records while the first was still being processed, want at most %d", inSink, n, MaxInFlight(threads))
+		}
+		close(release)
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -680,14 +694,16 @@ func TestRunBatchedSinkErrorStops(t *testing.T) {
 }
 
 // RunBatched has at most MaxInFlightBatched records between reading and the sink (with one worker, MaxInFlight(1),
-// as Run)
+// as Run), whether a record takes long in work or in the sink
 func TestRunBatchedBoundsRecordsInFlight(t *testing.T) {
 	for _, threads := range []int{1, 2} {
-		runBatchedInFlight(t, threads, 4)
+		for _, inSink := range []bool{false, true} {
+			runBatchedInFlight(t, threads, 4, inSink)
+		}
 	}
 }
 
-func runBatchedInFlight(t *testing.T, threads, records int) {
+func runBatchedInFlight(t *testing.T, threads, records int, inSink bool) {
 	t.Helper()
 	limit := MaxInFlightBatched(threads, records)
 	var read atomic.Int64
@@ -699,19 +715,30 @@ func runBatchedInFlight(t *testing.T, threads, records int) {
 		return int(n - 1), nil
 	}
 	release := make(chan struct{})
-	work := func(x int) (int, error) {
+	wait := func(x int) {
 		if x == 0 {
 			<-release
 		}
+	}
+	work := func(x int) (int, error) {
+		if !inSink {
+			wait(x)
+		}
 		return x, nil
+	}
+	sink := func(r Result[int]) error {
+		if inSink {
+			wait(r.Idx)
+		}
+		return nil
 	}
 	done := make(chan error)
 	go func() {
-		done <- RunBatched(context.Background(), threads, Batch[int]{Records: records}, next, work, func(Result[int]) error { return nil })
+		done <- RunBatched(context.Background(), threads, Batch[int]{Records: records}, next, work, sink)
 	}()
 	time.Sleep(50 * time.Millisecond)
 	if n := read.Load(); n > int64(limit) {
-		t.Errorf("%d threads: read %d records while the first was still being processed, want at most %d", threads, n, limit)
+		t.Errorf("%d threads, blocked in the sink: %v: read %d records while the first was still being processed, want at most %d", threads, inSink, n, limit)
 	}
 	close(release)
 	if err := <-done; err != nil {
