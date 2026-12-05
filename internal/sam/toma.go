@@ -30,25 +30,26 @@ func ToMultiAlign(samIn io.Reader, out io.Writer, wrap int, trimstart int, trime
 	}
 
 	var equals atomic.Int64 // queries whose SEQ had "=", written as N (there is no reference here)
-	work := func(group samRecords) (fasta.Record, error) {
+	// each query's row, handed back once written
+	rows := pipeline.NewBuffers[byte](pipeline.MaxInFlightBatched(threads, samBatch.Records))
+	work := func(group samRecords) (alignedRow, error) {
 		group, err := src.prepareQuery(group, nil, refLen)
 		if err != nil {
-			return fasta.Record{}, err
+			return alignedRow{}, err
 		}
 		if group.equals {
 			equals.Add(1)
 		}
-		rawseq, _, err := paintRecords(group.records, refLen)
+		row, _, err := paintRecords(group.records, refLen, rows.Get())
 		if err != nil {
-			return fasta.Record{}, pipeline.Named(group.records[0].Name, err)
+			return alignedRow{}, pipeline.Named(group.records[0].Name, err)
 		}
-		return getRecord(rawseq, group.records[0].Name, group.idx, trim, pad, trimstart, trimend), nil
+		return alignedRow{name: group.records[0].Name, seq: finishRow(row, trim, pad, trimstart, trimend), row: row}, nil
 	}
 
-	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, func(record fasta.Record) error {
-		return fasta.WriteRecord(out, record, wrap)
-	})
-	if err := pipeline.Run(context.Background(), threads, src.next, work, withNotes(src, h.Sink)); err != nil {
+	write := func(r alignedRow) error { return fasta.WriteBytes(out, r.name, r.seq, wrap) }
+	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, pipeline.HandBack(rows, alignedRow.owned, write))
+	if err := pipeline.RunBatched(context.Background(), threads, samBatch, src.next, work, withNotes(src, h.Sink)); err != nil {
 		return err
 	}
 	src.writeTail()
@@ -89,30 +90,36 @@ func checkArgs(refLen int, trimstart int, trimend int) (int, int, bool, error) {
 	return trimstart, trimend, trim, nil
 }
 
-// getRecord returns a Record struct with a sequence ID and a sequence
-// that has been optionally trimmed and padded
-func getRecord(rawseq []byte, id string, idx int, trim bool, pad bool, trimstart int,
-	trimend int) fasta.Record {
+// alignedRow is one query's row of the alignment: seq, what is written, is a view of row, the buffer it owns
+// (from toMultiAlign's rows, handed back once seq has been written)
+type alignedRow struct {
+	name     string
+	seq, row []byte
+}
 
+// owned is the buffer r owns, for pipeline.HandBack
+func (r alignedRow) owned() [][]byte { return [][]byte{r.row} }
+
+// finishRow turns a painted row (see paintRecords) into the query's aligned sequence, in place, and returns it:
+// with pad, positions no record covers are N; otherwise internal ones are N and those at the ends '-'. With trim,
+// the positions outside trimstart..trimend (1-based) are then N (pad) or cut off (a view of the row).
+func finishRow(row []byte, trim bool, pad bool, trimstart int, trimend int) []byte {
 	var seq []byte
-
 	if pad {
-		seq = swapInNs(rawseq)
+		seq = swapInNs(row)
 	} else {
-		seq = swapInGapsNs(rawseq)
+		seq = swapInGapsNs(row)
 	}
-
-	if trim {
-		if pad {
-			for i := range seq {
-				if i < trimstart-1 || i >= trimend {
-					seq[i] = 'N'
-				}
+	if !trim {
+		return seq
+	}
+	if pad {
+		for i := range seq {
+			if i < trimstart-1 || i >= trimend {
+				seq[i] = 'N'
 			}
-		} else {
-			seq = seq[trimstart-1 : trimend]
 		}
+		return seq
 	}
-
-	return fasta.Record{ID: id, Description: id, Seq: string(seq), Idx: idx}
+	return seq[trimstart-1 : trimend]
 }

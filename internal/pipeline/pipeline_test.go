@@ -177,33 +177,47 @@ func TestRunSinkErrorStopsEverything(t *testing.T) {
 	}
 }
 
-// A record that takes a long time does not let the others pile up without limit.
+// A record that takes a long time, in work or in the sink, does not let the others pile up: at most MaxInFlight
+// records are read and not yet through the sink.
 func TestRunBoundsRecordsInFlight(t *testing.T) {
-	const threads = 2
-	var read atomic.Int64
-	next := func() (int, error) {
-		n := read.Add(1)
-		if n > 10000 {
-			return 0, io.EOF
+	for _, inSink := range []bool{false, true} {
+		const threads = 2
+		var read atomic.Int64
+		next := func() (int, error) {
+			n := read.Add(1)
+			if n > 10000 {
+				return 0, io.EOF
+			}
+			return int(n - 1), nil
 		}
-		return int(n - 1), nil
-	}
-	release := make(chan struct{})
-	work := func(x int) (int, error) {
-		if x == 0 {
-			<-release
+		release := make(chan struct{})
+		wait := func(x int) {
+			if x == 0 {
+				<-release
+			}
 		}
-		return x, nil
-	}
-	done := make(chan error)
-	go func() { done <- Run(context.Background(), threads, next, work, func(Result[int]) error { return nil }) }()
-	time.Sleep(50 * time.Millisecond)
-	if n := read.Load(); n > threads*inFlightPerThread+1 {
-		t.Errorf("read %d records while the first was still being processed", n)
-	}
-	close(release)
-	if err := <-done; err != nil {
-		t.Fatal(err)
+		work := func(x int) (int, error) {
+			if !inSink {
+				wait(x)
+			}
+			return x, nil
+		}
+		sink := func(r Result[int]) error {
+			if inSink {
+				wait(r.Idx)
+			}
+			return nil
+		}
+		done := make(chan error)
+		go func() { done <- Run(context.Background(), threads, next, work, sink) }()
+		time.Sleep(50 * time.Millisecond)
+		if n := read.Load(); n > int64(MaxInFlight(threads)) {
+			t.Errorf("blocked in the sink: %v: read %d records while the first was still being processed, want at most %d", inSink, n, MaxInFlight(threads))
+		}
+		close(release)
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -528,5 +542,253 @@ func TestHandlerEveryRecordFailed(t *testing.T) {
 	h = NewHandler(false, &warn, Noun{"query", "queries"}, func(int) error { return nil })
 	if err := Run(context.Background(), 2, counter(0), work, h.Sink); err != nil || h.Finish() != nil {
 		t.Errorf("empty input: %v", err)
+	}
+}
+
+// batches gives every record once, in order, each batch starting where the last ended; a batch is closed exactly
+// when it reaches Records records or its sizes reach Bytes (a record bigger than Bytes alone), and an error from
+// next comes after the records read before it
+func TestBatchesGroupRecords(t *testing.T) {
+	size := func(x int) int { return x%7 + 1 }
+	for _, n := range []int{0, 1, 2, 7, 50} {
+		for _, records := range []int{0, 1, 3, 8} {
+			for _, bytes := range []int{0, 1, 5, 12} {
+				b := Batch[int]{Records: records, Bytes: bytes, Size: size}
+				next := batches(counter(n), b)
+				read := 0
+				for {
+					bt, err := next()
+					if err == io.EOF {
+						break
+					}
+					if err != nil {
+						t.Fatal(err)
+					}
+					if bt.start != read || len(bt.records) == 0 {
+						t.Fatalf("n %d %+v: batch at %d with %d records, want it at %d", n, b, bt.start, len(bt.records), read)
+					}
+					total := 0
+					for i, x := range bt.records {
+						if x != read+i {
+							t.Fatalf("n %d %+v: record %d of the batch at %d is %d", n, b, i, bt.start, x)
+						}
+						if bytes > 0 && total >= bytes {
+							t.Fatalf("n %d %+v: the batch at %d goes on after its sizes reached %d", n, b, bt.start, total)
+						}
+						total += size(x)
+					}
+					read += len(bt.records)
+					full := len(bt.records) == max(records, 1) || (bytes > 0 && total >= bytes)
+					if !full && read != n {
+						t.Fatalf("n %d %+v: the batch at %d (%d records, sizes %d) closed early", n, b, bt.start, len(bt.records), total)
+					}
+				}
+				if read != n {
+					t.Fatalf("n %d %+v: %d records read", n, b, read)
+				}
+			}
+		}
+	}
+	broken := errors.New("unreadable")
+	i := 0
+	next := batches(func() (int, error) {
+		if i == 3 {
+			return 0, broken
+		}
+		i++
+		return i - 1, nil
+	}, Batch[int]{Records: 5})
+	if bt, err := next(); err != nil || len(bt.records) != 3 {
+		t.Fatalf("got %v %v, want the 3 records before the error", bt, err)
+	}
+	if _, err := next(); err != broken {
+		t.Fatalf("got %v, want the read error", err)
+	}
+}
+
+// outcome is what the sink got for one record, for comparing Run and RunBatched
+func outcome(r Result[int]) string {
+	var p *RecordPanicError
+	var re *ReadError
+	switch {
+	case errors.As(r.Err, &p):
+		return fmt.Sprintf("%d panic %v", r.Idx, p.Value)
+	case errors.As(r.Err, &re):
+		return fmt.Sprintf("%d read error %v", r.Idx, re.Err)
+	case r.Err != nil:
+		return fmt.Sprintf("%d error %v", r.Idx, r.Err)
+	}
+	return fmt.Sprintf("%d %d", r.Idx, r.Val)
+}
+
+// RunBatched gives the sink what Run gives it, whatever the batches: the same records in the same order, each
+// with its own position, value, error or panic, and a read error at the same position
+func TestRunBatchedMatchesRun(t *testing.T) {
+	rng := rand.New(rand.NewSource(20261204))
+	for iter := 0; iter < 300; iter++ {
+		n := rng.Intn(60)
+		failAt := -1 // the position of a read error, if any
+		if rng.Intn(3) == 0 {
+			failAt = rng.Intn(n + 1)
+		}
+		source := func() func() (int, error) {
+			i := 0
+			return func() (int, error) {
+				switch {
+				case i == failAt:
+					return 0, errors.New("unreadable")
+				case i == n:
+					return 0, io.EOF
+				}
+				i++
+				return i - 1, nil
+			}
+		}
+		work := func(x int) (int, error) {
+			switch {
+			case x%7 == 3:
+				return 0, fmt.Errorf("bad %d", x)
+			case x%11 == 5:
+				panic(fmt.Sprintf("boom %d", x))
+			}
+			return jitter(x)
+		}
+		collect := func(got *[]string) func(Result[int]) error {
+			return func(r Result[int]) error {
+				*got = append(*got, outcome(r))
+				return nil
+			}
+		}
+		threads := 1 + rng.Intn(4)
+		b := Batch[int]{Records: rng.Intn(7), Bytes: rng.Intn(12), Size: func(x int) int { return x % 4 }}
+		var want, got []string
+		if err := Run(context.Background(), threads, source(), work, collect(&want)); err != nil {
+			t.Fatal(err)
+		}
+		if err := RunBatched(context.Background(), threads, b, source(), work, collect(&got)); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("n %d, read error at %d, %d threads, %+v:\nRunBatched %v\nRun        %v", n, failAt, threads, b, got, want)
+		}
+	}
+}
+
+// A sink error stops RunBatched at once, even in the middle of a batch, and is returned
+func TestRunBatchedSinkErrorStops(t *testing.T) {
+	stop := errors.New("stop")
+	var seen []int
+	err := RunBatched(context.Background(), 3, Batch[int]{Records: 8}, counter(1000), jitter, func(r Result[int]) error {
+		seen = append(seen, r.Idx)
+		if r.Idx == 12 {
+			return stop
+		}
+		return nil
+	})
+	if err != stop {
+		t.Fatalf("got %v, want the sink's error", err)
+	}
+	if len(seen) != 13 || seen[12] != 12 {
+		t.Fatalf("the sink saw %v, want records 0 to 12", seen)
+	}
+}
+
+// RunBatched has at most MaxInFlightBatched records between reading and the sink (with one worker, MaxInFlight(1),
+// as Run), whether a record takes long in work or in the sink
+func TestRunBatchedBoundsRecordsInFlight(t *testing.T) {
+	for _, threads := range []int{1, 2} {
+		for _, inSink := range []bool{false, true} {
+			runBatchedInFlight(t, threads, 4, inSink)
+		}
+	}
+}
+
+func runBatchedInFlight(t *testing.T, threads, records int, inSink bool) {
+	t.Helper()
+	limit := MaxInFlightBatched(threads, records)
+	var read atomic.Int64
+	next := func() (int, error) {
+		n := read.Add(1)
+		if n > 10000 {
+			return 0, io.EOF
+		}
+		return int(n - 1), nil
+	}
+	release := make(chan struct{})
+	wait := func(x int) {
+		if x == 0 {
+			<-release
+		}
+	}
+	work := func(x int) (int, error) {
+		if !inSink {
+			wait(x)
+		}
+		return x, nil
+	}
+	sink := func(r Result[int]) error {
+		if inSink {
+			wait(r.Idx)
+		}
+		return nil
+	}
+	done := make(chan error)
+	go func() {
+		done <- RunBatched(context.Background(), threads, Batch[int]{Records: records}, next, work, sink)
+	}()
+	time.Sleep(50 * time.Millisecond)
+	if n := read.Load(); n > int64(limit) {
+		t.Errorf("%d threads, blocked in the sink: %v: read %d records while the first was still being processed, want at most %d", threads, inSink, n, limit)
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Once ctx is cancelled, RunBatched calls sink no more, also for the rest of a batch, and returns ctx's error, as
+// Run does
+func TestRunBatchedStopsWhenCancelled(t *testing.T) {
+	for _, threads := range []int{1, 2} {
+		ctx, cancel := context.WithCancel(context.Background())
+		i := 0
+		next := func() (int, error) {
+			if i == 100 {
+				return 0, io.EOF
+			}
+			i++
+			return i - 1, nil
+		}
+		var got []int
+		sink := func(r Result[int]) error {
+			got = append(got, r.Idx)
+			if r.Idx == 2 {
+				cancel()
+			}
+			return nil
+		}
+		err := RunBatched(ctx, threads, Batch[int]{Records: 8}, next, func(x int) (int, error) { return x, nil }, sink)
+		if !errors.Is(err, context.Canceled) || len(got) != 3 {
+			t.Errorf("%d threads: got %v and records %v, want context.Canceled after records 0-2", threads, err, got)
+		}
+		cancel()
+	}
+}
+
+// A panic in next is re-raised by RunBatched, as by Run
+func TestRunBatchedReraisesPanicsInNext(t *testing.T) {
+	i := 0
+	next := func() (int, error) {
+		if i == 5 {
+			panic("next broke")
+		}
+		i++
+		return i - 1, nil
+	}
+	p := catchPanic(func() {
+		_ = RunBatched(context.Background(), 2, Batch[int]{Records: 3}, next, jitter, func(Result[int]) error { return nil })
+	})
+	if pe, ok := p.(*PanicError); !ok || pe.Value != "next broke" {
+		t.Fatalf("got panic %v, want a *PanicError with the panic's value", p)
 	}
 }

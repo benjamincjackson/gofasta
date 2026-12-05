@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -195,12 +197,14 @@ func TestSeqTableFollowsTheSpecification(t *testing.T) {
 	}
 }
 
-// A SEQ character the specification does not allow (such as a FASTA alignment's "-") is read as N, and marked
+// A SEQ character the specification does not allow (such as a FASTA alignment's "-") is read as N, and marked,
+// wherever it is: first, last, or several apart, in sequences short and long
 func TestOtherSeqCharacters(t *testing.T) {
 	h, err := ParseHeader([]byte(testHeader))
 	if err != nil {
 		t.Fatal(err)
 	}
+	long := strings.Repeat("acgt", 50) // 200 bases
 	for _, c := range []struct {
 		seq, want string
 		other     bool
@@ -209,8 +213,15 @@ func TestOtherSeqCharacters(t *testing.T) {
 		{"AC0T", "ACNT", true},
 		{"_c*\xe9", "NCNN", true},
 		{"acg.", "ACGN", false},
+		{"-", "N", true},
+		{"-ACGT", "NACGT", true},
+		{"ACGT-", "ACGTN", true},
+		{long, strings.ToUpper(long), false},
+		{"-" + long[1:], "N" + strings.ToUpper(long[1:]), true},
+		{long[:199] + "-", strings.ToUpper(long[:199]) + "N", true},
+		{long[:70] + "-" + long[71:150] + "\x00" + long[151:], strings.ToUpper(long[:70]) + "N" + strings.ToUpper(long[71:150]) + "N" + strings.ToUpper(long[151:]), true},
 	} {
-		rec, err := h.ParseRecord([]byte("q\t0\tref\t1\t60\t4M\t*\t0\t0\t" + c.seq + "\t*"))
+		rec, err := h.ParseRecord([]byte("q\t0\tref\t1\t60\t" + strconv.Itoa(len(c.seq)) + "M\t*\t0\t0\t" + c.seq + "\t*"))
 		if err != nil || string(rec.Seq) != c.want || rec.OtherSeq != c.other {
 			t.Errorf("SEQ %q: got %q, OtherSeq %v, %v; want %q, %v", c.seq, rec.Seq, rec.OtherSeq, err, c.want, c.other)
 		}
@@ -252,6 +263,119 @@ func TestResolveEquals(t *testing.T) {
 			}
 		}
 	}
+}
+
+// ParseRecordInPlace gives the record ParseRecord gives; without qualities its Seq is part of the line (with no
+// spare capacity, so that nothing appended to it reaches the rest of the line), and with them its own
+func TestParseRecordInPlace(t *testing.T) {
+	h, err := ParseHeader([]byte(testHeader))
+	if err != nil {
+		t.Fatal(err)
+	}
+	within := func(sub, line []byte) bool {
+		return len(sub) > 0 && &sub[0] == &line[len(line)-len(sub)-2] // SEQ is followed by "\t*"
+	}
+	noQual := "q\t0\tref\t1\t60\t4M\t*\t0\t0\tac-t\t*"
+	withQual := "q\t0\tref\t1\t60\t4M\t*\t0\t0\tACGT\tIIII"
+	for _, c := range []struct {
+		line   string
+		inLine bool
+	}{{noQual, true}, {withQual, false}} {
+		want, err := h.ParseRecord([]byte(c.line))
+		if err != nil {
+			t.Fatal(err)
+		}
+		line := []byte(c.line)
+		got, err := h.ParseRecordInPlace(line)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: got %+v, %v; want %+v", c.line, got, err, want)
+		}
+		if in := c.inLine && within(got.Seq, line); in != c.inLine || (c.inLine && cap(got.Seq) != len(got.Seq)) {
+			t.Errorf("%q: Seq in the line %v (want %v), cap %d", c.line, in, c.inLine, cap(got.Seq))
+		}
+	}
+}
+
+// For any line, ParseRecordInPlace gives what ParseRecord gives: the same record, or the same error
+func FuzzParseRecordInPlaceMatchesParseRecord(f *testing.F) {
+	for _, s := range []string{
+		"q\t0\tref\t1\t60\t10M\t*\t0\t0\tACGTACGTAC\t*",
+		"q\t2048\tref\t5\t60\t3S10M2H\t*\t0\t0\tTTTACGTACGTAC\t*\tNM:i:0",
+		"q\t16\tother\t1\t60\t2M1I1D1M\t=\t1\t-5\tacgt\tIIII",
+		"q\t4\t*\t0\t0\t*\t*\t0\t0\t*\t*",
+		"q\t0\tref\t1\t60\t4M\t*\t0\t0\tA-G=\t*",
+	} {
+		f.Add(s)
+	}
+	h, err := ParseHeader([]byte(testHeader))
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Fuzz(func(t *testing.T, line string) {
+		want, wantErr := h.ParseRecord([]byte(line))
+		got, err := h.ParseRecordInPlace([]byte(line))
+		if fmt.Sprint(err) != fmt.Sprint(wantErr) || !reflect.DeepEqual(got, want) {
+			t.Fatalf("%q: in place %+v, %v; copied %+v, %v", line, got, err, want, wantErr)
+		}
+	})
+}
+
+// HeadFields reads QNAME, FLAG and RNAME as ParseRecord does, and gives up when they are missing or invalid,
+// whatever the rest of the line holds
+func TestHeadFields(t *testing.T) {
+	h, err := ParseHeader([]byte(testHeader))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		line  string
+		name  string
+		flags uint16
+		ref   int
+		ok    bool
+	}{
+		{"q\t0\tref\t1\t60\t4M\t*\t0\t0\tACGT\t*", "q", 0, 0, true},
+		{"q2\t2064\tother\t1\t60\t4M\t*\t0\t0\tACGT\t*", "q2", 2064, 1, true},
+		{"q\t4\t*\t0\t0\t*\t*\t0\t0\t*\t*", "q", 4, -1, true},
+		{"q\t0\tref\tthe rest is not checked", "q", 0, 0, true},
+		{"q\t0\tref", "", 0, 0, false},        // RNAME is not followed by a tab
+		{"q\t65536\tref\t1", "", 0, 0, false}, // FLAG out of range
+		{"q\t-1\tref\t1", "", 0, 0, false},    // FLAG not an integer from 0
+		{"q\t0\tnowhere\t1", "", 0, 0, false}, // RNAME not an @SQ
+		{"", "", 0, 0, false},
+	} {
+		name, flags, ref, ok := h.HeadFields([]byte(c.line))
+		if string(name) != c.name || flags != c.flags || ref != c.ref || ok != c.ok {
+			t.Errorf("%q: got %q %d %d %v, want %q %d %d %v", c.line, name, flags, ref, ok, c.name, c.flags, c.ref, c.ok)
+		}
+	}
+}
+
+// Of any line ParseRecord accepts, HeadFields gives the record's Name, Flags and Ref
+func FuzzHeadFieldsMatchParseRecord(f *testing.F) {
+	for _, s := range []string{
+		"q\t0\tref\t1\t60\t10M\t*\t0\t0\tACGTACGTAC\t*",
+		"q\t2048\tref\t5\t60\t3S10M2H\t*\t0\t0\tTTTACGTACGTAC\t*\tNM:i:0",
+		"q\t16\tother\t1\t60\t2M1I1D1M\t=\t1\t-5\tacgt\tIIII",
+		"q\t4\t*\t0\t0\t*\t*\t0\t0\t*\t*",
+		"q\t00004\tref\t1\t60\t4M\t*\t0\t0\tACGT\t*",
+	} {
+		f.Add(s)
+	}
+	h, err := ParseHeader([]byte(testHeader))
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Fuzz(func(t *testing.T, line string) {
+		rec, err := h.ParseRecord([]byte(line))
+		if err != nil {
+			return
+		}
+		name, flags, ref, ok := h.HeadFields([]byte(line))
+		if !ok || string(name) != rec.Name || flags != rec.Flags || ref != rec.Ref {
+			t.Fatalf("%q: HeadFields gives %q %d %d %v, ParseRecord %q %d %d", line, name, flags, ref, ok, rec.Name, rec.Flags, rec.Ref)
+		}
+	})
 }
 
 // FuzzRecordsFollowTheSpecification: every line the parser accepts has mandatory fields that match the
@@ -351,8 +475,77 @@ func FuzzHeadersFollowTheSpecification(f *testing.F) {
 	})
 }
 
-// The Reader reads the header, then one alignment line at a time, skipping blank lines; a bad line gives a
-// *LineError with its QNAME, and the lines after it can still be read
+// Lines are read in place, and a line longer than the buffer is gathered from its pieces into a reused buffer:
+// reading through a 16-byte buffer gives the same records, errors and header as through the full one, also when
+// every record is kept until the end (so a record that still referred to the line buffer would show up here)
+func TestReaderSmallBuffer(t *testing.T) {
+	seq := strings.Repeat("ACGT", 25)
+	text := "@HD\tVN:1.6\n@SQ\tSN:ref\tLN:100\n@PG\tID:minimap2\tCL:" + strings.Repeat("x", 100) + "\r\n" +
+		"long1\t0\tref\t1\t60\t100M\t*\t0\t0\t" + seq + "\t*\r\n" +
+		"\n" +
+		"bad\t0\tnowhere\t1\t60\t4M\t*\t0\t0\tACGT\t*\n" +
+		"short\t0\tref\t5\t60\t2M\t*\t0\t0\tAC\t*\n" +
+		"long2\t16\tref\t1\t60\t100M\t*\t0\t0\t" + strings.Repeat("T", 100) + "\t*" // no final newline
+	read := func(r *Reader) ([]Record, []string) {
+		var recs []Record
+		var errs []string
+		for {
+			rec, err := next(r)
+			if err == io.EOF {
+				return recs, errs
+			}
+			if err != nil {
+				errs = append(errs, err.Error())
+				continue
+			}
+			recs = append(recs, rec)
+		}
+	}
+	full, err := NewReader(strings.NewReader(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	small, err := newReaderSize(strings.NewReader(text), 16)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(full.Header) != fmt.Sprint(small.Header) {
+		t.Errorf("headers differ:\n%v\n%v", full.Header, small.Header)
+	}
+	r1, e1 := read(full)
+	r2, e2 := read(small)
+	if fmt.Sprint(r1, e1) != fmt.Sprint(r2, e2) {
+		t.Errorf("16-byte buffer:\n%v %v\nfull buffer:\n%v %v", r2, e2, r1, e1)
+	}
+	if len(r1) != 3 || string(r1[0].Seq) != seq || string(r1[2].Seq) != strings.Repeat("T", 100) || len(e1) != 1 {
+		t.Errorf("got %d records, %d errors: %v %v", len(r1), len(e1), r1, e1)
+	}
+}
+
+// next reads the next alignment line and parses it; a line that can't be parsed gives a *badLine
+func next(r *Reader) (Record, error) {
+	line, err := r.NextLine()
+	if err != nil {
+		return Record{}, err
+	}
+	rec, err := r.Header.ParseRecord(line)
+	if err != nil {
+		name, _, _ := strings.Cut(string(line), "\t")
+		return Record{}, &badLine{name, err}
+	}
+	return rec, nil
+}
+
+// badLine is an alignment line that can't be parsed: its first field (QNAME), and why
+type badLine struct {
+	name string
+	err  error
+}
+
+func (e *badLine) Error() string { return e.err.Error() }
+
+// The Reader reads the header, then one alignment line at a time, skipping blank lines; after a line that can't
+// be parsed, the lines after it can still be read
 func TestReader(t *testing.T) {
 	if _, err := NewReader(strings.NewReader("")); !errors.Is(err, ErrEmpty) {
 		t.Errorf("empty file: got %v, want ErrEmpty", err)
@@ -375,14 +568,14 @@ func TestReader(t *testing.T) {
 	}
 	var got []string
 	for {
-		rec, err := r.Next()
+		rec, err := next(r)
 		if err == io.EOF {
 			break
 		}
-		var bad *LineError
+		var bad *badLine
 		switch {
 		case errors.As(err, &bad):
-			got = append(got, "bad "+bad.Name)
+			got = append(got, "bad "+bad.name)
 		case err != nil:
 			t.Fatal(err)
 		default:

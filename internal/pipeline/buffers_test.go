@@ -1,6 +1,9 @@
 package pipeline
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestBuffers(t *testing.T) {
 	b := NewBuffers[int](2)
@@ -25,12 +28,12 @@ func TestBuffers(t *testing.T) {
 	b.Put(make([]int, 1))
 	b.Put(make([]int, 1))
 	b.Put(make([]int, 1))
-	if n := len(b); n != 2 {
+	if n := len(b.free); n != 2 {
 		t.Errorf("holds %d slices, want 2", n)
 	}
 
 	// it holds at least one
-	if n := cap(NewBuffers[int](0)); n != 1 {
+	if n := cap(NewBuffers[int](0).free); n != 1 {
 		t.Errorf("NewBuffers(0) holds up to %d, want 1", n)
 	}
 }
@@ -52,5 +55,59 @@ func TestBuffersPutClearsInTests(t *testing.T) {
 	b.Put(big[:1])
 	if big[0] != 0 || big[1999] != 0 {
 		t.Error("an oversized slice that is dropped was not cleared")
+	}
+}
+
+// With a poison value, Put fills what it is handed with it instead of zeros (in a test binary), and the copy of a
+// Buffers made by WithPoison shares the original's slices
+func TestBuffersWithPoison(t *testing.T) {
+	plain := NewBuffers[int](2)
+	b := plain.WithPoison(-1)
+	kept := []int{1, 2, 3}
+	b.Put(kept[:1])
+	if kept[0] != -1 || kept[2] != -1 {
+		t.Errorf("after Put the array holds %v, want it filled with -1", kept)
+	}
+	if got := plain.Get(); cap(got) != 3 {
+		t.Errorf("the slice handed back to the poisoned copy is not in the original (got cap %d)", cap(got))
+	}
+}
+
+// HandBack hands a value's slices back once the sink has handled it, not before, whatever the sink returns; a
+// reference the sink keeps by mistake reads zeros afterwards in a test binary (see Buffers)
+func TestHandBack(t *testing.T) {
+	type out struct {
+		name string
+		a, b []int
+	}
+	bufs := NewBuffers[int](4)
+	var kept []int
+	held := 0 // how many slices bufs holds before each call
+	sinkErr := errors.New("sink failed")
+	sink := HandBack(bufs, func(o out) [][]int { return [][]int{o.a, o.b} }, func(o out) error {
+		if len(bufs.free) != held {
+			t.Error("a slice was handed back before the sink handled the value")
+		}
+		kept = o.a // kept by mistake
+		if o.name == "fails" {
+			return sinkErr
+		}
+		return nil
+	})
+	if err := sink(out{name: "ok", a: []int{1, 2}, b: []int{3}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(bufs.free) != 2 {
+		t.Errorf("%d slices handed back, want 2", len(bufs.free))
+	}
+	if kept[0] != 0 || kept[1] != 0 {
+		t.Errorf("a reference kept by the sink reads %v after the hand-back, want zeros", kept)
+	}
+	held = len(bufs.free)
+	if err := sink(out{name: "fails", a: []int{1}}); err != sinkErr {
+		t.Errorf("got %v, want the sink's error", err)
+	}
+	if len(bufs.free) != 3 {
+		t.Errorf("after a sink error, %d slices held, want 3 (handed back anyway; nil ignored)", len(bufs.free))
 	}
 }

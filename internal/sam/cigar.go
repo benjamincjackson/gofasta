@@ -1,7 +1,6 @@
 package sam
 
 import (
-	"bytes"
 	"cmp"
 	"errors"
 	"slices"
@@ -23,9 +22,16 @@ type insertedBases struct {
 // not align anything at the same reference position, as resolveOverlaps leaves them: two that do are a bug,
 // and paintRecords panics. Building one row rather than one per record keeps a query that is split over many
 // records of a long genome to the memory of one row. (The tests check it against building one row per record
-// and merging them column by column, which is right for any records.)
-func paintRecords(records []samfile.Record, refLen int) ([]byte, []insertedBases, error) {
-	row := bytes.Repeat([]byte{'*'}, refLen)
+// and merging them column by column, which is right for any records.) The row is built over dst's array if it
+// is big enough (a row handed back after an earlier query: see rows), else in a new one.
+func paintRecords(records []samfile.Record, refLen int, dst []byte) ([]byte, []insertedBases, error) {
+	row := slices.Grow(dst[:0], refLen)[:refLen]
+	if len(row) > 0 {
+		row[0] = '*'
+		for n := 1; n < len(row); n *= 2 {
+			copy(row[n:], row[:n])
+		}
+	}
 	var insertions []insertedBases
 	for _, rec := range records {
 		if rec.Pos < 0 {

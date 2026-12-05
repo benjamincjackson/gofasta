@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"fmt"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/benjamincjackson/gofasta/internal/encoding"
 	"github.com/benjamincjackson/gofasta/internal/fasta"
 	"github.com/benjamincjackson/gofasta/internal/genbank"
 	"github.com/benjamincjackson/gofasta/internal/gff"
+	"github.com/benjamincjackson/gofasta/internal/pipeline"
 )
 
 // TO DO: maybe move this to the genbank package?
@@ -144,17 +147,11 @@ ATGAATGAA-G
 		t.Error(err)
 	}
 
-	// 1) refToMSA = the number of bases to add to convert each reference position to MSA coordinates
-	// 2) MSAToRef = the number of bases to subtract to convert each MSA position to reference coordinates
-	//			   - note that for MSAToRef positions that are gaps in the ref get a 0 in the MSAToRef slice
-	refToMSA, MSAToRef := GetMSAOffsets(ref.Seq)
+	// the number of columns to add to each reference position to get its column in the alignment
+	refToMSA := GetMSAOffsets(ref.Seq)
 
 	if !reflect.DeepEqual(refToMSA, []int{0, 0, 0, 1, 1, 1, 2, 2, 2}) {
 		t.Errorf("problem in TestGetMSAOffsets (refToMSA)")
-	}
-
-	if !reflect.DeepEqual(MSAToRef, []int{0, 0, 0, 0, 1, 1, 1, 0, 2, 2, 2}) {
-		t.Errorf("problem in TestGetMSAOffsets (MSAToRef)")
 	}
 }
 
@@ -192,7 +189,7 @@ ACGTAATGATGAG-TAG-TAAA-T
 	if err != nil {
 		t.Error(err)
 	}
-	refToMSA, _ := GetMSAOffsets(ref.Seq)
+	refToMSA := GetMSAOffsets(ref.Seq)
 	refLenDegapped := len(ref.Decode().Degap().Seq)
 
 	cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped, ProteinOptions{})
@@ -287,7 +284,7 @@ ACGTAATGATGAG-TAG-TAAA-T
 	if err != nil {
 		t.Error(err)
 	}
-	refToMSA, _ := GetMSAOffsets(ref.Seq)
+	refToMSA := GetMSAOffsets(ref.Seq)
 	refLenDegapped := len(ref.Decode().Degap().Seq)
 
 	cdsregions, intregions, err := RegionsFromGenbank(gb, refLenDegapped, ProteinOptions{})
@@ -459,8 +456,9 @@ func TestOutsideRangeCodonsAndDeletions(t *testing.T) {
 	}
 }
 
-// RefToMSAOffsets gives GetMSAOffsets's refToMSA, with or without gaps in the reference; the shared
-// zeros for a gapless reference have no spare capacity, so appending to them can't change them
+// RefToMSAOffsets gives GetMSAOffsets's refToMSA, with or without gaps in the reference, whatever buffer it is
+// given, made in the buffer when it is big enough: also the empty, full-capacity buffer that Buffers.Get gives,
+// so that the buffer handed back holds the offsets and is kept for the next query.
 func TestRefToMSAOffsets(t *testing.T) {
 	EA := encoding.MakeEncodingArray()
 	encode := func(s string) []byte {
@@ -470,16 +468,33 @@ func TestRefToMSAOffsets(t *testing.T) {
 		}
 		return b
 	}
+	dirty := func(n int) []int {
+		b := make([]int, n)
+		for i := range b {
+			b[i] = -7
+		}
+		return b
+	}
 	for _, s := range []string{"ACGTACGTAC", "ACG--TAC-GT", "ACGTA", "-ACGT-", ""} {
-		want, _ := GetMSAOffsets(encode(s))
-		if got := RefToMSAOffsets(encode(s)); !reflect.DeepEqual(got, want) {
-			t.Errorf("%q: got %v, want %v", s, got, want)
+		want := GetMSAOffsets(encode(s))
+		for _, buf := range [][]int{nil, dirty(2), dirty(40), dirty(40)[:0]} {
+			got := RefToMSAOffsets(buf, encode(s))
+			if !slices.Equal(got, want) {
+				t.Errorf("%q (buffer of %d/%d): got %v, want %v", s, len(buf), cap(buf), got, want)
+			}
+			if len(got) > 0 && cap(buf) >= len(got) && &got[0] != &buf[:1][0] {
+				t.Errorf("%q (buffer of %d/%d): a big enough buffer was not used", s, len(buf), cap(buf))
+			}
 		}
 	}
-	long := RefToMSAOffsets(encode("ACGTACGTAC"))
-	short := RefToMSAOffsets(encode("ACGT"))
-	_ = append(short, 7)
-	if cap(short) != 4 || long[4] != 0 {
-		t.Errorf("appending to the shared zeros changed them: cap %d, long %v", cap(short), long)
+	// handed back and taken again, the buffer is kept, whether the reference had gaps or not
+	bufs := pipeline.NewBuffers[int](1)
+	ref := encode(strings.Repeat("ACGT", 1000))
+	gapped := encode(strings.Repeat("AC-GT", 1000))
+	first := RefToMSAOffsets(bufs.Get(), gapped)
+	bufs.Put(first)
+	bufs.Put(RefToMSAOffsets(bufs.Get(), ref))
+	if again := bufs.Get(); cap(again) == 0 || &again[:1][0] != &first[0] {
+		t.Errorf("the offsets buffer was not kept after a reference without gaps")
 	}
 }

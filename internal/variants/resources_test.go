@@ -41,7 +41,7 @@ func TestBundledAnnotations(t *testing.T) {
 		for i := range ref {
 			ref[i], que[i] = EA[ref[i]], EA[que[i]]
 		}
-		off, _ := GetMSAOffsets(ref)
+		off := GetMSAOffsets(ref)
 		AS, err := GetVariantsPair(nil, ref, que, ungappedBases(ref), "q", 0, a.cds, a.inter, off)
 		if err != nil {
 			t.Fatal(err)

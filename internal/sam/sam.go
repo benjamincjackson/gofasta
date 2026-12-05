@@ -35,7 +35,24 @@ type samRecords struct {
 	otherSeq  bool // SEQ had characters the specification does not allow, read as N
 	idx       int
 	err       error // why one of the query's lines could not be parsed, if one could not
+	// the query's lines as read, in order: parsed into records (and err and otherSeq made final) by
+	// prepareQuery, in a worker (see parseLines)
+	lines []samLine
+	size  int // the bytes of the query's lines, for the batches the workers are handed (see samBatch)
 }
+
+// samLine is one line of a query as the reader leaves it: its QNAME, and either the line itself (raw, a copy
+// that the record parsed from it takes over), still to be parsed, or why the reader found it could not be parsed
+type samLine struct {
+	name string
+	raw  []byte
+	err  error
+}
+
+// samBatch is how many queries the sam commands hand a worker at a time: up to 32, or about 1 MiB of SAM text, so
+// that long genomes (megabases) are handed over one at a time and the queries in flight hold a bounded amount of
+// memory (see pipeline.RunBatched)
+var samBatch = pipeline.Batch[samRecords]{Records: 32, Bytes: 1 << 20, Size: func(g samRecords) int { return g.size }}
 
 // RecordName returns the query's name (see pipeline.Namer)
 func (g samRecords) RecordName() string { return g.name }
@@ -171,8 +188,9 @@ func (s *samSource) writeTail() {
 // consecutive lines with the same QNAME; unmapped and secondary records, and records mapped to any
 // reference other than the first @SQ, are skipped (with a message on stderr), and blank lines are
 // ignored. A line that can't be parsed is recorded as the error of its query (whose other lines are still
-// read, so that the next query starts in the right place). The records are not checked here: see
-// prepareQuery. An error from the returned function means the file could not be read.
+// read, so that the next query starts in the right place). Most lines are not parsed here, only their first
+// fields, which say which query a line belongs to and whether it is skipped; the workers parse the rest and check
+// the records (see prepareQuery). An error from the returned function means the file could not be read.
 func newSamSource(sam io.Reader) (*samSource, error) {
 	r, err := samfile.NewReader(sam)
 	if err != nil {
@@ -199,43 +217,35 @@ func newSamSource(sam io.Reader) (*samSource, error) {
 	// consecutive, so only this query's and the next one's are needed)
 	primaries := map[string]int{}
 
-	// a parsed line: its QNAME, and the record or why it could not be parsed
-	type samLine struct {
-		name string
-		rec  samfile.Record
-		err  error
-	}
-
-	// readUsable returns the next line that is not skipped, or io.EOF
+	// readUsable returns the next line that is not skipped, or io.EOF. A line is kept as it is, for a worker to
+	// parse, if its first fields say it is not skipped; one that is skipped, or whose first fields are not valid,
+	// is parsed here, so that a line that can't be parsed is never skipped.
 	readUsable := func() (samLine, error) {
 		for {
-			rec, err := r.Next()
-			var bad *samfile.LineError
-			if errors.As(err, &bad) {
-				return samLine{name: bad.Name, err: bad.Err}, nil
-			}
+			line, err := r.NextLine()
 			if err != nil {
 				return samLine{}, err
 			}
-			if rec.Primary() {
-				primaries[rec.Name]++
+			name, flags, ref, ok := h.HeadFields(line)
+			note := ""
+			if ok {
+				note = skipNote(h, name, flags, ref)
 			}
-			// the third bit (== 4) in the sam flag is set if the read is unmapped
-			if rec.Flags&samfile.FlagUnmapped != 0 {
-				src.note(noteIdx(), "info: skipping unmapped read: "+rec.Name+"\n")
+			if !ok || note != "" {
+				// (ParseRecord accepts a line only if HeadFields does, with the same fields)
+				if _, err := h.ParseRecord(line); err != nil {
+					qname, _, _ := bytes.Cut(line, []byte{'\t'})
+					return samLine{name: string(qname), err: err}, nil
+				}
+			}
+			if flags&(samfile.FlagSecondary|samfile.FlagSupplementary) == 0 {
+				primaries[string(name)]++
+			}
+			if note != "" {
+				src.note(noteIdx(), note)
 				continue
 			}
-			// the 9th bit (== 256) in the sam flag is set if the mapping is secondary
-			if rec.Flags&samfile.FlagSecondary != 0 {
-				src.note(noteIdx(), "info: ignoring secondary mapping: "+rec.Name+"\n")
-				continue
-			}
-			// only one reference sequence is supported: records mapped to any other @SQ are skipped
-			if rec.Ref > 0 {
-				src.note(noteIdx(), "warning: skipping record mapped to a reference other than the first @SQ ("+h.Refs[rec.Ref].Name+"): "+rec.Name+"\n")
-				continue
-			}
-			return samLine{name: rec.Name, rec: rec}, nil
+			return samLine{name: string(name), raw: bytes.Clone(line)}, nil
 		}
 	}
 
@@ -266,14 +276,8 @@ func newSamSource(sam io.Reader) (*samSource, error) {
 			}
 			started = true
 			group.name = l.name
-			if l.err != nil {
-				if group.err == nil {
-					group.err = l.err
-				}
-				continue
-			}
-			group.records = append(group.records, l.rec)
-			group.otherSeq = group.otherSeq || l.rec.OtherSeq
+			group.lines = append(group.lines, l)
+			group.size += len(l.raw)
 		}
 		group.primaries = primaries[group.name]
 		// (the lines of the next query read so far, its first usable line included, stay counted)
@@ -323,6 +327,7 @@ func warnGappedReference(gaps int, what string) {
 // name. A query it accepts whose SEQ had characters the specification does not allow is counted for the
 // warning written by writeTail.
 func (s *samSource) prepareQuery(group samRecords, ref []byte, refLen int) (samRecords, error) {
+	group = s.parseLines(group)
 	if group.err != nil {
 		return samRecords{}, pipeline.Named(group.name, group.err)
 	}
@@ -349,6 +354,44 @@ func (s *samSource) prepareQuery(group samRecords, ref []byte, refLen int) (samR
 		s.otherSeq.Add(1)
 	}
 	return group, nil
+}
+
+// parseLines parses the query's lines that the reader kept as they are, in order: the query's records, and its
+// error (the first line that could not be parsed, whether here or by the reader), are as if the reader had parsed
+// every line. Each record takes over its line's copy (see samfile.Header.ParseRecordInPlace).
+func (s *samSource) parseLines(group samRecords) samRecords {
+	for _, l := range group.lines {
+		var rec samfile.Record
+		err := l.err
+		if err == nil {
+			rec, err = s.header.ParseRecordInPlace(l.raw)
+		}
+		if err != nil {
+			if group.err == nil {
+				group.err = err
+			}
+			continue
+		}
+		group.records = append(group.records, rec)
+		group.otherSeq = group.otherSeq || rec.OtherSeq
+	}
+	group.lines = nil
+	return group
+}
+
+// skipNote returns the note written for a line with these first fields (QNAME, FLAG and RNAME's @SQ index)
+// that is skipped, or "" for a line that is kept: unmapped and secondary lines are skipped, and lines mapped to
+// a reference other than the first @SQ, as only one reference sequence is supported
+func skipNote(h *samfile.Header, name []byte, flags uint16, ref int) string {
+	switch {
+	case flags&samfile.FlagUnmapped != 0:
+		return "info: skipping unmapped read: " + string(name) + "\n"
+	case flags&samfile.FlagSecondary != 0:
+		return "info: ignoring secondary mapping: " + string(name) + "\n"
+	case ref > 0:
+		return "warning: skipping record mapped to a reference other than the first @SQ (" + h.Refs[ref].Name + "): " + string(name) + "\n"
+	}
+	return ""
 }
 
 // queryNoun names the records of the sam pipelines (one query's records) in warnings

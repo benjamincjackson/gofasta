@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/benjamincjackson/gofasta/internal/pipeline"
 	"github.com/benjamincjackson/gofasta/internal/samfile"
 )
 
@@ -36,7 +37,9 @@ func pairAlignFromSamWith(t *testing.T, samText string, ref string, resolve bool
 		group.records, _ = resolveOverlaps(group.records)
 	}
 
-	build := blockToPairwiseAlignment
+	build := func(g samRecords, r []byte, omitIns bool) (alignPair, error) {
+		return blockToPairwiseAlignment(g, r, omitIns, pipeline.Buffers[byte]{})
+	}
 	if !resolve {
 		build = pairFromRows
 	}

@@ -94,7 +94,7 @@ to filter on frequency.
 			}
 			defer gfio.CloseOut(out, &err)
 
-			return variants.Variants(msa, stdin, o.referenceID, ref, anno, annoSuffix, o.proteins(), out, tableDelimiter(cmd, o.csv), o.start, o.end, kinds(o.types), o.aggregate, o.threshold, o.appendNuc, o.groupAA, resolveThreads(o.threads), o.strict)
+			return variants.Variants(msa, stdin, o.referenceID, ref, anno, annoSuffix, o.proteins(), out, tableDelimiter(cmd, o.csv), o.start, o.end, kinds(o.types), o.aggregate, o.threshold, o.appendNuc, o.groupAA, resolveThreads(o.threads, cmd.Flags().Changed("threads"), threadLimit), o.strict)
 		},
 	}
 
@@ -105,7 +105,7 @@ to filter on frequency.
 	addOutfileFlag(c, "the variants")
 	addVariantsOutputFlags(c, &o.variantsOutputOptions)
 	addStrictFlag(c, &o.strict)
-	addThreadsFlag(c.Flags(), &o.threads)
+	addThreadsFlag(c.Flags(), &o.threads, threadLimit)
 	c.Flags().SortFlags = false
 	return c
 }

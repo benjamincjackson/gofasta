@@ -176,7 +176,7 @@ func pairChanges(t *testing.T, refRow, queRow string, r Region, refLen int) []Va
 	for i := range ref {
 		ref[i], que[i] = EA[ref[i]], EA[que[i]]
 	}
-	off, _ := GetMSAOffsets(ref)
+	off := GetMSAOffsets(ref)
 	AS, err := GetVariantsPair(nil, ref, que, ungappedBases(ref), "q", 0, []Region{r}, codes([]Region{r}, refLen), off)
 	if err != nil {
 		t.Fatal(err)

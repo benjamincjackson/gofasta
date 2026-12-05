@@ -72,16 +72,28 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 
 	EA := encoding.MakeEncodingArray()
 	refBytes := []byte(refSeq) // shared by the workers, which only read it
-	bufs := variants.NewVariantBuffers(pipeline.MaxInFlight(threads))
+	// each query's Variants, handed back once written (see variants.OwnedVariants)
+	bufs := pipeline.NewBuffers[variants.Variant](pipeline.MaxInFlightBatched(threads, samBatch.Records))
+	// each query's rows, used only in work (nothing found from them refers to them: the Variants hold table
+	// strings and copies), so handed back when work returns: two per query being worked on, and one being painted
+	rows := pipeline.NewBuffers[byte](3 * max(threads, 1))
+	// each query's offsets from reference positions to alignment columns, also used only in work; a test binary
+	// fills them with -1 when they are handed back, as 0 is an ordinary offset
+	offsetBufs := pipeline.NewBuffers[int](max(threads, 1)).WithPoison(-1)
 	work := func(group samRecords) (variants.AnnoStructs, error) {
 		group, err := src.prepareQuery(group, refBytes, len(refBytes))
 		if err != nil {
 			return variants.AnnoStructs{}, err
 		}
-		pair, err := blockToPairwiseAlignment(group, refBytes, false)
+		pair, err := blockToPairwiseAlignment(group, refBytes, false, rows)
 		if err != nil {
 			return variants.AnnoStructs{}, pipeline.Named(group.records[0].Name, err)
 		}
+		defer func() {
+			for _, b := range pair.owned {
+				rows.Put(b)
+			}
+		}()
 		for i, nuc := range pair.query {
 			pair.query[i] = EA[nuc]
 		}
@@ -91,7 +103,8 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 		if annoSuffix == "" {
 			return variants.VariantsNoAnnotation(bufs.Get(), pair.ref, pair.query, refSeq, pair.queryname, pair.idx), nil
 		}
-		offsetRefCoord := variants.RefToMSAOffsets(pair.ref)
+		offsetRefCoord := variants.RefToMSAOffsets(offsetBufs.Get(), pair.ref)
+		defer offsetBufs.Put(offsetRefCoord)
 		AS, err := variants.GetVariantsPair(bufs.Get(), pair.ref, pair.query, refSeq, pair.queryname, pair.idx, cdsregions, intregions, offsetRefCoord)
 		return AS, pipeline.Named(pair.queryname, err)
 	}
@@ -100,8 +113,8 @@ func Variants(samIn, refIn io.Reader, refFromFile bool, annoIn io.Reader, annoSu
 	if aggregate {
 		write = agg.Add
 	}
-	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, bufs.Writing(write))
-	if err := pipeline.Run(context.Background(), threads, src.next, work, withNotes(src, h.Sink)); err != nil {
+	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, pipeline.HandBack(bufs, variants.OwnedVariants, write))
+	if err := pipeline.RunBatched(context.Background(), threads, samBatch, src.next, work, withNotes(src, h.Sink)); err != nil {
 		return err
 	}
 	src.writeTail()

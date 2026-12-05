@@ -66,7 +66,7 @@ func TestNoAnnotationMatchesGetVariantsPair(t *testing.T) {
 		for i := range inter {
 			inter[i] = i + 1
 		}
-		off, _ := GetMSAOffsets(ref)
+		off := GetMSAOffsets(ref)
 		AS, err := GetVariantsPair(nil, ref, que, ungappedBases(ref), "q", 0, nil, inter, off)
 		if err != nil {
 			t.Fatal(err)

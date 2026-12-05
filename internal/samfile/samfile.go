@@ -19,15 +19,21 @@ import (
 var ErrEmpty = errors.New("the sam file is empty")
 
 // Reader reads a SAM file: its header when it is made (see NewReader), then its alignment lines one at a
-// time (see Next)
+// time (see NextLine, and Header.ParseRecord to parse them)
 type Reader struct {
 	Header *Header
 	br     *bufio.Reader
+	long   []byte // a line longer than br's buffer, gathered from its pieces (see readLine)
 }
 
 // NewReader reads and checks the header of a SAM file (the lines at its start that begin with "@")
 func NewReader(r io.Reader) (*Reader, error) {
-	rd := &Reader{br: bufio.NewReaderSize(r, 1<<20)}
+	return newReaderSize(r, 1<<20)
+}
+
+// newReaderSize is NewReader reading through a buffer of size bytes (at least 16)
+func newReaderSize(r io.Reader, size int) (*Reader, error) {
+	rd := &Reader{br: bufio.NewReaderSize(r, size)}
 	if _, err := rd.br.Peek(1); err == io.EOF {
 		return nil, ErrEmpty
 	} else if err != nil {
@@ -59,9 +65,19 @@ func NewReader(r io.Reader) (*Reader, error) {
 	return rd, nil
 }
 
-// readLine returns the next line without its line ending (a final line need not have one), or io.EOF
+// readLine returns the next line without its line ending (a final line need not have one), or io.EOF. The
+// line is read in place, not copied: it is valid only until the next call, so callers copy what they keep. A line
+// longer than the buffer is gathered from its pieces into r.long, which is reused.
 func (r *Reader) readLine() ([]byte, error) {
-	line, err := r.br.ReadBytes('\n')
+	line, err := r.br.ReadSlice('\n')
+	if err == bufio.ErrBufferFull {
+		r.long = append(r.long[:0], line...)
+		for err == bufio.ErrBufferFull {
+			line, err = r.br.ReadSlice('\n')
+			r.long = append(r.long, line...)
+		}
+		line = r.long
+	}
 	if err == io.EOF && len(line) > 0 {
 		err = nil
 	}
@@ -73,37 +89,15 @@ func (r *Reader) readLine() ([]byte, error) {
 	return line, nil
 }
 
-// LineError is the error Next returns for an alignment line that does not follow the specification. Name
-// is the line's first field (QNAME) as it is, so that the caller can tell which query the line belongs to.
-type LineError struct {
-	Name string
-	Err  error
-}
-
-// Error is the message of the error with the line
-func (e *LineError) Error() string { return e.Err.Error() }
-
-// Unwrap returns the error with the line
-func (e *LineError) Unwrap() error { return e.Err }
-
-// Next returns the next alignment line, skipping blank lines, or io.EOF after the last one. A line that
-// does not follow the specification gives a *LineError, and the lines after it can still be read; any other
-// error means the file could not be read.
-func (r *Reader) Next() (Record, error) {
+// NextLine returns the next alignment line, without its line ending, skipping blank lines, or io.EOF after the
+// last one; any other error means the file could not be read. The line is read in place: it is valid only until
+// the next call, so callers copy what they keep (ParseRecord copies what it returns).
+func (r *Reader) NextLine() ([]byte, error) {
 	for {
 		line, err := r.readLine()
-		if err != nil {
-			return Record{}, err
+		if err != nil || len(line) > 0 {
+			return line, err
 		}
-		if len(line) == 0 {
-			continue
-		}
-		rec, err := r.Header.ParseRecord(line)
-		if err != nil {
-			name, _, _ := bytes.Cut(line, []byte{'\t'})
-			return Record{}, &LineError{Name: string(name), Err: err}
-		}
-		return rec, nil
 	}
 }
 
@@ -316,9 +310,43 @@ func isRefName(b []byte) bool {
 	return true
 }
 
+// HeadFields returns an alignment line's first three fields, QNAME (as it is), FLAG and RNAME (as the index of
+// its reference, -1 for "*"), read as ParseRecord reads them, without the rest of the line, which is usually
+// mostly SEQ. ok is false if they are not there or not valid; the line may be invalid even when ok is true. Of a
+// line ParseRecord accepts, they are its record's Name, Flags and Ref.
+func (h *Header) HeadFields(line []byte) (name []byte, flags uint16, ref int, ok bool) {
+	var f [3][]byte
+	for n := range f {
+		i := bytes.IndexByte(line, '\t')
+		if i < 0 {
+			return nil, 0, 0, false
+		}
+		f[n], line = line[:i], line[i+1:]
+	}
+	fl, ok := uintField(f[1], 0xffff)
+	if !ok {
+		return nil, 0, 0, false
+	}
+	ref, err := h.refIndex(f[2])
+	if err != nil {
+		return nil, 0, 0, false
+	}
+	return f[0], uint16(fl), ref, true
+}
+
 // ParseRecord parses one alignment line of a SAM file, checking its mandatory fields against the SAM
-// specification (the optional fields after them are not checked)
-func (h *Header) ParseRecord(line []byte) (Record, error) {
+// specification (the optional fields after them are not checked). The record holds copies: nothing in it
+// refers to line.
+func (h *Header) ParseRecord(line []byte) (Record, error) { return h.parseRecord(line, false) }
+
+// ParseRecordInPlace is ParseRecord for a line that the caller hands over: when the line has no base qualities
+// (QUAL is "*"), SEQ is translated within the line itself and the record's Seq is that part of it, so that the
+// line is not copied a second time. Afterwards the caller must not change or reuse the line. (With qualities, the
+// record gets its own Seq, so as not to keep them.) Whatever the error, the line may have been changed.
+func (h *Header) ParseRecordInPlace(line []byte) (Record, error) { return h.parseRecord(line, true) }
+
+// parseRecord is ParseRecord, translating SEQ in place when inPlace is true and the line has no base qualities
+func (h *Header) parseRecord(line []byte, inPlace bool) (Record, error) {
 	var f [11][]byte
 	n := 0
 	for ; n < 11; n++ {
@@ -383,12 +411,24 @@ func (h *Header) ParseRecord(line []byte) (Record, error) {
 		if len(f[9]) == 0 {
 			return bad("SEQ (empty)", f[9])
 		}
-		r.Seq = make([]byte, len(f[9]))
+		// every character is translated first and the ones the specification does not allow (0) are looked for
+		// afterwards, which keeps the loop over SEQ, the longest part of a line, free of branches
+		seq := f[9][:len(f[9]):len(f[9])]
+		if !inPlace || !(len(f[10]) == 1 && f[10][0] == '*') {
+			seq = make([]byte, len(f[9]))
+		}
 		for i, c := range f[9] {
-			if r.Seq[i] = seqTable[c]; r.Seq[i] == 0 {
-				r.Seq[i], r.OtherSeq = 'N', true
+			seq[i] = seqTable[c]
+		}
+		if i := bytes.IndexByte(seq, 0); i >= 0 {
+			r.OtherSeq = true
+			for ; i < len(seq); i++ {
+				if seq[i] == 0 {
+					seq[i] = 'N'
+				}
 			}
 		}
+		r.Seq = seq
 		if _, q := CigarLengths(r.Cigar); len(r.Cigar) != 0 && q != len(r.Seq) {
 			return Record{}, errors.New("sam: sequence/CIGAR length mismatch")
 		}
@@ -412,7 +452,8 @@ func (h *Header) ParseRecord(line []byte) (Record, error) {
 // ResolveEquals replaces each "=" in r's SEQ (which means "the reference base") by its reference base from
 // ref, or by N if ref is nil (no reference is known), and reports whether there were any. A "=" in an
 // insertion or a soft clip, which has no reference base, is an error, after which SEQ may have been
-// partly rewritten. SEQ is rewritten in place: ParseRecord gives each record its own.
+// partly rewritten. SEQ is rewritten in place: ParseRecord gives each record its own, and ParseRecordInPlace
+// a part of the line it was handed.
 func (r *Record) ResolveEquals(ref []byte) (bool, error) {
 	if bytes.IndexByte(r.Seq, '=') < 0 {
 		return false, nil

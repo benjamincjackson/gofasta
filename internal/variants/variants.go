@@ -16,7 +16,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 
 	"github.com/benjamincjackson/gofasta/internal/alphabet"
 	"github.com/benjamincjackson/gofasta/internal/fasta"
@@ -79,22 +78,9 @@ type Variant struct {
 	Group *Variant
 }
 
-// VariantBuffers holds the Variant slices of queries that have been written, for later queries to fill (see
-// pipeline.Buffers).
-type VariantBuffers struct{ pipeline.Buffers[Variant] }
-
-// NewVariantBuffers returns a VariantBuffers that holds up to n slices: as many as can be on their way to
-// being written at once.
-func NewVariantBuffers(n int) VariantBuffers { return VariantBuffers{pipeline.NewBuffers[Variant](n)} }
-
-// Writing returns a function that passes a query's changes to write and then hands their slice back.
-func (b VariantBuffers) Writing(write func(AnnoStructs) error) func(AnnoStructs) error {
-	return func(AS AnnoStructs) error {
-		err := write(AS)
-		b.Put(AS.Vs)
-		return err
-	}
-}
+// OwnedVariants is the slice an AnnoStructs owns, its Vs, for pipeline.HandBack: the Variant slices come from
+// a pipeline.Buffers, are filled in a worker, and are handed back once the query has been written.
+func OwnedVariants(AS AnnoStructs) [][]Variant { return [][]Variant{AS.Vs} }
 
 // AnnoStructs is for passing groups of Variant structs around with an index which is used to retain input
 // order in the output
@@ -187,7 +173,7 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 			return err
 		}
 		// the offsets accounting for insertions relative to the reference
-		refToMSA, _ = GetMSAOffsets(ref.Seq)
+		refToMSA = GetMSAOffsets(ref.Seq)
 	}
 	// an insertion is a gap column in the reference: with none (as in toMultiAlign's output), --type ins can
 	// report nothing
@@ -195,9 +181,9 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 		io.WriteString(gfio.Stderr, "warning: --type includes ins, but the reference has no gap columns in the alignment, so there are no insertions to report (gofasta sam toMultiAlign leaves them out)\n")
 	}
 
-	refBases := ungappedBases(ref.Seq) // shared by the workers, for the bases of deletions
-	bufs := NewVariantBuffers(pipeline.MaxInFlight(threads))
-	seqBufs := pipeline.NewBuffers[byte](threads) // for the encoded queries, which are used only in work
+	refBases := ungappedBases(ref.Seq)                                  // shared by the workers, for the bases of deletions
+	bufs := pipeline.NewBuffers[Variant](pipeline.MaxInFlight(threads)) // see OwnedVariants
+	seqBufs := pipeline.NewBuffers[byte](threads)                       // for the encoded queries, which are used only in work
 	work := func(raw fasta.Record) (AnnoStructs, error) {
 		record, err := raw.EncodeOver(seqBufs.Get())
 		if err != nil {
@@ -231,7 +217,7 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 		write = lw.Write
 	}
 
-	h := pipeline.NewHandler(strict, gfio.Stderr, pipeline.Noun{One: "record", Many: "records"}, bufs.Writing(write))
+	h := pipeline.NewHandler(strict, gfio.Stderr, pipeline.Noun{One: "record", Many: "records"}, pipeline.HandBack(bufs, OwnedVariants, write))
 	if err := pipeline.Run(context.Background(), threads, next, work, h.Sink); err != nil {
 		return err
 	}
@@ -972,42 +958,35 @@ func outsideRange(v *Variant, start, end int) bool {
 	return out(v.Position)
 }
 
-// GetMSAOffsets returns two arrays which contain coordinate shifting information that can be used to
-// convert reference to msa coordinates, and vice versa: refToMSA, the number of columns to add to each
-// (0-based) reference position, and MSAToRef, the number to subtract from each column (0 for a column
-// that is a gap in the reference)
-func GetMSAOffsets(refseq []byte) ([]int, []int) {
-	refToMSA := make([]int, 0, len(refseq))
-	MSAToRef := make([]int, len(refseq))
+// GetMSAOffsets returns, for each (0-based) position of the reference, the number of columns to add to it to
+// get its column in the alignment row refseq: the gaps ('-') before it
+func GetMSAOffsets(refseq []byte) []int {
+	return appendMSAOffsets(nil, refseq)
+}
+
+// appendMSAOffsets appends GetMSAOffsets(refseq) to dst
+func appendMSAOffsets(dst []int, refseq []byte) []int {
+	dst = slices.Grow(dst, len(refseq))
 	gaps := 0
-	for i, nuc := range refseq {
+	for _, nuc := range refseq {
 		if nuc == 244 { // 244 is a gap ('-')
 			gaps++
 			continue
 		}
-		refToMSA = append(refToMSA, gaps)
-		MSAToRef[i] = gaps
+		dst = append(dst, gaps)
 	}
-	return refToMSA, MSAToRef
+	return dst
 }
 
-// zeroOffsets is a slice of zeros shared by RefToMSAOffsets
-var zeroOffsets atomic.Pointer[[]int]
-
-// RefToMSAOffsets returns GetMSAOffsets's first result, refToMSA, without the second. If refseq has no
-// gaps every offset is 0, and the slice returned is shared: callers must not change it.
-func RefToMSAOffsets(refseq []byte) []int {
+// RefToMSAOffsets returns GetMSAOffsets(refseq), made in buf (whose contents are ignored, grown if it is too
+// small), for the caller to reuse once it no longer uses the offsets
+func RefToMSAOffsets(buf []int, refseq []byte) []int {
 	if bytes.IndexByte(refseq, 244) >= 0 {
-		refToMSA, _ := GetMSAOffsets(refseq)
-		return refToMSA
+		return appendMSAOffsets(buf[:0], refseq)
 	}
-	n := len(refseq)
-	if z := zeroOffsets.Load(); z != nil && len(*z) >= n {
-		return (*z)[:n:n]
-	}
-	z := make([]int, n)
-	zeroOffsets.Store(&z)
-	return z
+	buf = slices.Grow(buf[:0], len(refseq))[:len(refseq)]
+	clear(buf) // no gaps: every offset is 0
+	return buf
 }
 
 // GetVariantsPair finds the changes in query relative to ref (an aligned pair, encoded, with offsetRefCoord

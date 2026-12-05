@@ -102,7 +102,7 @@ between every pair.
 			}
 			defer gfio.CloseOut(closestOut, &err)
 
-			threads := resolveThreads(o.threads)
+			threads := resolveThreads(o.threads, cmd.Flags().Changed("threads"), threadLimit)
 
 			if o.n > 0 || dist != -1.0 {
 				return closest.ClosestN(o.n, dist, queryIn, targetIn, measure, closestOut, tableDelimiter(cmd, o.csv), o.table, threads, o.strict)
@@ -120,7 +120,7 @@ between every pair.
 	c.Flags().StringVarP(&o.dist, "max-dist", "d", "", "Return all the --target sequences this distance or less from each query (inf for no limit)")
 	c.Flags().BoolVar(&o.table, "table", false, "Write a long-form table of the output (with --number or --max-dist)")
 	addStrictFlag(c, &o.strict)
-	addThreadsFlag(c.Flags(), &o.threads)
+	addThreadsFlag(c.Flags(), &o.threads, threadLimit)
 	requireFlags(c, "query", "target")
 	c.Flags().SortFlags = false
 	return c

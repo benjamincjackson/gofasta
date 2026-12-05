@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -23,8 +24,12 @@ type alignPair struct {
 	query     []byte
 	refname   string
 	queryname string
-	idx       int // for retaining input order in the output
+	idx       int      // for retaining input order in the output
+	owned     [][]byte // the buffers it owns (from rows), handed back once written: never the shared reference
 }
+
+// ownedBufs is the buffers p owns, for pipeline.HandBack
+func (p alignPair) ownedBufs() [][]byte { return p.owned }
 
 // ToPairAlign converts a SAM file containing pairwise alignments between assembled genomes into pairwise fasta-format alignments,
 // optionally including the reference sequence and insertions relative to it, optionally trimmed to coordinates in (degapped-)reference space.
@@ -76,12 +81,14 @@ func ToPairAlign(samIn, ref io.Reader, outpath string, wrap int, trimStart int, 
 	}
 
 	refBytes := []byte(refSeq) // shared by the workers, which only read it
+	// each query's rows (up to two in flight per query, besides one being painted), handed back once written
+	rows := pipeline.NewBuffers[byte](2*pipeline.MaxInFlightBatched(threads, samBatch.Records) + threads)
 	work := func(group samRecords) (alignPair, error) {
 		group, err := src.prepareQuery(group, refBytes, len(refBytes))
 		if err != nil {
 			return alignPair{}, err
 		}
-		pair, err := blockToPairwiseAlignment(group, refBytes, omitIns)
+		pair, err := blockToPairwiseAlignment(group, refBytes, omitIns, rows)
 		if err != nil {
 			return alignPair{}, pipeline.Named(group.records[0].Name, err)
 		}
@@ -91,12 +98,12 @@ func ToPairAlign(samIn, ref io.Reader, outpath string, wrap int, trimStart int, 
 		return pair, nil
 	}
 
-	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, write)
+	h := pipeline.NewHandler(strict, gfio.Stderr, queryNoun, pipeline.HandBack(rows, alignPair.ownedBufs, write))
 	sink := h.Sink
 	if !gfio.IsStdout(outpath) {
 		sink = oneFilePerName(sink)
 	}
-	if err := pipeline.Run(context.Background(), threads, src.next, work, withNotes(src, sink)); err != nil {
+	if err := pipeline.RunBatched(context.Background(), threads, samBatch, src.next, work, withNotes(src, sink)); err != nil {
 		return err
 	}
 	src.writeTail()
@@ -106,11 +113,11 @@ func ToPairAlign(samIn, ref io.Reader, outpath string, wrap int, trimStart int, 
 // writePair writes a pairwise alignment, with the reference first unless omitRef
 func writePair(w io.Writer, AP alignPair, wrapWidth int, omitRef bool) error {
 	if !omitRef {
-		if err := fasta.WriteRecord(w, fasta.Record{ID: AP.refname, Seq: string(AP.ref)}, wrapWidth); err != nil {
+		if err := fasta.WriteBytes(w, AP.refname, AP.ref, wrapWidth); err != nil {
 			return err
 		}
 	}
-	return fasta.WriteRecord(w, fasta.Record{ID: AP.queryname, Seq: string(AP.query)}, wrapWidth)
+	return fasta.WriteBytes(w, AP.queryname, AP.query, wrapWidth)
 }
 
 // writePairToFile writes a pairwise alignment to its own file in directory p, named after the query
@@ -154,31 +161,36 @@ func pairFileName(queryname string) (string, bool) {
 // blockToPairwiseAlignment converts the SAM records for one query, whose overlaps resolveOverlaps has
 // resolved, to a pairwise alignment between that query and the reference, with or without the query's
 // insertions relative to the reference.
-func blockToPairwiseAlignment(group samRecords, ref []byte, omitIns bool) (alignPair, error) {
-	row, insertions, err := paintRecords(group.records, len(ref))
+// The rows are built in buffers from rows (nil: new ones), which the pair owns (alignPair.owned) until they are
+// handed back.
+func blockToPairwiseAlignment(group samRecords, ref []byte, omitIns bool, rows pipeline.Buffers[byte]) (alignPair, error) {
+	row, insertions, err := paintRecords(group.records, len(ref), rows.Get())
 	if err != nil {
 		return alignPair{}, err
 	}
-	pair := pairFromPainted(ref, row, insertions, omitIns)
+	var pair alignPair
+	if omitIns {
+		pair = alignPair{ref: ref, query: swapInNs(row), owned: [][]byte{row}}
+	} else {
+		pair = pairFromPainted(ref, row, insertions, rows.Get(), rows.Get())
+		rows.Put(row) // (the pair's rows are copies)
+	}
 	pair.refname, pair.queryname, pair.idx = group.refName, group.records[0].Name, group.idx
 	return pair, nil
 }
 
-// pairFromPainted is the pairwise alignment of ref with a query row built by paintRecords and its
-// insertions: without insertions (omitIns), the row as it is; with them, each insertion's columns before the
-// reference base at its start ('-' in the reference), in order. Positions no record covers are N. With
-// insertions kept, the reference row is always a new slice, as callers may change it (sam variants encodes it
-// in place); without, it is ref itself.
-func pairFromPainted(ref, row []byte, insertions []insertedBases, omitIns bool) alignPair {
-	if omitIns {
-		return alignPair{ref: ref, query: swapInNs(row)}
-	}
+// pairFromPainted is the pairwise alignment of ref with a query row built by paintRecords and its insertions:
+// each insertion's columns before the reference base at its start ('-' in the reference), in order. Positions
+// no record covers are N. Its two rows are built over the arrays of dstRef and dstQuery if they are big enough
+// (buffers handed back after an earlier query), else in new ones, and are the buffers the pair owns: ref and
+// row are only read.
+func pairFromPainted(ref, row []byte, insertions []insertedBases, dstRef, dstQuery []byte) alignPair {
 	total := 0
 	for _, ins := range insertions {
 		total += len(ins.bases)
 	}
-	R := make([]byte, 0, len(ref)+total)
-	Q := make([]byte, 0, len(ref)+total)
+	R := slices.Grow(dstRef[:0], len(ref)+total)
+	Q := slices.Grow(dstQuery[:0], len(ref)+total)
 	p := 0
 	for _, ins := range insertions {
 		R = append(R, ref[p:ins.start]...)
@@ -189,7 +201,7 @@ func pairFromPainted(ref, row []byte, insertions []insertedBases, omitIns bool) 
 	}
 	R = append(R, ref[p:]...)
 	Q = append(Q, row[p:]...)
-	return alignPair{ref: R, query: swapInNs(Q)}
+	return alignPair{ref: R, query: swapInNs(Q), owned: [][]byte{R, Q}}
 }
 
 // appendGaps appends n '-' to b
