@@ -1,0 +1,5 @@
+args: variants --reference-id q1 -a ref.gb
+stdin: msa.fasta
+exit: 1
+--- stderr
+gofasta variants: error: --reference-id q1 is not the first record in --query (ref is): when --query is stdin or a pipe, the reference must be its first record
