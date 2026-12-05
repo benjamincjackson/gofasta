@@ -130,7 +130,7 @@ func Variants(msaIn io.Reader, stdin bool, refID string, refIn io.Reader, annoIn
 			return err
 		}
 		if first.ID != refID {
-			return errors.New("--reference-id is not the first record in --query")
+			return errors.New("--reference-id " + refID + " is not the first record in --query (" + first.ID + " is): when --query is stdin or a pipe, the reference must be its first record")
 		}
 		ref, err = first.Encode()
 		if err != nil {

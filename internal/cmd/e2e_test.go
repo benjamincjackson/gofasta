@@ -55,6 +55,7 @@ var e2eCases = []e2eCase{
 	{name: "variants_gb", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref.gb"}, threadsFlag: "-T"},
 	{name: "variants_gff", args: []string{"variants", "-q", "msa.fasta", "--reference-id", "ref", "-a", "ref.gff"}, threadsFlag: "-T"},
 	{name: "variants_stdin", args: []string{"variants", "--reference-id", "ref", "-a", "ref.gb"}, stdin: "msa.fasta"},
+	{name: "variants_stdin_reference_not_first", args: []string{"variants", "--reference-id", "q1", "-a", "ref.gb"}, stdin: "msa.fasta"},
 	{name: "required_closest_query", args: []string{"closest", "--target", "target.fasta"}},
 	{name: "required_closest_target", args: []string{"closest", "--query", "query.fasta"}},
 	{name: "required_updown_list_root", args: []string{"updown", "list", "-q", "query.fasta"}},
