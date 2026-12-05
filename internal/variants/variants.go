@@ -312,7 +312,7 @@ func annotationReference(seq, format string) (fasta.EncodedRecord, error) {
 	if err != nil {
 		return ref, errors.New("the " + format + " annotation's sequence: " + err.Error())
 	}
-	io.WriteString(gfio.Stderr, "info: using --annotation fasta as reference\n")
+	io.WriteString(gfio.Stderr, "info: using the sequence in --annotation as the reference\n")
 	return ref, nil
 }
 

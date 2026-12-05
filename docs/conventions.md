@@ -110,7 +110,7 @@ gofasta variants: error: badnuc (record 4): invalid nucleotide in fasta record (
 ## Messages and exit codes
 
 Every line gofasta writes to stderr starts with the command and a level: `error:`, `warning:` or `info:`, for
-example `gofasta variants: info: using --annotation fasta as reference`. Results only go to the output.
+example `gofasta variants: info: using the sequence in --annotation as the reference`. Results only go to the output.
 
 The exit code is 0 if the command finished and at least one record was processed (an input with no records, such
 as a SAM file with a header and nothing else, is not an error, but an empty file is), and 1 if it stopped with an
