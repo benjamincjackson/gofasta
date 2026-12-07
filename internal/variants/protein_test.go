@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/benjamincjackson/gofasta/internal/alphabet"
-	"github.com/benjamincjackson/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/v2/internal/alphabet"
+	"github.com/benjamincjackson/gofasta/v2/internal/encoding"
 )
 
 // The amino acid changes reported for a query, applied to the reference protein, give the query's protein: for

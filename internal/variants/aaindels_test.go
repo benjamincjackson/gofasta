@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/benjamincjackson/gofasta/internal/alphabet"
-	"github.com/benjamincjackson/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/v2/internal/alphabet"
+	"github.com/benjamincjackson/gofasta/v2/internal/encoding"
 )
 
 // aaIndelRef has a CDS at 1..27 (ATG GAG TTC AGA CAT CAT CAT GGT TAA: M E F R H H H G *) and three

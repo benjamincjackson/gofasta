@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/benjamincjackson/gofasta/internal/encoding"
-	"github.com/benjamincjackson/gofasta/internal/fasta"
+	"github.com/benjamincjackson/gofasta/v2/internal/encoding"
+	"github.com/benjamincjackson/gofasta/v2/internal/fasta"
 )
 
 // The annotations in resources/ load without errors, and the hand-written SARS-CoV-2 ones define the proteins

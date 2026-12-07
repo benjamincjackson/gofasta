@@ -6,11 +6,11 @@ import (
 	"io"
 	"strings"
 
-	"github.com/benjamincjackson/gofasta/internal/encoding"
-	"github.com/benjamincjackson/gofasta/internal/fasta"
-	"github.com/benjamincjackson/gofasta/internal/gfio"
-	"github.com/benjamincjackson/gofasta/internal/pipeline"
-	"github.com/benjamincjackson/gofasta/internal/variants"
+	"github.com/benjamincjackson/gofasta/v2/internal/encoding"
+	"github.com/benjamincjackson/gofasta/v2/internal/fasta"
+	"github.com/benjamincjackson/gofasta/v2/internal/gfio"
+	"github.com/benjamincjackson/gofasta/v2/internal/pipeline"
+	"github.com/benjamincjackson/gofasta/v2/internal/variants"
 )
 
 // Variants annotates amino acid, insertion, deletion, and nucleotide (anything

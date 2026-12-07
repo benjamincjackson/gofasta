@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/benjamincjackson/gofasta/internal/fasta"
+	"github.com/benjamincjackson/gofasta/v2/internal/fasta"
 )
 
 // GFF holds one GFF3 file as ReadGFF reads it: its directives, comments, features and any FASTA section

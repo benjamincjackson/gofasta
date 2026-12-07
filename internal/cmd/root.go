@@ -9,7 +9,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/benjamincjackson/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/v2/internal/gfio"
 )
 
 // newRootCmd builds the gofasta command and all its subcommands, each with its flags at their defaults
@@ -27,7 +27,7 @@ If you use gofasta in your work, please cite:
 
 Jackson B (2022). gofasta: command-line utilities for genomic epidemiology research. Bioinformatics 38 (16), 4033-4035
 https://doi.org/10.1093/bioinformatics/btac424`,
-		Version: "2.0.0pre",
+		Version: "2.0.0",
 	}
 	root.AddCommand(newClosestCmd(), newVariantsCmd(), newSamCmd(), newUpdownCmd(), newLicencesCmd())
 	root.CompletionOptions.DisableDefaultCmd = true

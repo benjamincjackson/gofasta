@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/benjamincjackson/gofasta/internal/variants"
+	"github.com/benjamincjackson/gofasta/v2/internal/variants"
 )
 
 // Malformed sam input gives an error (not a hang, and not a panic in a worker goroutine).

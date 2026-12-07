@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/benjamincjackson/gofasta/internal/variants"
+	"github.com/benjamincjackson/gofasta/v2/internal/variants"
 )
 
 func TestVariants(t *testing.T) {

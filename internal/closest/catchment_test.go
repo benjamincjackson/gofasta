@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/benjamincjackson/gofasta/internal/fasta"
+	"github.com/benjamincjackson/gofasta/v2/internal/fasta"
 )
 
 // A catchment holds the closest targets in order, ties kept in the order they came: the first catchmentSize

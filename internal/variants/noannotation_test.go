@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/benjamincjackson/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/v2/internal/encoding"
 )
 
 // randomAlignment returns an aligned reference and query of width n (as IUPAC text): runs of matching

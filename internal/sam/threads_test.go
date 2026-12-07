@@ -10,9 +10,9 @@ import (
 	"testing"
 	"testing/iotest"
 
-	"github.com/benjamincjackson/gofasta/internal/gfio"
-	"github.com/benjamincjackson/gofasta/internal/pipeline"
-	"github.com/benjamincjackson/gofasta/internal/variants"
+	"github.com/benjamincjackson/gofasta/v2/internal/gfio"
+	"github.com/benjamincjackson/gofasta/v2/internal/pipeline"
+	"github.com/benjamincjackson/gofasta/v2/internal/variants"
 )
 
 // threadsTestSAM is a SAM file of n queries, mixing what the reader and the

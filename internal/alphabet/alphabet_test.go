@@ -8,7 +8,7 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/benjamincjackson/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/v2/internal/encoding"
 )
 
 func SpaceMap(str string) string {

@@ -7,7 +7,7 @@ package variants
 import (
 	"slices"
 
-	"github.com/benjamincjackson/gofasta/internal/alphabet"
+	"github.com/benjamincjackson/gofasta/v2/internal/alphabet"
 )
 
 // A sharedCodon marks a codon of a CDS that another CDS reads identically (see shareCodons)

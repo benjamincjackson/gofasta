@@ -11,7 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/benjamincjackson/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/v2/internal/gfio"
 )
 
 // The helpers below check the values of flags that the user set (defaults are not checked). Each command calls

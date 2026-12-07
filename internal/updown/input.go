@@ -12,10 +12,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/benjamincjackson/gofasta/internal/encoding"
-	"github.com/benjamincjackson/gofasta/internal/fasta"
-	"github.com/benjamincjackson/gofasta/internal/gfio"
-	"github.com/benjamincjackson/gofasta/internal/pipeline"
+	"github.com/benjamincjackson/gofasta/v2/internal/encoding"
+	"github.com/benjamincjackson/gofasta/v2/internal/fasta"
+	"github.com/benjamincjackson/gofasta/v2/internal/gfio"
+	"github.com/benjamincjackson/gofasta/v2/internal/pipeline"
 )
 
 // getAmbArr parses the ambiguities field from one line of the output of gofasta

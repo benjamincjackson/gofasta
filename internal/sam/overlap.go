@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/benjamincjackson/gofasta/internal/encoding"
-	"github.com/benjamincjackson/gofasta/internal/samfile"
+	"github.com/benjamincjackson/gofasta/v2/internal/encoding"
+	"github.com/benjamincjackson/gofasta/v2/internal/samfile"
 )
 
 // referenceView returns, for each reference position (0-based) from r.Pos onwards that r's alignment spans,

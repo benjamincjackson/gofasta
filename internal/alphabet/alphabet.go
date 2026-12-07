@@ -9,7 +9,7 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/benjamincjackson/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/v2/internal/encoding"
 )
 
 // ErrorCDSNotModThree is Translate's error for a sequence whose length is not a multiple of three

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/benjamincjackson/gofasta/internal/samfile"
+	"github.com/benjamincjackson/gofasta/v2/internal/samfile"
 )
 
 // insertedBases is one insertion of a query's records: the query bases inserted before reference position

@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	gennotice "github.com/benjamincjackson/gofasta/internal/notice"
+	gennotice "github.com/benjamincjackson/gofasta/v2/internal/notice"
 )
 
 // NOTICE is what the generator writes for the current dependencies: after adding or updating one,

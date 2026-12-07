@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/benjamincjackson/gofasta/internal/notice"
+	"github.com/benjamincjackson/gofasta/v2/internal/notice"
 )
 
 func main() {
