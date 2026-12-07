@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/benjamincjackson/gofasta/internal/alphabet"
-	"github.com/benjamincjackson/gofasta/internal/encoding"
-	"github.com/benjamincjackson/gofasta/internal/fasta"
+	"github.com/benjamincjackson/gofasta/v2/internal/alphabet"
+	"github.com/benjamincjackson/gofasta/v2/internal/encoding"
+	"github.com/benjamincjackson/gofasta/v2/internal/fasta"
 )
 
 // withoutSharing returns a copy of the CDSs with no codon shared, so that every CDS works out all its codons

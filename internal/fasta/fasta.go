@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/benjamincjackson/gofasta/internal/alphabet"
-	"github.com/benjamincjackson/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/v2/internal/alphabet"
+	"github.com/benjamincjackson/gofasta/v2/internal/encoding"
 )
 
 // A Record is one fasta record

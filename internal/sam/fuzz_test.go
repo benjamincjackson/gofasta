@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/benjamincjackson/gofasta/internal/gfio"
-	"github.com/benjamincjackson/gofasta/internal/variants"
+	"github.com/benjamincjackson/gofasta/v2/internal/gfio"
+	"github.com/benjamincjackson/gofasta/v2/internal/variants"
 )
 
 const fuzzRef = "ATGAAACCCGGGTTTAAACCCGGGTTTAAACCCGGGTTTAAATAA"

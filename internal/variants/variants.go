@@ -17,12 +17,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/benjamincjackson/gofasta/internal/alphabet"
-	"github.com/benjamincjackson/gofasta/internal/fasta"
-	"github.com/benjamincjackson/gofasta/internal/genbank"
-	"github.com/benjamincjackson/gofasta/internal/gff"
-	"github.com/benjamincjackson/gofasta/internal/gfio"
-	"github.com/benjamincjackson/gofasta/internal/pipeline"
+	"github.com/benjamincjackson/gofasta/v2/internal/alphabet"
+	"github.com/benjamincjackson/gofasta/v2/internal/fasta"
+	"github.com/benjamincjackson/gofasta/v2/internal/genbank"
+	"github.com/benjamincjackson/gofasta/v2/internal/gff"
+	"github.com/benjamincjackson/gofasta/v2/internal/gfio"
+	"github.com/benjamincjackson/gofasta/v2/internal/pipeline"
 )
 
 // A Region is one CDS of the annotation

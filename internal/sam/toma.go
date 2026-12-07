@@ -7,9 +7,9 @@ import (
 	"io"
 	"sync/atomic"
 
-	"github.com/benjamincjackson/gofasta/internal/fasta"
-	"github.com/benjamincjackson/gofasta/internal/gfio"
-	"github.com/benjamincjackson/gofasta/internal/pipeline"
+	"github.com/benjamincjackson/gofasta/v2/internal/fasta"
+	"github.com/benjamincjackson/gofasta/v2/internal/gfio"
+	"github.com/benjamincjackson/gofasta/v2/internal/pipeline"
 )
 
 // ToMultiAlign converts a SAM file containing pairwise alignments between assembled genomes to a fasta-format alignment.

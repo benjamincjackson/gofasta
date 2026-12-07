@@ -1,4 +1,4 @@
-module github.com/benjamincjackson/gofasta
+module github.com/benjamincjackson/gofasta/v2
 
 go 1.23
 

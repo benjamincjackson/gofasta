@@ -1,6 +1,6 @@
 package updown
 
-import "github.com/benjamincjackson/gofasta/internal/pipeline"
+import "github.com/benjamincjackson/gofasta/v2/internal/pipeline"
 
 // records give their name to the warning if processing them panics
 var (

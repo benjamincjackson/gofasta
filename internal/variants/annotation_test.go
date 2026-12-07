@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/benjamincjackson/gofasta/internal/fasta"
+	"github.com/benjamincjackson/gofasta/v2/internal/fasta"
 )
 
 const e2eInputs = "../cmd/testdata/e2e/inputs/"

@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/benjamincjackson/gofasta/internal/fasta"
-	"github.com/benjamincjackson/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/v2/internal/fasta"
+	"github.com/benjamincjackson/gofasta/v2/internal/gfio"
 )
 
 // catchmentStruct contains information about the closest sequences to a particular query

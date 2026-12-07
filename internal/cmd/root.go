@@ -9,7 +9,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/benjamincjackson/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/v2/internal/gfio"
 )
 
 // newRootCmd builds the gofasta command and all its subcommands, each with its flags at their defaults

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/benjamincjackson/gofasta/internal/encoding"
+	"github.com/benjamincjackson/gofasta/v2/internal/encoding"
 )
 
 func TestGetAlignmentDims(t *testing.T) {

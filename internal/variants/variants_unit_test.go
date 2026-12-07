@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/benjamincjackson/gofasta/internal/encoding"
-	"github.com/benjamincjackson/gofasta/internal/fasta"
-	"github.com/benjamincjackson/gofasta/internal/genbank"
-	"github.com/benjamincjackson/gofasta/internal/gff"
-	"github.com/benjamincjackson/gofasta/internal/pipeline"
+	"github.com/benjamincjackson/gofasta/v2/internal/encoding"
+	"github.com/benjamincjackson/gofasta/v2/internal/fasta"
+	"github.com/benjamincjackson/gofasta/v2/internal/genbank"
+	"github.com/benjamincjackson/gofasta/v2/internal/gff"
+	"github.com/benjamincjackson/gofasta/v2/internal/pipeline"
 )
 
 // TO DO: maybe move this to the genbank package?

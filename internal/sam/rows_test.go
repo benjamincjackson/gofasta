@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/benjamincjackson/gofasta/internal/samfile"
+	"github.com/benjamincjackson/gofasta/v2/internal/samfile"
 )
 
 // alignRecord builds the aligned query row of a SAM record from its CIGAR, in reference coordinates:

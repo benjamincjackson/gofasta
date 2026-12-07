@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/benjamincjackson/gofasta/internal/pipeline"
+	"github.com/benjamincjackson/gofasta/v2/internal/pipeline"
 )
 
 // randomQuerySam is the SAM text of one query with one to four records over a random reference of 20 to 60

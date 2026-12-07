@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/benjamincjackson/gofasta/internal/pipeline"
-	"github.com/benjamincjackson/gofasta/internal/samfile"
+	"github.com/benjamincjackson/gofasta/v2/internal/pipeline"
+	"github.com/benjamincjackson/gofasta/v2/internal/samfile"
 )
 
 // pairAlignFromSam runs one query's SAM records through the same steps as toPairAlign (grouping the records

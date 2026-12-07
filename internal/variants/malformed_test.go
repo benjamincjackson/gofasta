@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/benjamincjackson/gofasta/internal/genbank"
-	"github.com/benjamincjackson/gofasta/internal/gff"
+	"github.com/benjamincjackson/gofasta/v2/internal/genbank"
+	"github.com/benjamincjackson/gofasta/v2/internal/gff"
 )
 
 // Malformed annotations give an error, never a panic.

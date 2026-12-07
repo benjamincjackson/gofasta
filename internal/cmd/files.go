@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/benjamincjackson/gofasta/internal/gfio"
+	"github.com/benjamincjackson/gofasta/v2/internal/gfio"
 )
 
 // flagLabel names a flag as errors about its value do: "-q / --query", or "--query" with no shorthand

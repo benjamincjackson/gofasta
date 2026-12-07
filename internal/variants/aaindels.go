@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/benjamincjackson/gofasta/internal/alphabet"
+	"github.com/benjamincjackson/gofasta/v2/internal/alphabet"
 )
 
 // cdsSlot is one reference base of a CDS, in CDS order, with what the query has there
